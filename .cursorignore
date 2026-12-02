@@ -1,0 +1,30 @@
+# Builds and ephemeral reports are regenerable; keep the Markdown reports
+# indexable so the audits and the status skill can still read them.
+wkdrs/**
+!wkdrs/**/
+!wkdrs/**/*.md
+
+# Editor-side LaTeX build output beside the sources (run.sh builds out-of-tree).
+manus/out/
+.texpadtmp/
+.vscode/ltex*
+
+# LaTeX junk
+*.bak[0-9]*
+indent.log
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.lof
+*.log
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.xdv
+# ...but never evidence under mates/, whatever its extension.
+!mates/**
+
+.DS_Store

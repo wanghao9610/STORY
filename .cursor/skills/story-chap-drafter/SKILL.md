@@ -1,0 +1,1 @@
+../../../.agents/skills/story-chap-drafter/SKILL.md

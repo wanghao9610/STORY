@@ -1,0 +1,30 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story}[2026/12/01 v0.2 STORY authoring layer]
+
+\RequirePackage{xcolor}
+\RequirePackage{amssymb}
+\RequirePackage{xspace}
+\RequirePackage{tabularx}
+\RequirePackage{array}
+\RequirePackage{multirow}
+\RequirePackage{enumitem}
+\RequirePackage{caption}
+\RequirePackage{subcaption}
+
+%% \chapref..\appref wrap \cref from cleveref (loaded after hyperref by
+%% stys/story.cls; when replacing story.cls with an institutional class, load
+%% cleveref after hyperref in the preamble).
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\parahead}[1]{\medskip\noindent\textbf{#1.}\xspace}
+\newcommand{\headbf}[1]{\textbf{#1}\xspace}
+\newcommand{\cmark}{\textcolor{green!50!black}{\ensuremath{\checkmark}}}
+\newcommand{\xmark}{\textcolor{red!70!black}{\ensuremath{\times}}}
+\newcommand{\chapref}[1]{\cref{#1}}
+\newcommand{\figref}[1]{\cref{#1}}
+\newcommand{\tabref}[1]{\cref{#1}}
+\newcommand{\eqnref}[1]{\cref{#1}}
+\newcommand{\appref}[1]{\cref{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\endinput

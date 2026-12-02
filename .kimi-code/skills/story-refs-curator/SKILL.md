@@ -1,0 +1,1 @@
+../../../.agents/skills/story-refs-curator/SKILL.md

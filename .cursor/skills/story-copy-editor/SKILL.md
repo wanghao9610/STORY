@@ -1,0 +1,1 @@
+../../../.agents/skills/story-copy-editor/SKILL.md

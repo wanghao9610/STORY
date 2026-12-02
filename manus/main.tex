@@ -1,0 +1,45 @@
+% !TeX program = pdflatex
+% !LW recipe = PdfLaTeX
+%% STORY thesis entry point.
+%% Build: bash execs/run.sh
+%% Check: bash execs/scpts/lint.sh
+\documentclass[oneside]{stys/story}
+\usepackage{stys/story}
+
+%% One source of truth for title-page and degree metadata.
+\input{../degree/profile}
+
+%% Thesis-wide notation belongs here and in notes/notation.md.
+% \newcommand{\method}{MethodName\xspace}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\maketitle
+\hypersetup{pageanchor=true}
+\frontmatter
+\input{fronts/abstract}
+%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
+%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
+% \input{fronts/abstract-zh}
+% \input{fronts/acknowledgements}
+% \input{fronts/declaration}
+\tableofcontents
+%% Uncomment when the thesis contains figures or tables.
+% \listoffigures
+% \listoftables
+
+\mainmatter
+%% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
+%% input each one here in outline order.
+% \input{chaps/01_introduction}
+
+\appendix
+\input{backs/a_supporting-material}
+
+\backmatter
+%% Uncomment after manus/bibs/reference.bib contains at least one entry.
+% \bibliographystyle{stys/story}
+% \bibliography{bibs/reference}
+
+\end{document}

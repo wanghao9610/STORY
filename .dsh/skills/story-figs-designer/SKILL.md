@@ -1,0 +1,1 @@
+../../../.agents/skills/story-figs-designer/SKILL.md
