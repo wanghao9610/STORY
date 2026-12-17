@@ -97,7 +97,7 @@ extract_main_inputs() {
 
 check_prose_patterns() {
     local file file_output prose_output='' location patterns snippet program prose_lc
-    local prose_count=0 prose_rc stopped=0 skipped=0 is_zh_main=false
+    local prose_count=0 prose_rc stopped=0 skipped=0 is_zh_main=false table_file=0
     local -a prose_files=()
     local -a candidates=()
 
@@ -106,16 +106,19 @@ check_prose_patterns() {
     fi
 
     # Build active prose candidate set:
-    # - Always include project-owned fronts/chaps/backs recorded in .fls (when valid).
-    # - Include non-retired chapters under manus/chaps/ (skipping opposite-language
-    #   -zh.tex chapters unless recorded in .fls).
-    # - When .fls is unavailable, include fronts/backs wired via \input in MAIN_TEX.
+    # - Always include project-owned fronts/chaps/backs/figs/tabs recorded in
+    #   .fls (when valid), never descending into manus/figs/srcs/.
+    # - Include non-retired chapters, figure files, and tables under manus/
+    #   (skipping opposite-language -zh.tex files unless recorded in .fls).
+    # - When .fls is unavailable, include fronts/chaps/backs/figs/tabs wired via
+    #   \input in MAIN_TEX.
     _collect_prose_candidates() {
-        local f inp
+        local f inp dir
         if [[ "${STORY_INPUTS_OK}" == true ]]; then
             for f in ${STORY_RECORDED_TEX_FILES[@]+"${STORY_RECORDED_TEX_FILES[@]}"}; do
                 case "${f}" in
-                    manus/fronts/*.tex|manus/chaps/*.tex|manus/backs/*.tex)
+                    manus/figs/srcs/*) continue ;;
+                    manus/fronts/*.tex|manus/chaps/*.tex|manus/backs/*.tex|manus/figs/*.tex|manus/tabs/*.tex)
                         printf '%s\n' "${f}"
                         ;;
                 esac
@@ -124,28 +127,32 @@ check_prose_patterns() {
             while IFS= read -r inp; do
                 [[ -n "${inp}" ]] || continue
                 case "${inp}" in
-                    fronts/*|chaps/*|backs/*)
+                    figs/srcs/*) continue ;;
+                    fronts/*|chaps/*|backs/*|figs/*|tabs/*)
                         [[ "${inp}" == *.tex ]] || inp="${inp}.tex"
                         [[ -f "manus/${inp}" ]] && printf 'manus/%s\n' "${inp}"
                         ;;
                 esac
             done <<< "${MAIN_INPUTS}"
         fi
-        # Include non-retired chapters in manus/chaps/ so active drafts are still
-        # reviewed before the next build or wiring step.
-        find manus/chaps -maxdepth 1 \( -type f -o -type l \) -name '*.tex' ! -name '.*' -print 2>/dev/null | \
-            while IFS= read -r f; do
-                [[ -f "${f}" ]] || continue
-                if [[ -n "${RETIRED_FILES:-}" ]]; then
-                    case $'\n'"${RETIRED_FILES}"$'\n' in
-                        *$'\n'"${f}"$'\n'*) continue ;;
-                    esac
-                fi
-                if [[ "${is_zh_main}" == false && "${f}" == *-zh.tex ]]; then
-                    continue
-                fi
-                printf '%s\n' "${f}"
-            done || true
+        # Include non-retired chapters, top-level figure files, and tables so
+        # active drafts are still reviewed before the next build or wiring step.
+        for dir in manus/chaps manus/figs manus/tabs; do
+            [[ -d "${dir}" ]] || continue
+            find "${dir}" -maxdepth 1 \( -type f -o -type l \) -name '*.tex' ! -name '.*' -print 2>/dev/null | \
+                while IFS= read -r f; do
+                    [[ -f "${f}" ]] || continue
+                    if [[ -n "${RETIRED_FILES:-}" ]]; then
+                        case $'\n'"${RETIRED_FILES}"$'\n' in
+                            *$'\n'"${f}"$'\n'*) continue ;;
+                        esac
+                    fi
+                    if [[ "${is_zh_main}" == false && "${f}" == *-zh.tex ]]; then
+                        continue
+                    fi
+                    printf '%s\n' "${f}"
+                done || true
+        done
     }
 
     while IFS= read -r file; do
@@ -170,7 +177,7 @@ check_prose_patterns() {
     done
 
     if (( ${#prose_files[@]} == 0 )); then
-        (( skipped > 0 )) || log 'Prose review: no front-matter, chapter, or back-matter TeX files found.'
+        (( skipped > 0 )) || log 'Prose review: no front-matter, chapter, back-matter, figure, or table TeX files found.'
         return
     fi
 
@@ -247,6 +254,8 @@ check_prose_patterns() {
             current_file = FILENAME
             paragraph = ""
             skip_env = ""
+            caption_active = 0
+            caption_depth = 0
         }
         {
             raw = $0
@@ -263,12 +272,64 @@ check_prose_patterns() {
             sub(/[[:space:]]+$/, "", trimmed)
 
             if (match(trimmed, /^\\begin[[:space:]]*\{[[:space:]]*(verbatim\*?|Verbatim|BVerbatim|LVerbatim|SaveVerbatim|lstlisting|minted|alltt|quote|quotation|equation\*?|align\*?|gather\*?|multline\*?|flalign\*?|eqnarray\*?|tabular\*?|tabularx|longtable|array)[[:space:]]*\}/)) {
-                flush_paragraph()
                 env = substr(trimmed, RSTART, RLENGTH)
                 sub(/^\\begin[[:space:]]*\{[[:space:]]*/, "", env)
                 sub(/[[:space:]]*\}$/, "", env)
-                if (index(trimmed, "\\end{" env "}") == 0) skip_env = env
-                next
+                if (!(table_file && env == "longtable")) {
+                    flush_paragraph()
+                    if (index(trimmed, "\\end{" env "}") == 0) skip_env = env
+                    next
+                }
+            }
+
+            caption_ends = 0
+            if (table_file) {
+                if (!caption_active) {
+                    if (!match(line, /(^|[^\\])(\\\\)*\\(sub)?caption\*?([[:space:]]*\[[^]]*\])?[[:space:]]*\{/)) next
+                    flush_paragraph()
+                    caption_active = 1
+                    caption_depth = 0
+                    line = substr(line, RSTART + RLENGTH - 1)
+                }
+                cap_buf = ""
+                for (ci = 1; ci <= length(line); ci++) {
+                    ch = substr(line, ci, 1)
+                    if (ch == "\\" && ci < length(line)) {
+                        cap_buf = cap_buf substr(line, ci, 2)
+                        ci++
+                        continue
+                    }
+                    if (ch == "{") {
+                        caption_depth++
+                        if (caption_depth > 1) cap_buf = cap_buf ch
+                    } else if (ch == "}") {
+                        caption_depth--
+                        if (caption_depth <= 0) {
+                            caption_active = 0
+                            caption_ends = 1
+                            break
+                        }
+                        cap_buf = cap_buf ch
+                    } else {
+                        cap_buf = cap_buf ch
+                    }
+                }
+                line = cap_buf
+                trimmed = line
+                sub(/^[[:space:]]+/, "", trimmed)
+                sub(/[[:space:]]+$/, "", trimmed)
+            }
+
+            if (trimmed ~ /^\\parahead[[:space:]]*\{/) {
+                flush_paragraph()
+                sub(/^[[:space:]]*\\parahead[[:space:]]*\{([^{}]|\{[^{}]*\})*\}[[:space:]]*/, "", line)
+                trimmed = line
+                sub(/^[[:space:]]+/, "", trimmed)
+                sub(/[[:space:]]+$/, "", trimmed)
+                if (trimmed == "") {
+                    if (caption_ends) flush_paragraph()
+                    next
+                }
             }
 
             if (trimmed == "" || trimmed ~ /^\\(begin|end|chapter|section|subsection|subsubsection|paragraph|label|input|include|subfile|bibliography|bibliographystyle)[*]?[[:space:]]*\{/) {
@@ -287,19 +348,29 @@ check_prose_patterns() {
             gsub(/[[:space:]]+/, " ", clean)
             sub(/^[[:space:]]+/, "", clean)
             sub(/[[:space:]]+$/, "", clean)
-            if (clean == "") next
+            if (clean == "") {
+                if (caption_ends) flush_paragraph()
+                next
+            }
 
             if (paragraph == "") paragraph_start = FNR
             paragraph = paragraph " " clean
+            if (caption_ends) flush_paragraph()
         }
         END { flush_paragraph() }
     '
 
     # One awk per file under a UTF-8 locale so Chinese patterns always work
-    # even if the caller invoked lint under LC_ALL=C.
+    # even if the caller invoked lint under LC_ALL=C. Figure and table files
+    # scan captions only (never tabular cells or figure graphics).
     for file in "${prose_files[@]}"; do
+        table_file=0
+        case "${file}" in
+            manus/figs/srcs/*) continue ;;
+            manus/figs/*|manus/tabs/*) table_file=1 ;;
+        esac
         prose_rc=0
-        file_output="$(LC_ALL="${prose_lc}" awk "${program}" "${file}")" || prose_rc=$?
+        file_output="$(LC_ALL="${prose_lc}" awk -v table_file="${table_file}" "${program}" "${file}")" || prose_rc=$?
         if (( prose_rc != 0 )); then
             warn "the prose review of ${file} stopped early (awk exit ${prose_rc}), so part of it went unreviewed."
             stopped=$((stopped + 1))
@@ -690,6 +761,7 @@ cd "${ROOT_DIR}"
 LOG_FILE="${BUILD_DIR}/${MAIN_BASE}.log"
 BLG_FILE="${BUILD_DIR}/${MAIN_BASE}.blg"
 PDF_FILE="${BUILD_DIR}/${MAIN_BASE}.pdf"
+FAILED_FILE="${BUILD_DIR}/${MAIN_BASE}.failed"
 log "Entry point: ${MAIN_TEX}."
 
 MAIN_READ=true
@@ -708,6 +780,9 @@ if [[ "${NO_BUILD}" == false ]]; then
         hard "the build failed (see ${LOG_FILE}); log and page checks were skipped."
         BUILD_USABLE=false
     fi
+elif [[ -f "${FAILED_FILE}" ]]; then
+    hard "the last build failed (see ${LOG_FILE} and ${BLG_FILE}); rebuild with bash execs/run.sh."
+    BUILD_USABLE=false
 elif [[ ! -f "${LOG_FILE}" || ! -f "${PDF_FILE}" ]]; then
     hard "--no-build requested but ${LOG_FILE} or ${PDF_FILE} is absent."
     BUILD_USABLE=false

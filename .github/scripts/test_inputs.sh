@@ -48,6 +48,16 @@ scan_case
 expect scan 'build: current'
 expect scan 'todo markers: 0'
 
+# A .failed marker beside an external entry's PDF/log causes lint --no-build
+# to hard-fail even when .log has no '^!' line and PDF mtime is fresh.
+: > "${CASE}/draft/.build/main.failed"
+lint_case
+[[ "${RC}" != 0 ]] || fail 'external entry .failed marker passed lint --no-build'
+expect lint 'the last build failed'
+rm -f "${CASE}/draft/.build/main.failed"
+lint_case
+[[ "${RC}" == 0 ]] || fail 'removing external entry .failed marker did not restore clean lint'
+
 # Unwired files (such as an unused manus/main-zh.tex or an unwired chapter)
 # newer than the PDF must NOT wedge build: stale when .fls is valid.
 printf '%% unwired Chinese starter\n' > "${CASE}/manus/main-zh.tex"

@@ -8,6 +8,7 @@ MANIFEST="${ROOT_DIR}/mates/MANIFEST.md"
 SOURCE_INPUT=''
 SLUG=''
 MODE='import'
+FORCE=false
 NOTE_TEXT=''
 OWNER_TEXT='author'
 CREATED_TEXT=''
@@ -52,20 +53,29 @@ fail() { printf '[STORY import] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
     printf '%s\n' \
-        'Usage: bash execs/scpts/import.sh [--source PATH] [--slug NAME] [--diff]' \
+        'Usage: bash execs/scpts/import.sh [--source PATH] [--slug NAME] [--force]' \
+        '       bash execs/scpts/import.sh [--source PATH] [--slug NAME] --diff' \
         '       bash execs/scpts/import.sh --check [--slug NAME]' \
         '       bash execs/scpts/import.sh --register --path FILE [--path FILE ...] [--note TEXT] [--owner NAME] [--created YYYY-MM-DD]' \
         '       bash execs/scpts/import.sh --impact PATH [PATH ...]' \
         '' \
         'Snapshots selected evidence from a STAR, STAGE, STORY, or generic research' \
-        'repository into mates/<slug>/ and fingerprints it in mates/MANIFEST.md.' \
-        'Re-imports preserve curated covers: lines and report added, updated' \
-        '(<old12> -> <new12>), or unchanged per file.' \
+        'repository into mates/<slug>/ and fingerprints it in mates/MANIFEST.md with' \
+        'source-commit, source-stamp (first generated:/updated:/finalized: line), and' \
+        'sha256. Re-imports preserve curated covers: lines and idempotent imported:' \
+        'dates when bytes are unchanged, refuse to overwrite locally tampered files' \
+        'without --force, and report added, updated (<old12> -> <new12>), restored,' \
+        'or unchanged per file.' \
         '' \
-        'Modes:' \
-        '  --diff          Compare mates/<slug>/ with its source (writes nothing).' \
-        '                  Distinguishes local tampered from upstream stale and honors' \
-        '                  - pinned: <commit>. Exit 0 clean, 2 drift/tampered, 1 error.' \
+        'Modes & options:' \
+        '  --force         In import mode, allow overwriting local mates/<slug>/ files' \
+        '                  whose on-disk SHA-256 differs from mates/MANIFEST.md.' \
+        '  --diff          Compare mates/ with upstream source(s) (writes nothing).' \
+        '                  Bare, checks every non-manual slug recorded in MANIFEST.md' \
+        '                  against its recorded source (or previews RESEARCH_HOME before' \
+        '                  the first import). Distinguishes local tampered from upstream' \
+        '                  stale and honors - pinned: <commit>. Exit 0 clean, 2 drift,' \
+        '                  1 error or unreachable source.' \
         '  --check         Verify full mates/MANIFEST.md SHA-256 integrity, find' \
         '                  unregistered files under mates/, and run per-slug upstream' \
         '                  diff where reachable. Exit 0 clean, 2 issues, 1 error.' \
@@ -93,6 +103,7 @@ while (( $# > 0 )); do
         --diff) set_mode diff; shift ;;
         --check) set_mode check; shift ;;
         --register) set_mode register; shift ;;
+        --force) FORCE=true; shift ;;
         --path) (( $# >= 2 )) || fail '--path requires a file path.'; REGISTER_PATHS+=("$2"); shift 2 ;;
         --path=*) REGISTER_PATHS+=("${1#*=}"); shift ;;
         --note|--covers) (( $# >= 2 )) || fail "$1 requires text."; NOTE_TEXT="$2"; shift 2 ;;
@@ -119,6 +130,10 @@ while (( $# > 0 )); do
     esac
 done
 
+if [[ "${FORCE}" == true && "${MODE}" != 'import' ]]; then
+    fail "--force is only valid in import mode (cannot combine with --${MODE})."
+fi
+
 RESEARCH_HOME="${RESEARCH_HOME:-$(story_env_value RESEARCH_HOME "${ENV_FILE}")}"
 RH_DIR=''
 if [[ -n "${RESEARCH_HOME}" && -d "${RESEARCH_HOME}" ]]; then
@@ -128,13 +143,27 @@ fi
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf -- "${TEMP_DIR}"' EXIT
 
-# Expand $RESEARCH_HOME or ${RESEARCH_HOME} prefix in stored source paths.
+# Expand $RESEARCH_HOME or ${RESEARCH_HOME} prefix (or exact token) in stored source paths.
 expand_source_path() {
     local raw="$1"
     case "${raw}" in
+        '$RESEARCH_HOME')
+            if [[ -n "${RH_DIR}" ]]; then
+                printf '%s' "${RH_DIR}"
+            else
+                printf '%s' "${raw}"
+            fi
+            ;;
         '$RESEARCH_HOME/'*)
             if [[ -n "${RH_DIR}" ]]; then
                 printf '%s/%s' "${RH_DIR}" "${raw#\$RESEARCH_HOME/}"
+            else
+                printf '%s' "${raw}"
+            fi
+            ;;
+        '${RESEARCH_HOME}')
+            if [[ -n "${RH_DIR}" ]]; then
+                printf '%s' "${RH_DIR}"
             else
                 printf '%s' "${raw}"
             fi
@@ -150,6 +179,20 @@ expand_source_path() {
             printf '%s' "${raw}"
             ;;
     esac
+}
+
+# First generated:/updated:/finalized: line of a file, value only; n/a when
+# there is none (staleness still uses SHA-256 / byte comparison).
+extract_stamp() {
+    local line
+    line="$(LC_ALL=C grep -a -m1 -E '^[[:space:]]*(generated|updated|finalized):' "$1" 2>/dev/null || true)"
+    line="${line%$'\r'}"
+    line="$(printf '%s' "${line}" | LC_ALL=C sed -e 's/^[[:space:]]*//' -e 's/^[a-z]*:[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    if [[ -n "${line}" ]]; then
+        printf '%s' "${line}"
+    else
+        printf 'n/a'
+    fi
 }
 
 # Format a source path portably using $RESEARCH_HOME when inside RESEARCH_HOME.
@@ -170,7 +213,8 @@ format_source_path() {
 
 # Parse existing MANIFEST.md once into US (\037)-delimited records so empty
 # middle fields (e.g. unpinned entries) never collapse under Bash IFS read:
-#   key \037 sha256 \037 covers \037 pinned \037 source_type \037 source
+#   1:key  2:sha256  3:covers  4:pinned  5:source_type  6:source
+#   7:source_commit  8:source_stamp  9:imported
 parse_manifest() {
     local out="$1"
     : > "${out}"
@@ -179,9 +223,9 @@ parse_manifest() {
     LC_ALL=C awk '
         function flush() {
             if (key != "") {
-                printf "%s\037%s\037%s\037%s\037%s\037%s\n", key, sha, covers, pinned, stype, src
+                printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", key, sha, covers, pinned, stype, src, scommit, sstamp, imp
             }
-            key = ""; sha = ""; covers = ""; pinned = ""; stype = ""; src = ""
+            key = ""; sha = ""; covers = ""; pinned = ""; stype = ""; src = ""; scommit = ""; sstamp = ""; imp = ""
         }
         { sub(/\r$/, "") }
         /^## / {
@@ -196,8 +240,48 @@ parse_manifest() {
         /^- pinned:[[:space:]]*/ { pinned = $0; sub(/^- pinned:[[:space:]]*/, "", pinned); sub(/[[:space:]]+$/, "", pinned); next }
         /^- source-type:[[:space:]]*/ { stype = $0; sub(/^- source-type:[[:space:]]*/, "", stype); sub(/[[:space:]]+$/, "", stype); next }
         /^- source:[[:space:]]*/ { src = $0; sub(/^- source:[[:space:]]*/, "", src); sub(/[[:space:]]+$/, "", src); next }
+        /^- source-commit:[[:space:]]*/ { scommit = $0; sub(/^- source-commit:[[:space:]]*/, "", scommit); sub(/[[:space:]]+$/, "", scommit); next }
+        /^- source-stamp:[[:space:]]*/ { sstamp = $0; sub(/^- source-stamp:[[:space:]]*/, "", sstamp); sub(/[[:space:]]+$/, "", sstamp); next }
+        /^- imported:[[:space:]]*/ { imp = $0; sub(/^- imported:[[:space:]]*/, "", imp); sub(/[[:space:]]+$/, "", imp); next }
         END { flush() }
     ' "${MANIFEST}" > "${out}"
+}
+
+# One line per non-manual slug recorded in MANIFEST.md:
+#   <slug>\037<source_type>\037<raw_source_dir>
+manifest_recorded_sources() {
+    local parsed="$1"
+    [[ -s "${parsed}" ]] || return 0
+    LC_ALL=C awk -F '\037' '
+        {
+            key = $1; stype = $5; src = $6
+            if (key == "" || stype == "manual") next
+            slash = index(key, "/")
+            if (!slash) next
+            slug = substr(key, 1, slash - 1)
+            if (slug == "manual") next
+            rel = substr(key, slash + 1)
+            dir = ""
+            if (src != "" && rel != "" && length(src) > length(rel) &&
+                substr(src, length(src) - length(rel)) == "/" rel) {
+                dir = substr(src, 1, length(src) - length(rel) - 1)
+            }
+            if (!(slug in seen)) {
+                seen[slug] = 1
+                order[++n] = slug
+                slug_type[slug] = stype
+                slug_dir[slug] = dir
+            } else if (slug_dir[slug] == "" && dir != "") {
+                slug_dir[slug] = dir
+            }
+        }
+        END {
+            for (i = 1; i <= n; i++) {
+                s = order[i]
+                printf "%s\037%s\037%s\n", s, slug_type[s], slug_dir[s]
+            }
+        }
+    ' "${parsed}"
 }
 
 manifest_field() {
@@ -269,7 +353,11 @@ apply_manifest_updates() {
             }
         }
     ' "${MANIFEST}" > "${out_tmp}"
-    mv -f "${out_tmp}" "${MANIFEST}"
+    if cmp -s "${MANIFEST}" "${out_tmp}"; then
+        rm -f "${out_tmp}"
+    else
+        mv -f "${out_tmp}" "${MANIFEST}"
+    fi
 }
 
 detect_source_type() {
@@ -566,7 +654,7 @@ if [[ "${MODE}" == 'check' ]]; then
     REGISTERED_KEYS="${TEMP_DIR}/reg_keys"
     : > "${REGISTERED_KEYS}"
 
-    while IFS=$'\037' read -r key want_sha _covers pinned stype raw_src; do
+    while IFS=$'\037' read -r key want_sha _covers pinned stype raw_src _scommit _sstamp _imported; do
         [[ -n "${key}" ]] || continue
         key_slug="${key%%/*}"
         rel="${key#*/}"
@@ -668,25 +756,145 @@ fi
 PARSED="${TEMP_DIR}/parsed.tsv"
 parse_manifest "${PARSED}"
 
-# In --diff mode, if --source is omitted but --slug is in MANIFEST.md, resolve
-# its recorded source directory (expanding $RESEARCH_HOME) before falling back.
-if [[ "${MODE}" == 'diff' && -z "${SOURCE_INPUT}" && -n "${SLUG}" && -s "${PARSED}" ]]; then
-    inferred_src="$(STORY_SLUG="${SLUG}" LC_ALL=C awk -F '\037' '
-        BEGIN { p = ENVIRON["STORY_SLUG"] "/" }
-        index($1, p) == 1 && $6 != "" {
-            rel = substr($1, length(p) + 1)
-            print $6 "\037" rel
-            exit
-        }
-    ' "${PARSED}")"
-    if [[ -n "${inferred_src}" ]]; then
-        raw_s="${inferred_src%%$'\037'*}"
-        raw_r="${inferred_src#*$'\037'}"
-        exp_s="$(expand_source_path "${raw_s}")"
-        if [[ "${exp_s}" == *"/${raw_r}" ]]; then
-            SOURCE_INPUT="${exp_s%"/${raw_r}"}"
+diff_one_slug() {
+    local sdir="$1" slug="$2" stype list_file entries_file dest_dir
+    local drift=0 removed=0 rel key want_sha pinned local_sha
+    # Self-import guard: refuse comparing against this repository or mates/.
+    if [[ "${sdir}" == "${ROOT_DIR}" || "${sdir}" == "${ROOT_DIR}/mates" || "${sdir}" == "${ROOT_DIR}/mates/"* ]]; then
+        fail "refusing self-import from ${sdir} (inside this thesis repository or its mates/ store)."
+    fi
+    [[ "${slug}" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || fail "invalid slug '${slug}'."
+    [[ "${slug}" != manual ]] || fail "slug 'manual' is reserved; use --register for manual artifacts."
+
+    stype="$(detect_source_type "${sdir}")"
+    list_file="${TEMP_DIR}/files_${slug}"
+    collect_source_list "${sdir}" "${stype}" "${list_file}"
+
+    entries_file="${TEMP_DIR}/entries_${slug}"
+    : > "${entries_file}"
+    if [[ -s "${PARSED}" ]]; then
+        STORY_PREFIX="${slug}/" LC_ALL=C awk -F '\037' '
+            BEGIN { p = ENVIRON["STORY_PREFIX"] }
+            index($1, p) == 1 { print substr($1, length(p) + 1) }
+        ' "${PARSED}" | LC_ALL=C sort -u > "${entries_file}"
+    fi
+    # --diff still runs when the source dropped every file the slug's entries name.
+    [[ -s "${list_file}" || -s "${entries_file}" ]] || fail "no importable ${stype} artifacts found in ${sdir}."
+
+    dest_dir="${ROOT_DIR}/mates/${slug}"
+    while IFS= read -r rel; do
+        [[ -n "${rel}" ]] || continue
+        key="${slug}/${rel}"
+        want_sha="$(manifest_field "${PARSED}" "${key}" 2)"
+        pinned="$(manifest_field "${PARSED}" "${key}" 4)"
+        if [[ ! -f "${dest_dir}/${rel}" ]]; then
+            printf 'new upstream      %s\n' "${rel}"; drift=$((drift + 1))
+        else
+            # Check local snapshot integrity before attributing a diff to upstream.
+            if [[ -n "${want_sha}" ]]; then
+                local_sha="$(story_sha256 "${dest_dir}/${rel}")" || fail "cannot compute SHA-256 for mates/${key}."
+                if [[ "${local_sha}" != "${want_sha}" ]]; then
+                    printf 'tampered          %s\n' "${rel}"; drift=$((drift + 1))
+                    continue
+                fi
+            fi
+            if ! cmp -s "${sdir}/${rel}" "${dest_dir}/${rel}"; then
+                if [[ -n "${pinned}" ]]; then
+                    printf 'pinned (upstream diverged)  %s\n' "${rel}"
+                else
+                    printf 'stale             %s  (upstream stamp: %s; imported stamp: %s)\n' \
+                        "${rel}" "$(extract_stamp "${sdir}/${rel}")" "$(extract_stamp "${dest_dir}/${rel}")"
+                    drift=$((drift + 1))
+                fi
+            fi
+        fi
+    done < "${list_file}"
+    # A re-import never deletes a snapshot or its entry, so a file the source
+    # dropped is reported, not counted as drift: exit 2 could never clear.
+    while IFS= read -r rel; do
+        [[ -n "${rel}" ]] || continue
+        if [[ ! -f "${sdir}/${rel}" ]]; then
+            printf 'removed upstream  %s\n' "${rel}"; removed=$((removed + 1))
+        fi
+    done < "${entries_file}"
+    (( drift == 0 )) || return 2
+    (( removed > 0 )) || log "mates/${slug}/ matches ${sdir}."
+    return 0
+}
+
+if [[ "${MODE}" == 'diff' ]]; then
+    # Bare --diff after the first import: check every non-manual slug recorded
+    # in mates/MANIFEST.md against its own recorded source.
+    if [[ -z "${SOURCE_INPUT}" && -z "${SLUG}" ]]; then
+        RECORDED_SLUGS="$(manifest_recorded_sources "${PARSED}")"
+        if [[ -n "${RECORDED_SLUGS}" ]]; then
+            any_drift=false
+            any_unknown=false
+            while IFS=$'\037' read -r m_slug _m_type m_raw_dir; do
+                [[ -n "${m_slug}" ]] || continue
+                case "${m_raw_dir}" in
+                    '$RESEARCH_HOME'|'$RESEARCH_HOME/'*|'${RESEARCH_HOME}'|'${RESEARCH_HOME}/'*)
+                        if [[ -z "${RH_DIR}" ]]; then
+                            printf 'unknown           mates/%s/ (source %s not reachable: RESEARCH_HOME is unset or missing)\n' "${m_slug}" "${m_raw_dir}"
+                            any_unknown=true
+                            continue
+                        fi
+                        ;;
+                esac
+                m_dir="$(expand_source_path "${m_raw_dir}")"
+                if [[ -z "${m_dir}" || ! -d "${m_dir}" ]] || ! m_real="$(cd -- "${m_dir}" 2>/dev/null && pwd -P)"; then
+                    printf 'unknown           mates/%s/ (source %s not reachable)\n' "${m_slug}" "${m_dir:-(none recorded)}"
+                    any_unknown=true
+                    continue
+                fi
+                log "Checking mates/${m_slug}/ against ${m_real}..."
+                rc=0
+                diff_one_slug "${m_real}" "${m_slug}" || rc=$?
+                if (( rc == 2 )); then
+                    any_drift=true
+                elif (( rc != 0 )); then
+                    any_unknown=true
+                fi
+            done <<< "${RECORDED_SLUGS}"
+            if [[ "${any_unknown}" == true ]]; then
+                log "A slug above has no reachable source: set RESEARCH_HOME, or pass --source PATH --slug NAME for it."
+            fi
+            if [[ "${any_drift}" == true ]]; then exit 2; fi
+            if [[ "${any_unknown}" == true ]]; then exit 1; fi
+            exit 0
         fi
     fi
+
+    # With --slug and no --source: infer recorded source directory from MANIFEST.md.
+    if [[ -z "${SOURCE_INPUT}" && -n "${SLUG}" && -s "${PARSED}" ]]; then
+        inferred_src="$(STORY_SLUG="${SLUG}" LC_ALL=C awk -F '\037' '
+            BEGIN { p = ENVIRON["STORY_SLUG"] "/" }
+            index($1, p) == 1 && $6 != "" {
+                rel = substr($1, length(p) + 1)
+                print $6 "\037" rel
+                exit
+            }
+        ' "${PARSED}")"
+        if [[ -n "${inferred_src}" ]]; then
+            raw_s="${inferred_src%%$'\037'*}"
+            raw_r="${inferred_src#*$'\037'}"
+            exp_s="$(expand_source_path "${raw_s}")"
+            if [[ "${exp_s}" == *"/${raw_r}" ]]; then
+                SOURCE_INPUT="${exp_s%"/${raw_r}"}"
+            fi
+        fi
+    fi
+
+    SOURCE_INPUT="${SOURCE_INPUT:-${RESEARCH_HOME:-}}"
+    [[ -n "${SOURCE_INPUT}" ]] || fail 'pass --source PATH or set RESEARCH_HOME in .env.'
+    [[ -d "${SOURCE_INPUT}" ]] || fail "source is not a directory: ${SOURCE_INPUT}"
+    SOURCE_DIR="$(cd -- "${SOURCE_INPUT}" && pwd -P)"
+    if [[ -z "${SLUG}" ]]; then
+        SLUG="$(basename -- "${SOURCE_DIR}" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+    fi
+    rc=0
+    diff_one_slug "${SOURCE_DIR}" "${SLUG}" || rc=$?
+    exit "${rc}"
 fi
 
 SOURCE_INPUT="${SOURCE_INPUT:-${RESEARCH_HOME:-}}"
@@ -709,63 +917,45 @@ SOURCE_TYPE="$(detect_source_type "${SOURCE_DIR}")"
 
 LIST_FILE="${TEMP_DIR}/files"
 collect_source_list "${SOURCE_DIR}" "${SOURCE_TYPE}" "${LIST_FILE}"
-
-ENTRIES_FILE="${TEMP_DIR}/entries"
-: > "${ENTRIES_FILE}"
-if [[ "${MODE}" == 'diff' && -s "${PARSED}" ]]; then
-    STORY_PREFIX="${SLUG}/" LC_ALL=C awk -F '\037' '
-        BEGIN { p = ENVIRON["STORY_PREFIX"] }
-        index($1, p) == 1 { print substr($1, length(p) + 1) }
-    ' "${PARSED}" | LC_ALL=C sort -u > "${ENTRIES_FILE}"
-fi
-# --diff still runs when the source dropped every file the slug's entries name.
-[[ -s "${LIST_FILE}" || -s "${ENTRIES_FILE}" ]] || fail "no importable ${SOURCE_TYPE} artifacts found in ${SOURCE_DIR}."
+[[ -s "${LIST_FILE}" ]] || fail "no importable ${SOURCE_TYPE} artifacts found in ${SOURCE_DIR}."
 
 DEST_DIR="${ROOT_DIR}/mates/${SLUG}"
-if [[ "${MODE}" == 'diff' ]]; then
-    drift=0
-    removed=0
-    while IFS= read -r rel; do
-        [[ -n "${rel}" ]] || continue
-        key="${SLUG}/${rel}"
-        want_sha="$(manifest_field "${PARSED}" "${key}" 2)"
-        pinned="$(manifest_field "${PARSED}" "${key}" 4)"
-        if [[ ! -f "${DEST_DIR}/${rel}" ]]; then
-            printf 'new upstream      %s\n' "${rel}"; drift=$((drift + 1))
-        else
-            # Check local snapshot integrity before attributing a diff to upstream.
-            if [[ -n "${want_sha}" ]]; then
-                local_sha="$(story_sha256 "${DEST_DIR}/${rel}")" || fail "cannot compute SHA-256 for mates/${key}."
-                if [[ "${local_sha}" != "${want_sha}" ]]; then
-                    printf 'tampered          %s\n' "${rel}"; drift=$((drift + 1))
-                    continue
-                fi
-            fi
-            if ! cmp -s "${SOURCE_DIR}/${rel}" "${DEST_DIR}/${rel}"; then
-                if [[ -n "${pinned}" ]]; then
-                    printf 'pinned (upstream diverged)  %s\n' "${rel}"
-                else
-                    printf 'stale             %s\n' "${rel}"; drift=$((drift + 1))
-                fi
-            fi
-        fi
-    done < "${LIST_FILE}"
-    # A re-import never deletes a snapshot or its entry, so a file the source
-    # dropped is reported, not counted as drift: exit 2 could never clear.
-    while IFS= read -r rel; do
-        [[ -n "${rel}" ]] || continue
-        if [[ ! -f "${SOURCE_DIR}/${rel}" ]]; then
-            printf 'removed upstream  %s\n' "${rel}"; removed=$((removed + 1))
-        fi
-    done < "${ENTRIES_FILE}"
-    (( drift == 0 )) || exit 2
-    (( removed > 0 )) || log "mates/${SLUG}/ matches ${SOURCE_DIR}."
-    exit 0
-fi
 
 # Verify SHA-256 tool is available before modifying mates/.
 command -v shasum >/dev/null 2>&1 || command -v sha256sum >/dev/null 2>&1 || \
     fail 'neither shasum nor sha256sum is installed; cannot fingerprint imported evidence.'
+
+# Pre-flight tamper guard: refuse overwriting any local copy whose on-disk
+# SHA-256 disagrees with mates/MANIFEST.md unless --force is passed, so a hand
+# edit under mates/ is never hidden silently by a re-import.
+TAMPERED_KEYS=$'\n'
+tampered_local=''
+while IFS= read -r rel; do
+    [[ -n "${rel}" ]] || continue
+    dst="${DEST_DIR}/${rel}"
+    key="${SLUG}/${rel}"
+    if [[ -f "${dst}" ]]; then
+        want_sha="$(manifest_field "${PARSED}" "${key}" 2)"
+        if [[ -n "${want_sha}" ]]; then
+            have_sha="$(story_sha256 "${dst}")" || fail "cannot compute SHA-256 for mates/${key}."
+            if [[ "${have_sha}" != "${want_sha}" ]]; then
+                tampered_local="${tampered_local}${key}"$'\n'
+                TAMPERED_KEYS="${TAMPERED_KEYS}${key}"$'\n'
+            fi
+        fi
+    fi
+done < "${LIST_FILE}"
+tampered_local="${tampered_local%$'\n'}"
+if [[ -n "${tampered_local}" ]]; then
+    if [[ "${FORCE}" == true ]]; then
+        log "WARN: --force overwriting tampered local copy(ies) under mates/${SLUG}/ from upstream:"
+        printf '%s\n' "${tampered_local}" | sed 's/^/      /'
+    else
+        printf '[STORY import] ERROR: refusing to overwrite tampered local copy(ies) under mates/%s/:\n' "${SLUG}" >&2
+        printf '%s\n' "${tampered_local}" | sed 's/^/      /' >&2
+        fail "Local bytes no longer match mates/MANIFEST.md. Run bash execs/scpts/import.sh --check (or /story-evid-curator) first, or pass --force to overwrite from upstream."
+    fi
+fi
 
 mkdir -p "${ROOT_DIR}/mates"
 SOURCE_COMMIT="$(git -C "${SOURCE_DIR}" rev-parse --verify HEAD 2>/dev/null)" || SOURCE_COMMIT='n/a'
@@ -791,38 +981,66 @@ while IFS= read -r rel; do
     [[ -n "${rel}" ]] || continue
     dst="${DEST_DIR}/${rel}"
     dst_dir="$(dirname -- "${dst}")"
-    mkdir -p "${dst_dir}"
-    # Atomic copy via temp file in destination dir + mv: never leaves a missing
-    # snapshot if cp fails, and atomically replaces read-only snapshots.
-    tmp_dst="$(mktemp "${dst_dir}/.story-import.XXXXXX")"
-    cp -p "${SOURCE_DIR}/${rel}" "${tmp_dst}"
-    chmod u+w "${tmp_dst}" 2>/dev/null || true
-    mv -f "${tmp_dst}" "${dst}"
+    key="${SLUG}/${rel}"
+    old_sha="$(manifest_field "${PARSED}" "${key}" 2)"
+    covers="$(manifest_field "${PARSED}" "${key}" 3)"
+    pinned="$(manifest_field "${PARSED}" "${key}" 4)"
+    prev_commit="$(manifest_field "${PARSED}" "${key}" 7)"
+    prev_imported="$(manifest_field "${PARSED}" "${key}" 9)"
+    covers="${covers:-${GENERIC_COVERS}}"
+    src_record="$(format_source_path "${SOURCE_DIR}" "${rel}")"
+    stamp="$(extract_stamp "${SOURCE_DIR}/${rel}")"
+
+    was_tampered=false
+    case "${TAMPERED_KEYS}" in
+        *$'\n'"${key}"$'\n'*) was_tampered=true ;;
+    esac
+
+    if [[ ! -f "${dst}" ]] || ! cmp -s "${SOURCE_DIR}/${rel}" "${dst}"; then
+        mkdir -p "${dst_dir}"
+        # Atomic copy via temp file in destination dir + mv: never leaves a missing
+        # snapshot if cp fails, and atomically replaces read-only snapshots.
+        tmp_dst="$(mktemp "${dst_dir}/.story-import.XXXXXX")"
+        cp -p "${SOURCE_DIR}/${rel}" "${tmp_dst}"
+        chmod u+w "${tmp_dst}" 2>/dev/null || true
+        mv -f "${tmp_dst}" "${dst}"
+    fi
 
     warn_if_oversize "${dst}" "mates/${SLUG}/${rel}"
     if git -C "${ROOT_DIR}" check-ignore -q -- "mates/${SLUG}/${rel}" 2>/dev/null; then
         ignored+=("mates/${SLUG}/${rel}")
     fi
 
-    key="${SLUG}/${rel}"
     new_sha="$(story_sha256 "${dst}")" || fail "cannot compute SHA-256 for mates/${key}."
-    old_sha="$(manifest_field "${PARSED}" "${key}" 2)"
-    covers="$(manifest_field "${PARSED}" "${key}" 3)"
-    pinned="$(manifest_field "${PARSED}" "${key}" 4)"
-    covers="${covers:-${GENERIC_COVERS}}"
-    src_record="$(format_source_path "${SOURCE_DIR}" "${rel}")"
 
     if [[ -z "${old_sha}" ]]; then
         printf 'added     %s\n' "${rel}"
         added_n=$((added_n + 1))
         pinned=''
+        imported_date="${TODAY}"
+        entry_commit="${SOURCE_COMMIT}"
     elif [[ "${old_sha}" != "${new_sha}" ]]; then
         printf 'updated   %s  %s -> %s\n' "${rel}" "${old_sha:0:12}" "${new_sha:0:12}"
         updated_n=$((updated_n + 1))
         pinned=''
+        imported_date="${TODAY}"
+        entry_commit="${SOURCE_COMMIT}"
     else
-        printf 'unchanged %s\n' "${rel}"
-        unchanged_n=$((unchanged_n + 1))
+        # Bytes match recorded SHA-256: keep original imported: date (idempotent)
+        # and keep a clean source-commit unless upgrading from missing/n/a/-dirty.
+        if [[ "${was_tampered}" == true ]]; then
+            printf 'restored  %s\n' "${rel}"
+            updated_n=$((updated_n + 1))
+        else
+            printf 'unchanged %s\n' "${rel}"
+            unchanged_n=$((unchanged_n + 1))
+        fi
+        imported_date="${prev_imported:-${TODAY}}"
+        if [[ -z "${prev_commit}" || "${prev_commit}" == 'n/a' || "${prev_commit}" == *-dirty ]]; then
+            entry_commit="${SOURCE_COMMIT}"
+        else
+            entry_commit="${prev_commit}"
+        fi
     fi
 
     count=$((count + 1))
@@ -831,9 +1049,10 @@ while IFS= read -r rel; do
         printf '## %s\n' "${key}"
         printf -- '- source-type: %s\n' "${SOURCE_TYPE}"
         printf -- '- source: %s\n' "${src_record}"
-        printf -- '- source-commit: %s\n' "${SOURCE_COMMIT}"
+        printf -- '- source-commit: %s\n' "${entry_commit}"
+        printf -- '- source-stamp: %s\n' "${stamp}"
         printf -- '- sha256: %s\n' "${new_sha}"
-        printf -- '- imported: %s\n' "${TODAY}"
+        printf -- '- imported: %s\n' "${imported_date}"
         if [[ -n "${pinned}" ]]; then
             printf -- '- pinned: %s\n' "${pinned}"
         fi

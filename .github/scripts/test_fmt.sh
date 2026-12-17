@@ -482,8 +482,106 @@ fi
 cmp -s "${WORK_DIR}/orig/stys_tpl.tex" "${WORK_DIR}/manus/stys/tpl.tex" || fail "symlink target manus/stys/tpl.tex was modified"
 rm -f "${WORK_DIR}/manus/chaps/99_symlink_prot.tex"
 
+# 9. line_shape() indent-only bypass: a file whose line breaks are already right
+#    (e.g. 2-space indent instead of 4-space) is reported clean and keeps its bytes.
+fixture indent_only <<'EOF'
+\begin{itemize}
+  \item First sentence.
+  Second sentence.
+\end{itemize}
+EOF
+expect_clean indent_only
+run_fmt "${WORK_DIR}/indent_only_write.log" manus/chaps/indent_only.tex
+if (( RC != 0 )) || ! grep -qF 'ok: 1 file(s)' "${WORK_DIR}/indent_only_write.log"; then
+    fail "indent_only: write mode should report clean without rewriting (exit ${RC})"
+    show_log "${WORK_DIR}/indent_only_write.log"
+fi
+cmp -s "${WORK_DIR}/orig/indent_only.tex" "${WORK_DIR}/manus/chaps/indent_only.tex" || \
+    fail "indent_only: write mode rewrote indentation-only file"
+
+# 10. Merged .latexindent.yaml: tabular/align* stay verbatim-exempt (abbreviations
+#     and % src: beside \end{tabular} untouched), prose does not merge into
+#     \begin{tabular}, and sentence-opening macros/quotes/inline math split cleanly.
+fixture exempt_table_math <<'EOF'
+Lead sentence before the table.
+\begin{table}
+    \centering
+    \begin{tabular}{ll}
+        Smith et al. & 94.2\% \\
+        Lee et al.   & 95.1\% \\
+    \end{tabular}%
+    \caption{First caption sentence.
+    Second caption sentence.}
+\end{table}
+
+\begin{align*}
+    x &= a + b, \\
+    y &= c + d.
+\end{align*}
+After math sentence.
+EOF
+expect_clean exempt_table_math
+
+fixture macro_openers <<'EOF'
+We measure accuracy. \citet{smith2024} report higher scores. \chapref{chap:eval} shows the ablation. ``Direct quote'' applies here. $x > 0$ holds throughout.
+EOF
+run_fmt "${WORK_DIR}/macro_openers.log" manus/chaps/macro_openers.tex
+if (( RC != 0 )) || ! grep -qxF 'We measure accuracy.' "${WORK_DIR}/manus/chaps/macro_openers.tex" || \
+    ! grep -qxF '\citet{smith2024} report higher scores.' "${WORK_DIR}/manus/chaps/macro_openers.tex" || \
+    ! grep -qxF '\chapref{chap:eval} shows the ablation.' "${WORK_DIR}/manus/chaps/macro_openers.tex" || \
+    ! grep -qxF '``Direct quote'\'''\'' applies here.' "${WORK_DIR}/manus/chaps/macro_openers.tex" || \
+    ! grep -qxF '$x > 0$ holds throughout.' "${WORK_DIR}/manus/chaps/macro_openers.tex"; then
+    fail "macro_openers: expected sentence-opening macros/quotes/math to split onto their own lines"
+    show_log "${WORK_DIR}/manus/chaps/macro_openers.tex"
+fi
+[[ "$(typeset_text "${WORK_DIR}/orig/macro_openers.tex")" == "$(typeset_text "${WORK_DIR}/manus/chaps/macro_openers.tex")" ]] || \
+    fail "macro_openers: reformat changed typeset text"
+run_fmt "${WORK_DIR}/macro_openers_check.log" --check manus/chaps/macro_openers.tex
+(( RC == 0 )) || { fail "macro_openers: not clean after reformat (exit ${RC})"; show_log "${WORK_DIR}/macro_openers_check.log"; }
+
+# 11. Exit code 4 on latexindent execution failure (distinct from exit 2 refusal,
+#     and taking precedence over exit 2 when both occur in the same invocation).
+fixture fail_indent <<'EOF'
+First sentence. Second sentence.
+EOF
+fixture ref_plus_fail <<'EOF'
+\textbf{Table 1.
+    Main results.
+}
+EOF
+STUB_BIN="${WORK_DIR}/stub-bin"
+mkdir -p "${STUB_BIN}"
+REAL_LATEXINDENT="$(command -v latexindent)"
+cat > "${STUB_BIN}/latexindent" <<EOF
+#!/usr/bin/env bash
+for arg in "\$@"; do
+    case "\${arg}" in
+        *fail_indent.tex) exit 1 ;;
+    esac
+done
+exec "${REAL_LATEXINDENT}" "\$@"
+EOF
+chmod +x "${STUB_BIN}/latexindent"
+
+RC=0
+(cd "${WORK_DIR}" && PATH="${STUB_BIN}:${PATH}" bash execs/scpts/fmt.sh --check manus/chaps/fail_indent.tex) > "${WORK_DIR}/fail_indent_only.log" 2>&1 || RC=$?
+if (( RC != 4 )) || ! grep -qF 'warn: latexindent failed on 1 file(s)' "${WORK_DIR}/fail_indent_only.log"; then
+    fail "fail_indent: expected exit 4 on latexindent failure (got ${RC})"
+    show_log "${WORK_DIR}/fail_indent_only.log"
+fi
+cmp -s "${WORK_DIR}/orig/fail_indent.tex" "${WORK_DIR}/manus/chaps/fail_indent.tex" || fail "fail_indent: source was modified on failure"
+
+RC=0
+(cd "${WORK_DIR}" && PATH="${STUB_BIN}:${PATH}" bash execs/scpts/fmt.sh --check manus/chaps/fail_indent.tex manus/chaps/ref_plus_fail.tex) > "${WORK_DIR}/fail_plus_refused.log" 2>&1 || RC=$?
+if (( RC != 4 )) || ! grep -qF 'warn: latexindent failed on 1 file(s)' "${WORK_DIR}/fail_plus_refused.log" || \
+    ! grep -qF 'REFUSED: 1 file(s)' "${WORK_DIR}/fail_plus_refused.log"; then
+    fail "fail_plus_refused: expected exit 4 precedence over exit 2 refusal (got ${RC})"
+    show_log "${WORK_DIR}/fail_plus_refused.log"
+fi
+cmp -s "${WORK_DIR}/orig/ref_plus_fail.tex" "${WORK_DIR}/manus/chaps/ref_plus_fail.tex" || fail "ref_plus_fail: source was modified"
+
 if (( FAILURES > 0 )); then
     printf '%d fmt fixture failure(s).\n' "${FAILURES}"
     exit 1
 fi
-printf 'ok    fmt: group closers, --check, glued commands, refusal guard, protected trees & symlink-bypass refusal, Verbatim and CJK paragraph preservation, and --check-equiv all verified\n'
+printf 'ok    fmt: group closers, --check, glued commands, refusal guard, exit-4 precedence, line_shape indent bypass, tabular/align* & macro-opener rules, protected trees & symlink-bypass refusal, Verbatim and CJK paragraph preservation, and --check-equiv all verified\n'

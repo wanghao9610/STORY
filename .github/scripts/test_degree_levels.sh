@@ -775,6 +775,13 @@ expect_fail last_build_error
 expect_log last_build_error 'the last build stopped on a LaTeX error'
 expect_log last_build_error 'Result:'
 : > "${WORK_DIR}/wkdrs/builds/main.log"
+# A .failed marker (e.g. from a BibTeX failure that kept a clean .log and prior PDF)
+# must also hard-fail lint --no-build.
+: > "${WORK_DIR}/wkdrs/builds/main.failed"
+expect_fail last_build_failed_marker
+expect_log last_build_failed_marker 'the last build failed'
+expect_log last_build_failed_marker 'Result:'
+rm -f "${WORK_DIR}/wkdrs/builds/main.failed"
 
 # Glyphs the fonts lack are dropped from the PDF; the build log counts them.
 printf '%s\n' \
@@ -816,7 +823,30 @@ expect_log run_bom_deck 'engine: xelatex'
 (cd "${WORK_DIR}" && env -u LATEX_ENGINE PATH="${LATEXMK_STUB_BIN}:${PATH}" bash execs/run.sh --main=manus/bom_deck.tex --engine lualatex) \
     > "${WORK_DIR}/run_engine_override.log" 2>&1 || true
 expect_log run_engine_override 'engine: lualatex'
-rm -rf "${WORK_DIR}/.env" "${WORK_DIR}/manus/latin1.tex" "${WORK_DIR}/manus/bom_deck.tex" "${WORK_DIR}/execs/run.sh" "${WORK_DIR}/latexmkrc" "${LATEXMK_STUB_BIN}"
+# Failed run wrote bom_deck.failed; a succeeding stub run removes it, and -C clean removes it too.
+[[ -f "${WORK_DIR}/wkdrs/builds/bom_deck.failed" ]] || { printf 'FAIL  run.sh did not write bom_deck.failed on failure\n' >&2; exit 1; }
+cat > "${LATEXMK_STUB_BIN}/latexmk" <<'SH'
+#!/bin/sh
+out=""
+for a in "$@"; do
+    case "$a" in
+        -outdir=*) out="${a#-outdir=}" ;;
+    esac
+done
+case " $* " in
+    *" -C "*) exit 0 ;;
+esac
+: > "${out}/bom_deck.pdf"
+exit 0
+SH
+chmod +x "${LATEXMK_STUB_BIN}/latexmk"
+(cd "${WORK_DIR}" && env -u LATEX_ENGINE PATH="${LATEXMK_STUB_BIN}:${PATH}" bash execs/run.sh --main=manus/bom_deck.tex) > "${WORK_DIR}/run_bom_ok.log" 2>&1
+[[ ! -e "${WORK_DIR}/wkdrs/builds/bom_deck.failed" ]] || { printf 'FAIL  run.sh did not remove bom_deck.failed on success\n' >&2; exit 1; }
+: > "${WORK_DIR}/wkdrs/builds/bom_deck.failed"
+(cd "${WORK_DIR}" && env -u LATEX_ENGINE PATH="${LATEXMK_STUB_BIN}:${PATH}" bash execs/run.sh --main=manus/bom_deck.tex -C) > "${WORK_DIR}/run_bom_clean.log" 2>&1
+[[ ! -e "${WORK_DIR}/wkdrs/builds/bom_deck.failed" ]] || { printf 'FAIL  run.sh -C did not remove bom_deck.failed\n' >&2; exit 1; }
+rm -rf "${WORK_DIR}/.env" "${WORK_DIR}/manus/latin1.tex" "${WORK_DIR}/manus/bom_deck.tex" "${WORK_DIR}/execs/run.sh" "${WORK_DIR}/latexmkrc" "${LATEXMK_STUB_BIN}" \
+    "${WORK_DIR}/wkdrs/builds/latin1.failed" "${WORK_DIR}/wkdrs/builds/bom_deck.failed" "${WORK_DIR}/wkdrs/builds/bom_deck.pdf"
 
 # ---- New Wave 2/5C lint regressions -----------------------------------------
 # 1. LC_ALL=C Chinese prose lint, skipped environments, macro stripping, zh fmt skip.
@@ -844,6 +874,47 @@ LC_ALL=C expect_pass prose_zh_under_c_locale
 expect_log prose_zh_under_c_locale 'manus/chaps/01_prose-test.tex:2: prose review'
 refute_log prose_zh_under_c_locale 'chatbot-residue'
 expect_log prose_zh_under_c_locale 'Format check skipped: Chinese manuscript'
+
+# 1b. Prose review covers manus/figs/*.tex and manus/tabs/*.tex captions (EN + ZH
+#     under LC_ALL=C) while ignoring tabular cells, figs/srcs/*, and opposite-language *-zh.tex.
+mkdir -p "${WORK_DIR}/manus/figs/srcs" "${WORK_DIR}/manus/tabs"
+cat > "${WORK_DIR}/manus/figs/01_arch.tex" <<'TEX'
+\begin{figure}
+    \centering
+    \includegraphics{figs/srcs/01_arch.pdf}
+    \caption{It is worth noting that this diagram
+    stands as a testament to the evolving landscape.}
+    \label{fig:arch}
+\end{figure}
+TEX
+cat > "${WORK_DIR}/manus/figs/srcs/01_arch.tex" <<'TEX'
+% Standalone TikZ source should never enter prose review.
+\node {I hope this helps.};
+TEX
+cat > "${WORK_DIR}/manus/tabs/01_results.tex" <<'TEX'
+\begin{table}
+    \caption{值得注意的是，这一结果具有重要意义。}
+    \begin{tabular}{ll}
+        I hope this helps & delve \\
+    \end{tabular}
+\end{table}
+TEX
+cat > "${WORK_DIR}/manus/figs/01_zh-only-zh.tex" <<'TEX'
+\begin{figure}
+    \caption{I hope this helps in a Chinese-only figure.}
+\end{figure}
+TEX
+write_profile master "Master's Thesis" 'Master of Science' en
+printf 'Clean chapter prose.\n' > "${WORK_DIR}/manus/chaps/01_prose-test.tex"
+write_main '\documentclass{stys/story}' '\input{chaps/01_prose-test}'
+printf 'PWD %s/manus\nINPUT main.tex\nINPUT chaps/01_prose-test.tex\nINPUT figs/01_arch.tex\nINPUT figs/srcs/01_arch.tex\nINPUT tabs/01_results.tex\n' "${WORK_DIR}" > "${WORK_DIR}/wkdrs/builds/main.fls"
+LC_ALL=C expect_pass prose_figs_tabs_captions
+expect_log prose_figs_tabs_captions 'manus/figs/01_arch.tex:4: prose review (inflated-significance,stock-signposting)'
+expect_log prose_figs_tabs_captions 'manus/tabs/01_results.tex:2: prose review (inflated-significance,stock-signposting)'
+refute_log prose_figs_tabs_captions 'chatbot-residue'
+refute_log prose_figs_tabs_captions 'figs/srcs/01_arch.tex'
+refute_log prose_figs_tabs_captions '01_zh-only-zh.tex'
+rm -rf "${WORK_DIR}/manus/figs" "${WORK_DIR}/manus/tabs"
 
 # 2. Multi-line \degree{}, Ph.D./M.Sc./M.Eng. conflict, commented \department,
 #    chapter \input numeric order, max_pages last-match + inline % comment.

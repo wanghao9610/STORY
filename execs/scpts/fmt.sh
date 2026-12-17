@@ -9,9 +9,10 @@ set -euo pipefail
 #      or (--check-equiv) the two files typeset identically
 #   1  --check: at least one file would be reformatted;
 #      --check-equiv: the two files differ in typeset text
-#   2  at least one file was left untouched: its rewrite would have altered the
-#      text, or latexindent failed on it
+#   2  at least one file was refused — the rewrite would have altered the text
 #   3  cannot run: no latexindent, no config, bad arguments, or a protected path
+#   4  latexindent failed on at least one file, which was left unchecked
+#      (when files both fail and are refused, exit 4 takes precedence)
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
@@ -530,6 +531,12 @@ restore_cjk_paragraphs() {
     ' "${file}" "${store}"
 }
 
+# Each line trimmed, with every whitespace run inside it collapsed to one space:
+# where the lines break, and nothing else.
+line_shape() {
+    perl -pe 's/\r$//; s/^[ \t]+//; s/[ \t]+$//; s/[ \t]+/ /g' "$1"
+}
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 
@@ -560,7 +567,9 @@ while IFS= read -r rel; do
 
     restore_cjk_paragraphs "${cand}" "${cjk_store}"
 
-    if cmp -s "${src}" "${cand}"; then
+    # Indentation and column padding are not line breaks: a file whose lines
+    # break where the rule wants them is clean, and keeps its bytes.
+    if cmp -s "${src}" "${cand}" || [[ "$(line_shape "${src}")" == "$(line_shape "${cand}")" ]]; then
         CLEAN=$(( CLEAN + 1 ))
         continue
     fi
@@ -597,7 +606,7 @@ if [[ -n "${BROKE}" ]]; then
     log "      reproduce with: latexindent -m -l=.latexindent.yaml -s <file>"
     # Unchecked is not clean: without this a broken latexindent install would
     # turn every --check into a silent pass.
-    STATUS=2
+    STATUS=4
 fi
 
 if [[ -n "${UNSAFE}" ]]; then
@@ -607,8 +616,8 @@ if [[ -n "${UNSAFE}" ]]; then
     log "      a '{%' group around running prose ('\\mbox{%', 'the first result%', '}') is refused however it is split, since latexindent joins the sentence: write it on one line without the % ('\\mbox{the first result}'), by hand."
     log "      a sentence that follows a closing } on its line ('\\todo{...} The end.', or '\\emph{One thing.} here. The end.') goes on a line of its own, by hand."
     log "      a '%' glued to the end of a sentence ('good.% note', or 'good.\\footnote{...}% note') eats the space before the next line's sentence, which the split puts back: move the comment to a line of its own, by hand, a fix that does add that space to the PDF."
-    log "      a sentence that begins with a command, quote, math, or digit (non-A-Z) is not auto-split by latexindent; place it on its own line by hand."
-    STATUS=2
+    log "      a sentence that begins with a command, quote, math, or digit not in sentencesBeginWith is not auto-split by latexindent; place it on its own line by hand."
+    if (( STATUS == 0 )); then STATUS=2; fi
 fi
 
 # The all-clear is only that when nothing was refused: a file left untouched is

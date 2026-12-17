@@ -9,6 +9,12 @@
 # store .story/memory/ travels with a clone; local/ does not.
 .story/memory/local/
 
+# Pi installs project-scoped packages and may keep sessions here; the skills,
+# prompts, hooks, and extensions beside them are the project's and stay tracked.
+.pi/npm/
+.pi/git/
+.pi/sessions/
+
 # builds and ephemeral reports live out-of-tree (including external-entry .build/)
 wkdrs/*
 !wkdrs/.gitkeep

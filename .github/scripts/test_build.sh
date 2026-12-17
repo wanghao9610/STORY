@@ -259,3 +259,53 @@ if [[ "${rc}" != 1 ]] || ! grep -qF '1 visible \todo marker(s)' external-lint.lo
     exit 1
 fi
 printf 'ok    real external-entry PDF contains a TODO and lint rejects its recorded input\n'
+
+# 6. Real .failed marker lifecycle (BibTeX error with clean TeX .log, recovery on rebuild, and -C clean).
+cp manus/bibs/bst_test.bib bst_test.bib.bak
+cat > manus/failed_marker.tex <<'TEX'
+\documentclass{stys/story}
+\usepackage{stys/story}
+\begin{document}
+\chapter{Marker}
+See \cite{web2026}.
+\bibliographystyle{stys/story}
+\bibliography{bibs/bst_test}
+\end{document}
+TEX
+run_fixture failed_marker manus/failed_marker.tex
+[[ ! -e wkdrs/builds/failed_marker.failed ]] || { printf 'FAIL  build: clean build left .failed marker behind\n' >&2; exit 1; }
+bash execs/scpts/lint.sh --no-build --main manus/failed_marker.tex > marker-clean-lint.log 2>&1 || {
+    cat marker-clean-lint.log >&2
+    printf 'FAIL  build: clean failed_marker fixture did not pass lint --no-build\n' >&2
+    exit 1
+}
+# Corrupt the bibliography so BibTeX fails on rebuild while leaving the prior PDF
+# and a TeX .log with no '^!' error line.
+printf '@misc{broken_entry\n  author = {Missing Comma\n' > manus/bibs/bst_test.bib
+rc=0
+env -u STORY_MAIN -u LATEX_ENGINE bash execs/run.sh --main manus/failed_marker.tex > marker-fail-build.log 2>&1 || rc=$?
+[[ "${rc}" -ne 0 ]] || { printf 'FAIL  build: broken .bib did not fail execs/run.sh\n' >&2; exit 1; }
+[[ -f wkdrs/builds/failed_marker.failed ]] || { printf 'FAIL  build: failed execs/run.sh did not write failed_marker.failed\n' >&2; exit 1; }
+rc=0
+bash execs/scpts/lint.sh --no-build --main manus/failed_marker.tex > marker-fail-lint.log 2>&1 || rc=$?
+if [[ "${rc}" != 1 ]] || ! grep -qF 'the last build failed' marker-fail-lint.log; then
+    cat marker-fail-lint.log >&2
+    printf 'FAIL  build: lint --no-build did not hard-fail on failed_marker.failed (exit %s)\n' "${rc}" >&2
+    exit 1
+fi
+cp bst_test.bib.bak manus/bibs/bst_test.bib
+run_fixture failed_marker_recover manus/failed_marker.tex
+[[ ! -e wkdrs/builds/failed_marker.failed ]] || { printf 'FAIL  build: successful rebuild did not remove failed_marker.failed\n' >&2; exit 1; }
+bash execs/scpts/lint.sh --no-build --main manus/failed_marker.tex > marker-recover-lint.log 2>&1 || {
+    cat marker-recover-lint.log >&2
+    printf 'FAIL  build: recovered failed_marker fixture failed lint --no-build\n' >&2
+    exit 1
+}
+: > wkdrs/builds/failed_marker.failed
+env -u STORY_MAIN -u LATEX_ENGINE bash execs/run.sh --main manus/failed_marker.tex -C > marker-clean.log 2>&1 || {
+    cat marker-clean.log >&2
+    printf 'FAIL  build: run.sh -C failed\n' >&2
+    exit 1
+}
+[[ ! -e wkdrs/builds/failed_marker.failed ]] || { printf 'FAIL  build: run.sh -C did not remove failed_marker.failed\n' >&2; exit 1; }
+printf 'ok    real build: .failed marker written on BibTeX fail, caught by lint --no-build, cleared on rebuild and -C clean\n'

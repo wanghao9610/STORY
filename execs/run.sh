@@ -155,16 +155,24 @@ if [[ -f "${ROOT_DIR}/latexmkrc" ]]; then
     LATEXMK_RC_ARGS=(-r "${ROOT_DIR}/latexmkrc")
 fi
 
+FAILED_MARKER="${BUILD_DIR}/${MAIN_BASE}.failed"
+
 if [[ "${IS_CLEAN}" == true ]]; then
     latexmk ${LATEXMK_RC_ARGS[@]+"${LATEXMK_RC_ARGS[@]}"} -cd -outdir="${BUILD_DIR}" ${1+"$@"} "${MAIN_TEX}" \
         || fail "latexmk clean failed for ${MAIN_TEX}."
+    rm -f "${FAILED_MARKER}"
     log "Cleaned ${BUILD_DIR} for ${MAIN_BASE}."
     exit 0
 fi
 
+# A failed build leaves <main>.failed beside its log: a BibTeX/Biber error can
+# keep the previous PDF and a clean .log, and lint.sh --no-build reads this
+# marker rather than mistake that PDF for a finished build. Any successful run
+# (clean included) removes it.
 if ! latexmk ${LATEXMK_RC_ARGS[@]+"${LATEXMK_RC_ARGS[@]}"} "${ENGINE_FLAG}" \
         -file-line-error -interaction=nonstopmode -halt-on-error -recorder -cd \
         -outdir="${BUILD_DIR}" ${1+"$@"} "${MAIN_TEX}"; then
+    : > "${FAILED_MARKER}"
     BLG_FILE="${BUILD_DIR}/${MAIN_BASE}.blg"
     if [[ -f "${BLG_FILE}" ]] && LC_ALL=C grep -Eqi \
         'There (was|were) [0-9]+ error message|^ERROR -|ERRORS: [1-9]|I found no \\citation|I found no \\bibdata|I couldn'\''t open database|I couldn'\''t open style' \
@@ -175,7 +183,11 @@ if ! latexmk ${LATEXMK_RC_ARGS[@]+"${LATEXMK_RC_ARGS[@]}"} "${ENGINE_FLAG}" \
 fi
 
 PDF_FILE="${BUILD_DIR}/${MAIN_BASE}.pdf"
-[[ -f "${PDF_FILE}" ]] || fail "latexmk completed without ${PDF_FILE}."
+if [[ ! -f "${PDF_FILE}" ]]; then
+    : > "${FAILED_MARKER}"
+    fail "latexmk completed without ${PDF_FILE}."
+fi
+rm -f "${FAILED_MARKER}"
 if command -v pdfinfo >/dev/null 2>&1; then
     PAGES="$(LC_ALL=C pdfinfo "${PDF_FILE}" 2>/dev/null | LC_ALL=C awk '/^Pages:/ {print $2}' || true)"
     log "Built ${PDF_FILE} (${PAGES:-?} pages)"
