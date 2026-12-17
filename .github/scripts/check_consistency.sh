@@ -336,6 +336,50 @@ grep -qxF '### Section loading map' "${CONVENTIONS}" || {
     fail "${CONVENTIONS}: missing '### Section loading map' header"
     conv_errors=1
 }
+if ! perl -e '
+use strict;
+use warnings;
+my ($path) = @ARGV;
+open my $fh, "<", $path or die "cannot read $path: $!\n";
+my @lines = <$fh>;
+close $fh;
+my $total = scalar @lines;
+my %sec_start;
+my @sec_order;
+for my $i (0 .. $#lines) {
+    if ($lines[$i] =~ /^## ([0-9]+)\. /) {
+        $sec_start{$1} = $i + 1;
+        push @sec_order, $1;
+    }
+}
+my %sec_end;
+for my $idx (0 .. $#sec_order) {
+    my $n = $sec_order[$idx];
+    $sec_end{$n} = ($idx < $#sec_order) ? ($sec_start{$sec_order[$idx + 1]} - 1) : $total;
+}
+my $in_map = 0;
+my $checked = 0;
+my @errs;
+for my $line (@lines) {
+    if ($line =~ /^### Section loading map\s*$/) { $in_map = 1; next; }
+    last if $in_map && $line =~ /^## /;
+    next unless $in_map;
+    if ($line =~ /^\|\s*`§([0-9]+)`\s*\|\s*`L([0-9]+)(?:–|-)([0-9]+)`\s*\|/) {
+        my ($n, $s, $e) = ($1, $2, $3);
+        $checked++;
+        if (!exists $sec_start{$n}) {
+            push @errs, "map names unknown section §$n";
+        } elsif ($s != $sec_start{$n} || $e != $sec_end{$n}) {
+            push @errs, "map §$n claims L$s-$e, actual is L$sec_start{$n}-$sec_end{$n}";
+        }
+    }
+}
+push @errs, "expected 11 section rows in Section loading map, found $checked" if $checked != 11;
+if (@errs) { print "$_\n" for @errs; exit 1; }
+' "${CONVENTIONS}"; then
+    fail "${CONVENTIONS}: Section loading map line ranges drifted from actual headings"
+    conv_errors=1
+fi
 for pinned in '5|Human-writing contract' '8|Completion handoff' '8|Goal runs' '11|Invocation and tags' '11|Hooks and model provenance'; do
     if ! awk -v want="${pinned}" '
         /^## [0-9]+\. / { n = $2; sub(/\.$/, "", n) }
@@ -426,6 +470,10 @@ else
         'write or edit received feedback under `miles/*/feedback/`' \
         'declare a deposit ready' \
         'commit, push, or tag' \
+        'git status --porcelain' \
+        'read-only / audit / review only' \
+        'inputs_sha256' \
+        '(skill, target, mode, trigger)' \
         'are asked and waited on at every involve level' \
         'a full pass made no progress' \
         'It ends with exactly one `Next action:` line'; do
@@ -654,6 +702,8 @@ for readme in README.md README.zh-CN.md; do
         'bash execs/update.sh --skill story-flow-status' \
         '--adopt' \
         '--force' \
+        '--prune-retired' \
+        '@misc{story2026' \
         'effort: medium'; do
         if ! grep -qF -- "${shared_topic}" "${readme}"; then
             fail "${readme} omits shared setup or update topic: ${shared_topic}"
@@ -661,6 +711,45 @@ for readme in README.md README.zh-CN.md; do
         fi
     done
 done
+grep -qxF '## Citation' README.md || { fail 'README.md missing ## Citation heading'; deployment_errors=1; }
+grep -qxF '## 引用' README.zh-CN.md || { fail 'README.zh-CN.md missing ## 引用 heading'; deployment_errors=1; }
+for guide in docs/mds/story-workflow/writing-workflow-skills.md docs/mds/story-workflow/writing-workflow-skills.zh-CN.md; do
+    guide_h3="$(sed -nE 's/^### (story-[a-z-]+)$/\1/p' "${guide}" | sort)"
+    if [[ "${guide_h3}" != "${BASE}" ]]; then
+        fail "${guide}: ### story-* skill headings differ from .agents/skills"
+        deployment_errors=1
+    fi
+done
+if [[ "$(sed -nE 's/^## (.+)$/\1/p' docs/mds/story-workflow/writing-workflow-skills.md)" != "$(printf '%s\n' 'The pipeline' 'Invoking the skills' 'The skills' 'Where everything is defined')" ]]; then
+    fail 'docs/mds/story-workflow/writing-workflow-skills.md must keep the unified 4-section structure'
+    deployment_errors=1
+fi
+if [[ "$(sed -nE 's/^## (.+)$/\1/p' docs/mds/story-workflow/writing-workflow-skills.zh-CN.md)" != "$(printf '%s\n' '流水线' '怎么调用' '各个 skill' '各处定义在哪')" ]]; then
+    fail 'docs/mds/story-workflow/writing-workflow-skills.zh-CN.md must keep the unified 4-section structure'
+    deployment_errors=1
+fi
+for ref_file in \
+    .agents/skills/story-refs-curator/references/venue-tiers.md \
+    .agents/skills/story-refs-curator/references/source-policy.md \
+    .agents/skills/story-refs-curator/references/refs-index-template.md \
+    .agents/skills/story-copy-editor/references/style-profile.md; do
+    [[ -f "${ref_file}" ]] || { fail "missing shared English reference: ${ref_file}"; deployment_errors=1; }
+done
+while IFS= read -r ref_path; do
+    [[ -n "${ref_path}" ]] || continue
+    ref_base="$(basename -- "${ref_path}")"
+    if [[ ! "${ref_base}" =~ ^[a-z0-9]+(-[a-z0-9]+)*\.md$ ]]; then
+        fail "${ref_path}: skill reference filename must be lowercase kebab-case English (no underscores or _zh)"
+        deployment_errors=1
+    fi
+done < <(find .agents/skills -path '*/references/*.md' 2>/dev/null | sort)
+stale_core_refs="$(grep -RInE --exclude-dir=.git --exclude-dir=wkdrs --exclude-dir=.story \
+    '\b(memory_index|involve_common)\.sh\b' AGENTS.md README.md README.zh-CN.md .agents/ .github/CONTRIBUTING.md docs/mds/ 2>/dev/null || true)"
+if [[ -n "${stale_core_refs}" ]]; then
+    fail 'stale pre-unification hook-core script names remain in active docs/instructions:'
+    printf '%s\n' "${stale_core_refs}" | sed 's/^/      /'
+    deployment_errors=1
+fi
 (( deployment_errors == 0 )) && ok 'all router packages update by harness, tolerate older refs, and share one setup template; CHANGELOG.md carries dated entries and is linked from both READMEs'
 
 section 'Harness entry points, shared hook cores, and all-9-harness configurations'

@@ -43,6 +43,7 @@ STORY 有两层：本仓库是**模板**；一部学位论文对应一个**实�
 - [把 STORY 适配到实际学位论文](#把-story-适配到实际学位论文)
 - [环境要求](#环境要求)
 - [更新日志](#更新日志)
+- [引用](#引用)
 - [许可证](#许可证)
 
 ## STAR · STAGE · STORY
@@ -114,7 +115,7 @@ STORY/
 │   └── scpts/                     # import.sh、lint.sh、fmt.sh、inputs.sh
 ├── docs/                          # 文档网站与工作流指南
 ├── .story/memory/                 # 项目记忆；local/ 被 git 忽略
-├── .agents/                       # 中立 skill、/story 分流器、/story-auto、scripts/（共享 hook 核心、rekey.sh、refs.sh）
+├── .agents/                       # 中立 skill（含 references/ 与 5 个 Perl 审计器）、/story、/story-auto、8 核 scripts/ 与 rekey/refs
 ├── .codex/                        # Codex hook、manifest 与 $story / $story-auto 插件
 ├── .claude/ .cursor/ .dsh/        # 各 harness 的入口与 hook
 ├── .kimi-code/ .pi/ .qwen/        # 各 harness 的入口与 hook
@@ -284,7 +285,7 @@ bash execs/scpts/import.sh --impact mates/project-a/wkdrs/results/results.md
 
 - `--diff` 逐文件报告 `stale`（来源已变化）、`new upstream`（尚未快照）与 `removed upstream`（来源已删除）；存在 `stale` 或 `new upstream` 时以 `2` 退出，否则以 `0` 退出，出错时以 `1` 退出。
 - `--check` 校验 `mates/MANIFEST.md` 中的全部 SHA-256（`ok`/`tampered`/`missing`/`unregistered`），区分本地篡改与上游陈旧，并在上游前进时把作者确认的 `- pinned: <commit>` 条目标记为 `pinned (upstream diverged)`。
-- `--register --path <file>...` 以原子方式把人工材料登记到 `mates/manual/` 与 `mates/MANIFEST.md`；`--impact <mates-path>...` 反查所有引用这些文件的 `notes/claims.md` 行与 `manus/` 中的 `% src:` 锚点。
+- `--register --path <file>...` 以原子方式把人工材料登记到 `mates/manual/` 与 `mates/MANIFEST.md`；`--impact <mates-path>...` 反查所有引用这些文件的 `notes/claims.md` 行与 `manus/` 中的 `% src:` 锚点；`--force` 用于在明确确认后覆写本地修改过的快照。
 - 导入证据只能单向流动：在上游修正后重新导入，绝不就地修改快照。
 
 ### 4. 路径 B：登记独立证据
@@ -366,13 +367,13 @@ slug 为缩写：`proj` 项目（project），`evid` 证据（evidence），`syn
 4. **规划章节**——作者把总叙事定稿后，`story-outl-planner` 为每一章（包括已起草的章节）映射目的、研究问题、贡献、论断、证据、视觉材料、依赖和退出条件。
 5. **建立文献基础**——`story-refs-curator` 核验书目身份，阅读承载论断的来源，并在 `notes/refs/` 下创建可检查的笔记。
 6. **逐章起草**——`story-chap-drafter` 依据已确认简报和证据写作；`story-tabs-builder` 与 `story-figs-designer` 创建可追溯视觉材料；同一次修改同步更新论断、符号与提纲记录。
-7. **润色而不改动事实**——`story-copy-editor` 删除集中出现的公式化表达，统一术语、作者声音、衔接与跨章节综合，同时保持数值、引用、归属、不确定性和论断范围不变。
-8. **审计**——`story-clms-auditor` 追溯数值和贡献论断；`story-cite-auditor` 检查引用键与文献断言（复用 `.agents/scripts/refs.sh --scan`）。失败项成为 `tasks/audits.md` 中未勾选的条目（仅由负责审计的 skill 在复审通过时勾选），每次全文审计都记录 `Last full run: YYYY-MM-DD @<git-sha>`。
+7. **润色而不改动事实**——`story-copy-editor` 删除集中出现的公式化表达，统一术语、作者声音、衔接与跨章节综合，通过 `check_conservation.pl` 证明受保护内容完全守恒，并用 `style_metrics.pl` 测量中英文风格指标及 `Never`/符号规范合规性。
+8. **审计**——`story-clms-auditor` 追溯数值和贡献论断；`story-cite-auditor` 检查引用键、书目卫生与文献断言（`cite_check.pl scan` 配合 `.agents/scripts/refs.sh --scan`）。失败项成为 `tasks/audits.md` 中未勾选的条目（仅由负责审计的 skill 在复审通过时勾选），全文审计新鲜度通过 `inputs_sha256` 快照确定性绑定（`audit_inputs.pl` / `cite_check.pl` 校验 `wkdrs/reports/{CLAIMS,CITES}_*.md`）。
 9. **评审与修改**——`story-exam-reviewer` 模拟适用于当前学位层级的评审；收到的反馈在 `feedback/` 下保持不变；`story-revs-resolver` 维护工作台账 `response/ledger.md`（点号 `R001` 起）与正式回复信 `response/reply_<date>.md`，记录正式结果，并在开启修改里程碑前先询问。
 10. **准备答辩**——培养项目确认要求答辩时，`story-defn-builder` 依据已核验论断以及已确认时长和格式规则创建叙事、问答库与可编辑演示文稿。
-11. **打包并冻结归档**——`story-depo-packer` 通过 `bash execs/scpts/lint.sh --deposit` 执行全部确定性预检，并核验[规约 §6（Deposit gates）](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates)（英文）中的其余关口，再生成本地归档包与带校验和的 RECORD。它绝不代替作者提交 commit、上传或递交，只有在你确认后才给记录的 commit 打 tag。
+11. **打包并冻结归档**——`story-depo-packer` 通过 `bash execs/scpts/lint.sh --deposit` 执行全部确定性预检（含由 `audit_inputs.pl` 与 `cite_check.pl` 验证的关口 5 `inputs_sha256` 检查），并结合 `audit_figs.pl` 核验[规约 §6（Deposit gates）](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates)（英文）中的其余关口，再生成本地归档包与带校验和的 RECORD。它绝不代替作者提交 commit、上传或递交，只有在你确认后才给记录的 commit 打 tag。
 
-任何阶段都可以运行 `story-flow-status`。其收集脚本（`scan.sh`，默认输出高密度摘要，`--verbose` 输出原文）汇报学位档案、证据完整性（`ok`、`tampered`、`missing`、`unregistered`）、各台账状态计数及过期 `@<12hex>` 哈希、文献阅读笔记覆盖率、审计戳、委员会确认情况、当前里程碑与 `response/ledger.md` 处置分布、阻塞/建议任务、可见 `\todo` 数量、构建是否最新，以及完整的 `lint.sh --no-build` 诊断，然后只推荐一个下一步行动。
+任何阶段都可以运行 `story-flow-status`。其收集脚本（`scan.sh`，默认输出高密度摘要，`--verbose` 输出原文）汇报学位档案、证据完整性（`ok`、`tampered`、`missing`、`unregistered`）、各台账状态计数、文献阅读笔记覆盖率、全篇论断与引用审计的 `inputs_sha256` 新鲜度（`audit_inputs.pl` 与 `cite_check.pl`）、委员会确认情况、当前里程碑与 `response/ledger.md` 处置分布、阻塞/建议任务、可见 `\todo` 数量、构建是否最新，以及完整的 `lint.sh --no-build` 诊断，然后只推荐一个下一步行动。
 
 ## 证据、归属与论断记录表
 
@@ -463,19 +464,19 @@ dsh --profile YOUR_PROFILE --dump-config
 
 不带请求的 `$story` 或 `/story` 显示学位论文状态，也可以传入自然语言请求，例如 `审计第 3 章的论断`。所有包装器都从同一份名册分流。
 
-想让 agent 朝一个目标一直推进时，使用 `/story-auto <目标>`（Codex 中为 `$story-auto`；Kimi Code 的显式写法是 `/skill:story-auto`），例如 `/story-auto 第 3 章起草完成并通过审计 involve=low`。它先运行 `story-flow-status`，再接着执行每次运行点名的下一步，自行启动未标记的十个 skill，直到目标的检查通过。遇到任何标 † 的 skill，它停下并交回准确命令；遇到只有你能解除的关口，它停下并交回所需作者行动。确认点和 `AGENTS.md` §1 规定须先询问的选择，在任何参与度下仍交给你决定。目标运行绝不导入或刷新证据，不写 `degree/` 或收到的反馈，不宣布归档就绪，不提交也不推送，也不等待 lint 变绿。参与度取你敲下的 `involve=` token，否则取 `.env` 中的 `INVOLVE`。规则见[写作工作流规范 §8（Goal runs）](docs/mds/story-workflow/writing-workflow-conventions.md#goal-runs)（英文）；所有 harness 读取同一份流程 `.agents/commands/story-auto.md`。Codex 和 Kimi Code 都在安装时复制插件，因此已安装的插件要重新安装一次，才能用上 `/story-auto` 以及插件之后的任何改动。在 Codex 中运行 `codex plugin remove story@story`，再运行 `codex plugin add story@story`，然后新开会话；在 Kimi Code 中把上面的插件安装命令再执行一次。
+想让 agent 朝一个目标一直推进时，使用 `/story-auto <目标>`（Codex 中为 `$story-auto`；Kimi Code 的显式写法是 `/skill:story-auto`），例如 `/story-auto 第 3 章起草完成并通过审计 involve=low`。它先运行 `story-flow-status`，再接着执行每次运行点名的下一步，自行启动未标记的十个 skill，直到目标的检查通过——并自带四重防护：循环前做 `git status --porcelain` 脏台账快照（拒绝覆写作者已有未提交共享台账或目标文件）、只读/审计/评审目标守卫（绝不启动写入型后继）、`inputs_sha256` / `MANIFEST.md` 新鲜度跳过机制，以及起草章节前先批处理就绪的同章图表，同时对每个 `(skill, target, mode, trigger)` 设最多启动 2 次上限。遇到任何标 † 的 skill，它停下并交回准确命令；遇到只有你能解除的关口，它停下并交回所需作者行动。确认点和 `AGENTS.md` §1 规定须先询问的选择，在任何参与度下仍交给你决定。被启动的写入型 skill 各自保留显式路径提交步骤（绝不触碰运行前已脏文件）；`story-auto` 本身从不自行提交、推送、打 tag、导入或刷新证据、写 `degree/` 或收到的反馈、宣布归档就绪，也不等待 lint 变绿。参与度取你敲下的 `involve=` token，否则取 `.env` 中的 `INVOLVE`。规则见[写作工作流规范 §8（Goal runs）](docs/mds/story-workflow/writing-workflow-conventions.md#goal-runs)（英文）；所有 harness 读取同一份流程 `.agents/commands/story-auto.md`。Codex 和 Kimi Code 都在安装时复制插件，因此已安装的插件要重新安装一次，才能用上 `/story-auto` 以及插件之后的任何改动。在 Codex 中运行 `codex plugin remove story@story`，再运行 `codex plugin add story@story`，然后新开会话；在 Kimi Code 中把上面的插件安装命令再执行一次。
 
-Claude Code 以 `effort: medium` 运行 `story-flow-status`：生成的 `.claude/skills/story-flow-status/SKILL.md` 带有这个字段，因为只读的状态扫描所需的推理深度低于起草。其他 skill、其他 harness 都不带模型或 effort 设置；由哪个模型运行 skill、推理多深，由你的 harness 决定。
+Claude Code 以 `model: sonnet`、`effort: medium`、`context: fork` 与 `background: false` 运行 `story-flow-status`：生成的 `.claude/skills/story-flow-status/SKILL.md` 带有这些字段，因为只读的状态扫描所需的推理深度低于起草。其他 skill、其他 harness 都不带模型或 effort 设置；由哪个模型运行 skill、推理多深，由你的 harness 决定。
 
 维护 STORY 本身时，应修改 `.agents/skills/` 与 `.agents/commands/` 下的中立内容，再运行 `bash .github/scripts/port.sh --write`；一般学位论文实例通过 `execs/update.sh` 获取这些文件。
 
 ### Hook 与权限
 
-全部九个 harness 通过轻量适配器共享 `.agents/scripts/` 下的四个 Bash 3.2 兼容核心（`commit_guard.sh`、`memory_index.sh`、`involve_common.sh`、`bash_gate.sh`，借助 `.agents/scripts/json.sh` 读写 JSON，不依赖 `jq` 或 Python）：
+全部九个 harness 通过轻量适配器共享 `.agents/scripts/` 下统一的八脚本 Bash 3.2 / POSIX awk 核心（`json.awk`、`json.sh`、`shell_heredoc.sh`、`commit_guard.sh`、`bash_gate.sh`、`involve.sh`、`memory.sh`、`model_id.sh`，零 `jq` 且零 Python）：
 
-- **会话启动 hook（全部 9 个 harness）：** 一个说明写入记忆文件 `model_id` 时应复制的模型 ID（[规约 §7](docs/mds/story-workflow/writing-workflow-conventions.md#7-interaction-language-and-provenance)；各 harness 适配细节见 [§11](docs/mds/story-workflow/writing-workflow-conventions.md#11-harness-adapters)，英文），另一个从 `.story/memory/` 的 frontmatter 生成并注入[项目记忆](#项目记忆)索引。
+- **会话启动与子代理 hook（全部 9 个 harness）：** 一个说明写入记忆文件 `model_id` 时应复制的模型 ID（[规约 §7](docs/mds/story-workflow/writing-workflow-conventions.md#7-interaction-language-and-provenance)；各 harness 适配细节见 [§11](docs/mds/story-workflow/writing-workflow-conventions.md#11-harness-adapters)，英文），另一个从 `.story/memory/` 的 frontmatter 生成并注入[项目记忆](#项目记忆)索引（兼容 CRLF）。Claude Code 同时在 `SubagentStart` 上触发二者；Pi 另外内置 `.pi/extensions/story-permission-gate.ts`、`.pi/extensions/story-questionnaire.ts`、`.pi/extensions/story-plan-mode/`、`.pi/extensions/story-subagent/` 以及 `.pi/agents/` 下三个具名代理（`story-auditor`、`story-collector`、`story-implementer`）。
 - **`story_commit_guard.sh`（全部 9 个 harness，任何参与度生效）：** 解包包装命令及其带参选项（`env`、`xargs`、`timeout`、`nice`、`sudo` 等，包括带引号赋值），拒绝全量或强制暂存（`:/.`、`:/*`、`./*`）、改写历史、强制分支操作（`branch -D`/`-f`/`-M`/`-C`）、整体丢弃未提交改动、强制推送（`+refspec`）、删除远程分支或 tag（`push -d`、`--delete`、`--prune` 或 `:dst`）、移动或删除 tag（对 `refs/tags/` 的 `update-ref` 或 `--stdin`），以及暂存文件或 `git commit -m ... <path>` 路径规格超过 10 MB 的提交（通过 `git cat-file --batch-check` 以 O(1) 批量校验）。Antigravity、Claude Code、Codex、Devin、DSH、Kimi Code 与 Qwen Code 在 `PreToolUse` 上运行，Cursor 在 `beforeShellExecution` 上运行，Pi 在 `tool_call` 事件上运行（超时/异常时 fail-closed，并传入 `ctx.cwd`）。
-- **`story_involve_gate.sh`（Antigravity、Claude Code、Codex、Devin、Qwen Code）：** 在 `INVOLVE=low` 下自动放行安全的项目内编辑（同时归一化逻辑路径与软链解析后的物理根路径；Antigravity 覆盖 CLI 与 IDE 文件工具），并对 `mates/`、`degree/`、`miles/*/feedback/`、根目录点文件/点目录及经 `..` 越出项目的路径保留提示。Claude Code、Antigravity、Codex 与 Qwen Code 会从会话 transcript 读取最近一次输入的 `involve=` token（倒序分块缓存扫描），未指定时回退到 `.env`；Devin 仅依据 `.env`。在 Claude Code 中，agent 派发 skill 时传入的 token 只能提高参与度，不能降低。输入不带参数的 STORY 命令（如 `/story-flow-status`）即可恢复 `.env`。Cursor、DSH、Kimi Code 与 Pi 无编辑前权限提示 hook。
+- **`story_involve_gate.sh`（Antigravity、Claude Code、Codex、Devin、Qwen Code）：** 在 `INVOLVE=low` 下自动放行安全的项目内编辑（同时归一化逻辑路径与软链解析后的物理根路径；Antigravity 覆盖 CLI 与 IDE 文件工具），并对 `mates/`、`degree/`、`miles/*/feedback/`、根目录点文件/点目录及经 `..` 越出项目的路径保留提示。Claude Code、Antigravity、Codex 与 Qwen Code 会从会话 transcript 读取最近一次输入的 `involve=` token（倒序分块缓存扫描），未指定时回退到 `.env`；Devin 通过 `UserPromptSubmit`（`story_involve_record.sh`）记录最近输入的 `involve=` token，未记录时回退到 `.env`。在 Claude Code 中，agent 派发 skill 时传入的 token 只能提高参与度，不能降低。输入不带参数的 STORY 命令（如 `/story-flow-status`）即可恢复 `.env`。Cursor、DSH、Kimi Code 与 Pi 无编辑前权限提示 hook。
 - **`story_bash_gate.sh`（Claude Code 与 Devin）：** 在 `INVOLVE=low` 下自动放行安全 shell 命令，但对以下红线保留提示：删除、`sudo`、磁盘/设备写入、包安装（含 `tlmgr`）、进程/服务/内核/计划任务控制、破坏性 `find`、`git push`/`clean`/`stash drop|clear`/整树 `restore|checkout`、强制 `mv`/`cp`、向外传输（`gh`、`scp`/`sftp`/`ftp`、`rclone`、远程 `rsync`，以及任意 `curl`/`wget` 上传，含 `-d`/`--data*`/POST/PUT/PATCH）、解释器内联写操作（`-c`/`-e`）、`'./*'` 通配 pathspec，以及写入/重定向/移动至 `mates/`（`bash execs/scpts/import.sh` 除外）、`degree/`、`miles/*/feedback/`、`.env`、`.git/`、根目录点目录（`.claude/`、`.devin/`、`.agents/`、`.story/` 等）或仓库根外路径。只读读取（`cat`、`grep`、`sed -n`）仍然放行；`story-evid-curator` 复制文件进 `mates/manual/` 前仍会询问。
 
 gate 只读取命令行上出现的路径和命令，因此只是底线而非证明；规范仍禁止绕过受保护记录。
@@ -510,12 +511,12 @@ agent 会先询问是否记录记忆；`INVOLVE=low` 把它改为先记录再说
 bash execs/update.sh
 ```
 
-更新器管理共享 agent 指令、中立 skill、`.agents/scripts/`（共享 hook 核心、`rekey.sh`、`refs.sh`）、`/story` 分流器与 `/story-auto` 流程、所选 harness 的入口树与 hook、Codex manifest、分流器包、工作流文档，以及 `execs/` 下的全部脚本。它在内容一致时保留已有软链（不制造无谓变动），并在 `execs/update.sh` 自身有上游更新时单趟自动重执行完成同步。harness 注册文件仅在缺失时安装，除非使用 `--force`，否则已有配置保持不变；`--diff` 与更新均会用 `.agents/scripts/json.sh` 检查保留配置并报告缺失 hook、过时路径/matcher（例如 `.codex/hooks.json` 中 `story_memory.sh` 或 `story_model_id.sh` 的 `SessionStart` matcher）或缺失的 allow 规则。实例拥有的学位论文状态不在更新范围内。
+更新器管理共享 agent 指令、中立 skill（含 `references/` 与 5 个零 Python Perl 5 审计器）、`.agents/scripts/`（8 脚本 hook 核心、`rekey.sh`、`refs.sh`）、`/story` 分流器与 `/story-auto` 流程、所选 harness 的入口树、Pi 扩展/代理、hook、Codex manifest、分流器包、工作流规约，以及 `execs/` 下的全部脚本。它在内容一致时保留已有软链（不制造无谓变动），并在 `execs/update.sh` 自身有上游更新时单趟自动重执行完成同步。harness 注册文件、项目配置与四份写作根目录配置（`latexmkrc`、`.latexindent.yaml`、`.editorconfig`、`.vscode/settings.json`）在普通更新与 `--adopt` 时若缺失会自动安装，已有配置在普通更新时保持不变，仅在传入 `--force` 时覆盖；`--diff` 与更新均会用 `.agents/scripts/json.sh` 进行结构化 JSON AST 检查并报告缺失 hook、过时路径/matcher（例如 `.codex/hooks.json` `SessionStart` matcher 或 `.devin/hooks.v1.json` `UserPromptSubmit`）或缺失的 allow 规则。`.gitignore`、`.env.example`、`degree/` 与 `manus/` 仅在 `--adopt` 且目标缺失时安装，普通更新从不覆盖；实例拥有的学位论文状态不在更新范围内。
 
 命令的通用形式是：
 
 ```text
-bash execs/update.sh [--diff] [--ref REF | REF] [--harnesses LIST] [--skill NAME] [--force]
+bash execs/update.sh [--diff|--dry-run] [--ref REF | REF] [--harnesses LIST] [--skill NAME] [--force] [--prune-retired]
 bash execs/update.sh [--ref REF | REF] [--harnesses LIST] --adopt
 ```
 
@@ -527,16 +528,18 @@ bash execs/update.sh TAG_OR_BRANCH
 bash execs/update.sh --harnesses claude,pi
 bash execs/update.sh --skill story-chap-drafter
 bash execs/update.sh --skill story-flow-status
+bash execs/update.sh --prune-retired
 ```
 
-- `--diff` 只预览、不写入；有可更新内容时以 `2` 退出，完全一致时以 `0` 退出，出错时以 `1` 退出。
+- `--diff`（别名 `--dry-run`）只预览、不写入；有可更新内容时以 `2` 退出，完全一致时以 `0` 退出，出错时以 `1` 退出。
 - `REF`（或 `--ref <分支|tag|sha>`）把更新固定到分支、tag 或 commit SHA。
 - `--harnesses` 可从 `agy`、`claude`、`codex`、`cursor`、`devin`、`dsh`、`kimi`、`pi`、`qwen` 中任选多个并用逗号分隔；默认值 `all` 更新全部，`none` 只更新共享路径。
 - `--skill` 只更新一个 skill 在中立源、所选 harness 树、Codex manifest、Pi prompt 及所需共享运行脚本中的副本。
 - `--force` 允许覆盖受管路径中的本地修改及原本会保留的 harness 配置，但不会扩大路径范围。
+- `--prune-retired` 清理目标上游 ref 中已不存在的已知退役 STORY 产物（如已取代的 `*_core.sh` / `*_common.sh` / `*_index.sh` 钩子库与退役规约）；不传该选项时仅报告而不删除。
 - `--adopt` 只把缺失的骨架文件复制进已有 Git 仓库，绝不覆盖现有路径；它不能与 `--force` 同用。
 
-拉取来源为 `STORY_REPOSITORY`，依次从环境变量、`.env`、官方 GitHub 仓库解析。更新不删除任何文件：只存在于本地的文件会原样保留，`--diff` 会列出受管路径下的过时多余文件。更新前先提交当前工作，不确定时先用 `--diff` 预览；涉及不受更新器覆盖的模板或编辑器文件（`manus/`、`degree/`、`.gitignore`、`.editorconfig`、`.vscode/settings.json`）的手动同步说明，见 [`CHANGELOG.md`](CHANGELOG.md)（英文）。`bash execs/update.sh --help` 是权威参数说明。
+拉取来源为 `STORY_REPOSITORY`，依次从环境变量、`.env`、官方 GitHub 仓库解析。默认更新不删除任何文件：只存在于本地的文件原样保留，已知退役产物会在输出中列出直到你显式运行 `--prune-retired`。更新前先提交当前工作，不确定时先用 `--diff` 预览；涉及不受更新器覆盖或默认保留的文件（`manus/`、`degree/`、`.gitignore`，以及未传 `--force` 时保留的写作根目录配置）的手动同步说明，见 [`CHANGELOG.md`](CHANGELOG.md)（英文）。`bash execs/update.sh --help` 是权威参数说明。
 
 ## 项目约定
 
@@ -550,6 +553,7 @@ bash execs/update.sh --skill story-flow-status
 8. 只用 `bash execs/run.sh` 构建；生成产物放在 `wkdrs/`；引用、论断、元数据、页数限制、里程碑或定稿状态变化后运行 lint。
 9. 手稿源文件保持一句一行，让 diff 显示实际修改的句子，而不是它所在的整段。
 10. 每次修改由最小的适用工作流负责。章节起草请求不会静默改变证据、学位要求、论文总论点或收到的反馈。
+11. 写入型 skill 每个经验证步骤按显式路径暂存并提交一次（`git add -- <paths>`，绝不用 `git add -A`，绝不提交运行前已脏文件或 `wkdrs/`，绝不 `git push`）；`story-flow-status`、`story-evid-curator`、`story-proj-adopt` 与 `story-depo-packer` 从不提交。
 
 完整协作规则见 [`AGENTS.md`](AGENTS.md)；权威工作流规则见[写作工作流规范](docs/mds/story-workflow/writing-workflow-conventions.md)。二者只有英文版，中文运行同样遵循它们，并用中文回复。
 
@@ -570,7 +574,7 @@ bash execs/update.sh --skill story-flow-status
 
 ## 环境要求
 
-- Git 2.25+ 与 Bash 3.2+
+- Git 2.25+、Bash 3.2+ 与系统核心 Perl 5（仅用标准库；五个确定性 skill 审计器零 CPAN、零 Python 依赖）
 - 带 `latexmk` 的较完整 TeX Live 或 MacTeX
 - 用于手稿格式化的 `latexindent`
 - 简体中文模板以及 `cjk` 选项下的中文摘要所需的 CTeX，以及 XeLaTeX 或 LuaLaTeX
@@ -583,7 +587,20 @@ bash execs/update.sh --skill story-flow-status
 
 ## 更新日志
 
-按日期整理的发布说明及已有论文仓库的手动同步指引见 [`CHANGELOG.md`](CHANGELOG.md)（英文）。`bash execs/update.sh` 跟随 `main`。
+按日期整理的发布说明及已有论文仓库的手动同步指引见 [`CHANGELOG.md`](CHANGELOG.md)（英文，`bash execs/update.sh` 跟随 `main`）。
+
+## 引用
+
+如果 STORY 对你的学位论文或研究有帮助，请按如下方式引用：
+
+```bibtex
+@misc{story2026,
+  title = {{STORY}: Systematic Toolchain for Organizing Research over Years},
+  author = {Hao Wang},
+  howpublished = {\url{https://github.com/wanghao9610/STORY}},
+  year = {2026}
+}
+```
 
 ## 许可证
 

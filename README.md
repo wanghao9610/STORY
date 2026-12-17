@@ -43,6 +43,7 @@ STORY has two layers: this repository is the **template**; one degree thesis = o
 - [Adapting STORY to a thesis](#adapting-story-to-a-thesis)
 - [Requirements](#requirements)
 - [Change log](#change-log)
+- [Citation](#citation)
 - [License](#license)
 
 ## STAR · STAGE · STORY
@@ -114,7 +115,7 @@ STORY/
 │   └── scpts/                     # import.sh, lint.sh, fmt.sh, inputs.sh
 ├── docs/                          # Documentation site and workflow guides
 ├── .story/memory/                 # Project memory; local/ is git-ignored
-├── .agents/                       # Neutral skills, /story router, /story-auto, scripts/ (hook cores, rekey.sh, refs.sh)
+├── .agents/                       # Neutral skills (+ references/ & 5 Perl auditors), /story, /story-auto, 8-core scripts/ + rekey/refs
 ├── .codex/                        # Codex hooks, manifests, and $story / $story-auto plugin
 ├── .claude/ .cursor/ .dsh/        # Harness-specific entry points and hooks
 ├── .kimi-code/ .pi/ .qwen/        # Harness-specific entry points and hooks
@@ -284,7 +285,7 @@ bash execs/scpts/import.sh --impact mates/project-a/wkdrs/results/results.md
 
 - `--diff` reports `stale` (source changed), `new upstream` (not yet snapshotted), and `removed upstream` (source gone), exiting `2` on `stale` or `new upstream`, `0` otherwise, and `1` on error.
 - `--check` verifies every SHA-256 in `mates/MANIFEST.md` (`ok`/`tampered`/`missing`/`unregistered`), separates local tampering from upstream staleness, and reports author-confirmed `- pinned: <commit>` records as `pinned (upstream diverged)` when upstream advances.
-- `--register --path <file>...` atomically registers manual artifacts into `mates/manual/` and `mates/MANIFEST.md`, and `--impact <mates-path>...` lists every `notes/claims.md` row and `manus/` `% src:` anchor referencing those files.
+- `--register --path <file>...` atomically registers manual artifacts into `mates/manual/` and `mates/MANIFEST.md`, `--impact <mates-path>...` lists every `notes/claims.md` row and `manus/` `% src:` anchor referencing those files, and `--force` explicitly refreshes a locally modified snapshot when intended.
 - Imported evidence flows one way: correct an error upstream and re-import it, never edit a snapshot in place.
 
 ### 4. Path B: register standalone evidence
@@ -366,13 +367,13 @@ The common path is:
 4. **Plan the chapters** — once the author finalizes the story, `story-outl-planner` maps every chapter, drafted ones included, to its purpose, questions, contributions, claims, evidence, visuals, dependencies, and exit condition.
 5. **Build the literature base** — `story-refs-curator` verifies bibliographic identity, reads claim-bearing sources, and creates checkable notes under `notes/refs/`.
 6. **Draft one chapter at a time** — `story-chap-drafter` writes from the confirmed brief and evidence; `story-tabs-builder` and `story-figs-designer` create traceable visuals. Claim, notation, and outline records change in the same edit.
-7. **Polish without moving the facts** — `story-copy-editor` removes clustered formulaic prose and harmonizes terminology, authorial voice, transitions, and cross-chapter synthesis while preserving numbers, citations, attribution, uncertainty, and claim scope.
-8. **Audit** — `story-clms-auditor` traces numbers and contribution claims; `story-cite-auditor` checks citation keys and literature assertions (via `.agents/scripts/refs.sh --scan`). Failures become open lines in `tasks/audits.md` (ticked only by their owning auditor on a passing rerun), and each full audit stamps `Last full run: YYYY-MM-DD @<git-sha>`.
+7. **Polish without moving the facts** — `story-copy-editor` removes clustered formulaic prose and harmonizes terminology, authorial voice, transitions, and cross-chapter synthesis while proving protected-content conservation with `check_conservation.pl` and measuring EN/ZH style dials and `Never`/notation compliance via `style_metrics.pl`.
+8. **Audit** — `story-clms-auditor` traces numbers and contribution claims; `story-cite-auditor` checks citation keys, bib hygiene, and literature assertions (`cite_check.pl scan` + `.agents/scripts/refs.sh --scan`). Failures become open lines in `tasks/audits.md` (ticked only by their owning auditor on a passing rerun), and whole-thesis audit freshness binds deterministically to `inputs_sha256` snapshots (`audit_inputs.pl` / `cite_check.pl` over `wkdrs/reports/{CLAIMS,CITES}_*.md`).
 9. **Examine and revise** — `story-exam-reviewer` simulates the applicable degree-level examination; received feedback remains immutable under `feedback/`; `story-revs-resolver` maintains the working point ledger `response/ledger.md` (`R001`+) and formal `response/reply_<date>.md`, records an official outcome, and asks before opening a correction milestone.
 10. **Prepare the defense** — when the confirmed program requires it, `story-defn-builder` creates the narrative, question bank, and editable deck from verified claims and confirmed timing and format rules.
-11. **Pack and freeze the deposit** — `story-depo-packer` preflights every deterministic gate with `bash execs/scpts/lint.sh --deposit` plus the qualitative checks of [§6 of the conventions (Deposit gates)](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates), before producing the local bundle and a checksummed RECORD. It never commits, uploads, or submits on the author's behalf, and tags the recorded commit only when you confirm.
+11. **Pack and freeze the deposit** — `story-depo-packer` preflights every deterministic gate with `bash execs/scpts/lint.sh --deposit` (including Gate 5 `inputs_sha256` checks via `audit_inputs.pl` and `cite_check.pl`) plus `audit_figs.pl` and the qualitative checks of [§6 of the conventions (Deposit gates)](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates), before producing the local bundle and a checksummed RECORD. It never commits, uploads, or submits on the author's behalf, and tags the recorded commit only when you confirm.
 
-`story-flow-status` can be run at any point. Its collector (`scan.sh`, compact by default with `--verbose` for raw dumps) reports the degree profile, evidence integrity (`ok`, `tampered`, `missing`, `unregistered`), ledger status counts and stale `@<12hex>` hashes, citation/reading-note coverage, audit stamps, committee confirmation, active milestone and `response/ledger.md` dispositions, blocking vs advisory tasks, visible `\todo` count, build freshness, and full `lint.sh --no-build` diagnostics, then recommends exactly one next action.
+`story-flow-status` can be run at any point. Its collector (`scan.sh`, compact by default with `--verbose` for raw dumps) reports the degree profile, evidence integrity (`ok`, `tampered`, `missing`, `unregistered`), ledger status counts, citation/reading-note coverage, whole-thesis claims and citations `inputs_sha256` freshness (`audit_inputs.pl` and `cite_check.pl`), committee confirmation, active milestone and `response/ledger.md` dispositions, blocking vs advisory tasks, visible `\todo` count, build freshness, and full `lint.sh --no-build` diagnostics, then recommends exactly one next action.
 
 ## Evidence, attribution, and the claim ledger
 
@@ -463,19 +464,19 @@ dsh --profile YOUR_PROFILE --dump-config
 
 Use `$story` or `/story` with no request for thesis status, or pass a plain-language request such as `audit the claims in chapter 3`. All wrappers route from the same roster.
 
-Use `/story-auto <goal>` (`$story-auto` in Codex; `/skill:story-auto` is Kimi Code's explicit spelling) when you want the agent to keep going toward a goal, such as `/story-auto chapter 3 drafted and audited involve=low`. It runs `story-flow-status`, then the next action each run names, starting the ten unmarked skills itself until the goal's check passes. It stops and hands back the exact command at any † skill, and the author action at any gate only you can clear. Confirmation points and the ask-first choices of `AGENTS.md` §1 still come to you at every involve level. A goal run never imports or refreshes evidence, writes `degree/` or received feedback, declares a deposit ready, commits, or pushes, and it does not wait for green lint. Its level is the `involve=` token you type, else `INVOLVE` in `.env`. The rule is [§8 of the workflow conventions (Goal runs)](docs/mds/story-workflow/writing-workflow-conventions.md#goal-runs); every harness reads the same procedure, `.agents/commands/story-auto.md`. Codex and Kimi Code copy the plugin when it is installed, so an existing install picks up `/story-auto`, and any later change to the plugin, only once you install it again. In Codex, run `codex plugin remove story@story`, then `codex plugin add story@story`, and start a new session; in Kimi Code, repeat the plugin install above.
+Use `/story-auto <goal>` (`$story-auto` in Codex; `/skill:story-auto` is Kimi Code's explicit spelling) when you want the agent to keep going toward a goal, such as `/story-auto chapter 3 drafted and audited involve=low`. It runs `story-flow-status`, then the next action each run names, starting the ten unmarked skills itself until the goal's check passes — while enforcing four guards: an upfront `git status --porcelain` dirty-ledger snapshot (refusing to overwrite pre-existing uncommitted shared ledgers or targets), a read-only/audit/review goal guard (never starting a writing successor for a read-only, audit, or review goal), `inputs_sha256` / `MANIFEST.md` freshness skips, and sibling-float batching before `story-chap-drafter` plus a 2-start repeat cap per `(skill, target, mode, trigger)`. It stops and hands back the exact command at any † skill, and the author action at any gate only you can clear. Confirmation points and the ask-first choices of `AGENTS.md` §1 still come to you at every involve level. Each started write skill keeps its own explicit-path commit step (never touching pre-existing dirty files); `story-auto` itself never commits, pushes, tags, imports or refreshes evidence, writes `degree/` or received feedback, declares a deposit ready, or waits for green lint. Its level is the `involve=` token you type, else `INVOLVE` in `.env`. The rule is [§8 of the workflow conventions (Goal runs)](docs/mds/story-workflow/writing-workflow-conventions.md#goal-runs); every harness reads the same procedure, `.agents/commands/story-auto.md`. Codex and Kimi Code copy the plugin when it is installed, so an existing install picks up `/story-auto`, and any later change to the plugin, only once you install it again. In Codex, run `codex plugin remove story@story`, then `codex plugin add story@story`, and start a new session; in Kimi Code, repeat the plugin install above.
 
-Claude Code runs `story-flow-status` at `effort: medium`: its generated `.claude/skills/story-flow-status/SKILL.md` carries that field, because a read-only status scan needs less reasoning depth than drafting. No other skill, and no other harness, carries a model or effort setting; which model runs a skill, and how deeply it reasons, is your harness's choice.
+Claude Code runs `story-flow-status` with `model: sonnet`, `effort: medium`, `context: fork`, and `background: false`: its generated `.claude/skills/story-flow-status/SKILL.md` carries those fields because a read-only status scan needs less reasoning depth than drafting. No other skill, and no other harness, carries a model or effort setting; which model runs a skill, and how deeply it reasons, is your harness's choice.
 
 Maintainers of STORY itself edit neutral content under `.agents/skills/` and `.agents/commands/`, then run `bash .github/scripts/port.sh --write`; thesis instances normally receive those files through `execs/update.sh` instead.
 
 ### Hooks and permissions
 
-All nine harnesses share four Bash 3.2-compatible hook cores under `.agents/scripts/` (`commit_guard.sh`, `memory_index.sh`, `involve_common.sh`, `bash_gate.sh`, reading/writing JSON via `.agents/scripts/json.sh` with no `jq` or Python) through thin per-harness adapters:
+All nine harnesses share the canonical eight-script Bash 3.2 / POSIX awk core under `.agents/scripts/` (`json.awk`, `json.sh`, `shell_heredoc.sh`, `commit_guard.sh`, `bash_gate.sh`, `involve.sh`, `memory.sh`, `model_id.sh` — zero `jq` and zero Python) through thin per-harness adapters:
 
-- **Session start hooks (all 9 harnesses):** One states the model id for memory provenance ([conventions §7](docs/mds/story-workflow/writing-workflow-conventions.md#7-interaction-language-and-provenance); per-harness adapters in [§11](docs/mds/story-workflow/writing-workflow-conventions.md#11-harness-adapters)), and the other injects the [project memory](#project-memory) index built from `.story/memory/` frontmatter.
+- **Session start and subagent hooks (all 9 harnesses):** One states the model id for memory provenance ([conventions §7](docs/mds/story-workflow/writing-workflow-conventions.md#7-interaction-language-and-provenance); per-harness adapters in [§11](docs/mds/story-workflow/writing-workflow-conventions.md#11-harness-adapters)), and the other injects the [project memory](#project-memory) index built from `.story/memory/` frontmatter (tolerating CRLF). Claude Code also fires both on `SubagentStart`, and Pi additionally bundles `.pi/extensions/story-permission-gate.ts`, `.pi/extensions/story-questionnaire.ts`, `.pi/extensions/story-plan-mode/`, `.pi/extensions/story-subagent/`, and three named agents under `.pi/agents/` (`story-auditor`, `story-collector`, `story-implementer`).
 - **`story_commit_guard.sh` (all 9 harnesses, every involve level):** Unwraps wrapper commands and their option arguments (`env`, `xargs`, `timeout`, `nice`, `sudo`, etc., including quoted assignments) and declines blanket or forced staging (`:/.`, `:/*`, `./*`), history rewrites, forced branch operations (`branch -D`/`-f`/`-M`/`-C`), blanket discards of uncommitted work, forced pushes (`+refspec`), deleting a remote branch or tag (`push -d`, `--delete`, `--prune`, or `:dst`), moving or deleting a tag (`update-ref` on `refs/tags/` or `--stdin`), and commits whose staged files or `git commit -m ... <path>` arguments exceed 10 MB (checked in O(1) via `git cat-file --batch-check`). Runs on `PreToolUse` in Antigravity, Claude Code, Codex, Devin, DSH, Kimi Code, and Qwen Code, `beforeShellExecution` in Cursor, and `tool_call` in Pi (fail-closed on timeout/error, passing `ctx.cwd`).
-- **`story_involve_gate.sh` (Antigravity, Claude Code, Codex, Devin, Qwen Code):** At `INVOLVE=low`, auto-allows safe edits inside the repository (normalizing both logical and symlink-resolved physical roots; covering Antigravity CLI and IDE file tools) while keeping the prompt for `mates/`, `degree/`, `miles/*/feedback/`, root dotfiles/dot-directories, and paths climbing out through `..`. Claude Code, Antigravity, Codex, and Qwen Code read the latest typed `involve=` token from the session transcript (cached reverse-chunk scan), falling back to `.env`; Devin follows `.env`. In Claude Code, a dispatched skill's token can raise the level but never lower it. Type a bare STORY command (such as `/story-flow-status`) to return to `.env`. Cursor, DSH, Kimi Code, and Pi have no edit prompt hook.
+- **`story_involve_gate.sh` (Antigravity, Claude Code, Codex, Devin, Qwen Code):** At `INVOLVE=low`, auto-allows safe edits inside the repository (normalizing both logical and symlink-resolved physical roots; covering Antigravity CLI and IDE file tools) while keeping the prompt for `mates/`, `degree/`, `miles/*/feedback/`, root dotfiles/dot-directories, and paths climbing out through `..`. Claude Code, Antigravity, Codex, and Qwen Code read the latest typed `involve=` token from the session transcript (cached reverse-chunk scan), falling back to `.env`; Devin records the latest typed `involve=` token via `UserPromptSubmit` (`story_involve_record.sh`), falling back to `.env`. In Claude Code, a dispatched skill's token can raise the level but never lower it. Type a bare STORY command (such as `/story-flow-status`) to return to `.env`. Cursor, DSH, Kimi Code, and Pi have no edit prompt hook.
 - **`story_bash_gate.sh` (Claude Code and Devin):** At `INVOLVE=low`, auto-allows safe shell commands while keeping the prompt on red lines: deletion, `sudo`, disk/device writes, package installs (`tlmgr` included), process/service/kernel/cron control, destructive `find`, `git push`/`clean`/`stash drop|clear`/whole-tree `restore|checkout`, forced `mv`/`cp`, outward transfers (`gh`, `scp`/`sftp`/`ftp`, `rclone`, remote `rsync`, or any `curl`/`wget` upload including `-d`/`--data*`/POST/PUT/PATCH), inline interpreter writes (`-c`/`-e`), `'./*'` blanket pathspecs, and writes/redirections/moves targeting `mates/` (except `bash execs/scpts/import.sh`), `degree/`, `miles/*/feedback/`, `.env`, `.git/`, root dot-directories (`.claude/`, `.devin/`, `.agents/`, `.story/`, etc.), or paths outside the repository root. Read-only inspection (`cat`, `grep`, `sed -n`) stays allowed; `story-evid-curator` still asks before copying into `mates/manual/`.
 
 The gates inspect only the paths and commands written on the command line, so they are a floor, not a proof; the conventions still forbid bypassing protected records.
@@ -510,12 +511,12 @@ An instance can sync later STORY workflow releases without changing its manuscri
 bash execs/update.sh
 ```
 
-The updater manages shared agent instructions, neutral skills, `.agents/scripts/` (shared hook cores, `rekey.sh`, `refs.sh`), the `/story` router and `/story-auto` procedure, selected harness entry trees and hooks, Codex manifests, router packages, workflow documentation, and every script under `execs/`. It preserves matching symlinks without churn and re-execs itself automatically in one run whenever `execs/update.sh` itself changes upstream. Harness registration files are installed when absent and otherwise kept unless `--force` is supplied; both `--diff` and updates inspect kept configs with `.agents/scripts/json.sh` and report missing hooks, outdated paths/matchers (such as `.codex/hooks.json` `SessionStart` matchers on `story_memory.sh` or `story_model_id.sh`), or missing allow rules. Instance-owned thesis state stays outside the update set.
+The updater manages shared agent instructions, neutral skills (with their `references/` and zero-Python Perl 5 auditors), `.agents/scripts/` (the 8-script hook core, `rekey.sh`, `refs.sh`), the `/story` router and `/story-auto` procedure, selected harness entry trees, Pi extensions/agents, hooks, Codex manifests, router packages, workflow conventions, and every script under `execs/`. It preserves matching symlinks without churn and re-execs itself automatically in one run whenever `execs/update.sh` itself changes upstream. Harness registration files, project configs, and the four writing root configs (`latexmkrc`, `.latexindent.yaml`, `.editorconfig`, `.vscode/settings.json`) are installed when missing on both ordinary updates and `--adopt`, kept on ordinary updates, and overwritten only when `--force` is supplied; both `--diff` and updates inspect kept configs via structural JSON AST checks (`.agents/scripts/json.sh`) and report missing hooks, outdated paths/matchers (such as `.codex/hooks.json` `SessionStart` matchers or `.devin/hooks.v1.json` `UserPromptSubmit`), or missing allow rules. `.gitignore`, `.env.example`, `degree/`, and `manus/` are installed solely via `--adopt` when absent and never overwritten on updates; instance-owned thesis state stays outside the update set.
 
 The general forms are:
 
 ```text
-bash execs/update.sh [--diff] [--ref REF | REF] [--harnesses LIST] [--skill NAME] [--force]
+bash execs/update.sh [--diff|--dry-run] [--ref REF | REF] [--harnesses LIST] [--skill NAME] [--force] [--prune-retired]
 bash execs/update.sh [--ref REF | REF] [--harnesses LIST] --adopt
 ```
 
@@ -527,16 +528,18 @@ bash execs/update.sh TAG_OR_BRANCH
 bash execs/update.sh --harnesses claude,pi
 bash execs/update.sh --skill story-chap-drafter
 bash execs/update.sh --skill story-flow-status
+bash execs/update.sh --prune-retired
 ```
 
-- `--diff` previews without writing and exits `2` when an update is available, `0` when everything matches, and `1` on error.
+- `--diff` (alias `--dry-run`) previews without writing and exits `2` when an update is available, `0` when everything matches, and `1` on error.
 - `REF` (or `--ref <branch|tag|sha>`) pins the update to a branch, tag, or commit SHA.
 - `--harnesses` selects any comma-separated set of `agy`, `claude`, `codex`, `cursor`, `devin`, `dsh`, `kimi`, `pi`, and `qwen`; `all` is the default and `none` updates shared paths only.
 - `--skill` updates only one skill across the neutral source, selected harness trees, Codex manifest, Pi prompt, and any shared runtime scripts it requires.
 - `--force` permits managed local changes and kept harness configurations to be overwritten without widening the path set.
+- `--prune-retired` removes known retired STORY artifacts absent from the target upstream ref (such as superseded `*_core.sh` / `*_common.sh` / `*_index.sh` hook libraries and retired workflow specs); without it, retired paths are reported without deleting them.
 - `--adopt` copies absent skeleton files into an existing Git repository and never overwrites an existing path; it cannot be combined with `--force`.
 
-The source is `STORY_REPOSITORY`, resolved from the environment, then `.env`, then the official GitHub repository. An update deletes nothing: files that exist only locally stay untouched, and `--diff` lists obsolete extras under managed paths. Commit current work before updating, preview with `--diff` when unsure, and check [`CHANGELOG.md`](CHANGELOG.md) for any manual sync steps affecting non-synced template or editor files (`manus/`, `degree/`, `.gitignore`, `.editorconfig`, `.vscode/settings.json`). `bash execs/update.sh --help` is the authoritative flag reference.
+The source is `STORY_REPOSITORY`, resolved from the environment, then `.env`, then the official GitHub repository. By default an update deletes nothing: files that exist only locally stay untouched, and retired upstream artifacts are listed until you pass `--prune-retired`. Commit current work before updating, preview with `--diff` when unsure, and check [`CHANGELOG.md`](CHANGELOG.md) for any manual sync steps affecting non-synced or kept files (`manus/`, `degree/`, `.gitignore`, or kept writing root configs unless refreshed with `--force`). `bash execs/update.sh --help` is the authoritative flag reference.
 
 ## Project conventions
 
@@ -550,6 +553,7 @@ The source is `STORY_REPOSITORY`, resolved from the environment, then `.env`, th
 8. Build only with `bash execs/run.sh`; keep generated outputs under `wkdrs/`; run lint whenever citations, claims, metadata, page limits, milestones, or finalization state may have changed.
 9. Use one sentence per line in manuscript sources so a diff shows the sentence that changed rather than the paragraph around it.
 10. Make the smallest workflow own each change. A chapter drafting request does not silently alter evidence, degree requirements, thesis-wide argument, or received feedback.
+11. Write skills commit once per verified step using explicit-path staging (`git add -- <paths>`, never `git add -A`, never pre-existing dirty files or `wkdrs/`, never `git push`); `story-flow-status`, `story-evid-curator`, `story-proj-adopt`, and `story-depo-packer` never commit.
 
 The complete collaboration rules are in [`AGENTS.md`](AGENTS.md); the authoritative workflow rules are in the [Writing Workflow Conventions](docs/mds/story-workflow/writing-workflow-conventions.md). Both are English only; a run in Chinese follows them and replies in Chinese.
 
@@ -570,7 +574,7 @@ The skeleton is meant to carry the thesis's provenance and decisions, not dictat
 
 ## Requirements
 
-- Git 2.25+ and Bash 3.2+
+- Git 2.25+, Bash 3.2+, and system core Perl 5 (standard modules only; zero CPAN and zero Python dependencies for the five deterministic skill auditors)
 - A reasonably complete TeX Live or MacTeX installation with `latexmk`
 - `latexindent` for manuscript formatting
 - CTeX plus XeLaTeX or LuaLaTeX for the Simplified Chinese template and for a Chinese abstract under the `cjk` option
@@ -583,7 +587,20 @@ Individual agent harnesses may add their own runtime requirements; DSH's local r
 
 ## Change log
 
-See [`CHANGELOG.md`](CHANGELOG.md) for dated release notes and manual sync guidance for existing theses. `bash execs/update.sh` follows `main`.
+See [`CHANGELOG.md`](CHANGELOG.md) for dated release notes and manual sync guidance for existing theses (`bash execs/update.sh` follows `main`).
+
+## Citation
+
+If you find STORY useful in your thesis or research, please cite:
+
+```bibtex
+@misc{story2026,
+  title = {{STORY}: Systematic Toolchain for Organizing Research over Years},
+  author = {Hao Wang},
+  howpublished = {\url{https://github.com/wanghao9610/STORY}},
+  year = {2026}
+}
+```
 
 ## License
 

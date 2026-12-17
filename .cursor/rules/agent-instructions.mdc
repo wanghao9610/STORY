@@ -60,14 +60,15 @@ This repository uses STORY — **Systematic Toolchain for Organizing Research ov
 - Run deterministic checks with `bash execs/scpts/lint.sh` (`--no-build` after a build; `--deposit` for deposit preflight).
 - Use `bash execs/scpts/fmt.sh` to preserve one sentence per line without changing typeset text (`--check-equiv` verifies anchor-only equivalence; verbatim environments and CJK paragraphs are preserved, and Chinese prose is broken one sentence per line by hand).
 - Use `bash .agents/scripts/rekey.sh` for chapter, appendix, or asset rekeying and moves, and `bash .agents/scripts/refs.sh` for citation scanning, index sync, and citekey renames (conventions §7, Ownership).
+- Five read-only, zero-Python core Perl 5 helpers back deterministic auditing and conservation (`audit_inputs.pl`, `cite_check.pl`, `check_conservation.pl`, `style_metrics.pl`, `audit_figs.pl`); whole-thesis audit freshness binds to `inputs_sha256` snapshots rather than calendar dates or `git diff` alone (conventions §6, §8).
 - Runtime configuration comes from `.env`, copied from `.env.example`; do not hardcode machine paths.
 - `.env` `STORY_MAIN` selects the active entry point (default `manus/main.tex`) for build and lint; `--main` overrides it for one command. Skills wire and read the active entry point, never a fixed `manus/main.tex`.
 - Use the actual system date whenever a dated artifact is created.
-- Stage by name and commit only when the author asks. No run pushes, uploads, publishes, or submits files off the machine; that is an author action (conventions §7, Git and outward transfer).
+- Write skills commit once per verified step, staging only explicit paths that run wrote (`git add -- <paths>` and `git commit -m "<skill-name>: <summary>" -- <paths>`, never `git add -A`/`git add .`, never pre-existing dirty files or `wkdrs/`); `medium`/`high` offer the commit unless already authorized, `low` commits unasked and reports it. `story-flow-status`, `story-evid-curator`, `story-proj-adopt`, and `story-depo-packer` never commit. No run pushes, uploads, publishes, or submits files off the machine; that is an author action (conventions §7, Git and outward transfer).
 
 ## 7. Workflow
 
-- When the repository state is unclear, run the status skill (`story-flow-status`) first.
+- Repository files are the workflow state, not chat history. When the repository state is unclear, run the status skill (`story-flow-status`) first.
 - Prefer the smallest applicable skill. Do not let a drafting request mutate evidence, degree requirements, or received feedback.
 - **Explicit-only (`†`) skills:** `story-proj-adopt`, `story-syns-coach`, `story-outl-planner`, `story-revs-resolver`, `story-defn-builder`, and `story-depo-packer` control author-owned thesis-wide, milestone, or institutional decisions. Never run any of these six implicitly or from a `story-auto <goal>` run — run one only when the author explicitly invokes it by name or explicitly confirms running it; otherwise name its exact command as the `Next action:` and stop.
 - After a change under `manus/`, with or without a skill, run `bash execs/run.sh` and, only when it succeeds, `bash execs/scpts/lint.sh --no-build`. A completion report names the built PDF, page count, lint verdict, ledger changes, and remaining gates, writing `not run` or `not applicable` rather than omitting one (conventions §8, Verification).

@@ -26,4 +26,4 @@ Read `.env` once for `STORY_LANG`, `INVOLVE`, and `STORY_MAIN`; resolve language
 5. Create or seed `notes/notation.md` (`Symbol or term | Meaning | First use | Scope`), where `First use` is a repository-relative path or empty and `Scope` is `thesis-wide | <chapter or appendix path>` (including `manus/backs/...`).
 6. Build and lint (conventions §8); lint must report no unwired non-retired chapter, no chapter order mismatch, and no naming warning for files created or moved.
 
-Never replace an existing note with a scaffold.
+Never replace an existing note with a scaffold. Commit once per verified run via explicit paths (`notes/{outline,notation}.md`, new `manus/chaps/` scaffolds, active entry-point `\input` edits, rekeyed `manus/`/`notes/`/`tasks/`/`miles/` paths, plus any author-confirmed `degree/` edits made in this run) with subject `story-outl-planner: <summary>` per §7 (Git and outward transfer).

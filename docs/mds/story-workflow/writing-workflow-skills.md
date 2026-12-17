@@ -1,59 +1,167 @@
-# STORY workflow skills
+# Writing Workflow Skills Guide
 
 **Language:** English | [简体中文](writing-workflow-skills.zh-CN.md)
 
-The skills form a master's/doctoral thesis pipeline rather than a rigid sequence. Use the smallest skill that owns the requested artifact.
-A fresh clone has no prefilled `notes/*.md` files: each primary output below is created by its owning skill on first use, and downstream skills treat absence as an uninitialized stage.
-Before level-specific synthesis, planning, examination, defense, or deposit work, set the author-confirmed `% degree_level: master|doctoral` in `degree/profile.tex`. The same evidence and attribution contract applies in both modes; contribution scope and milestone gates follow the selected level and confirmed institutional rules.
+STORY provides sixteen connected thesis-workflow skills that turn years of graduate research into a defensible, deposit-ready master's thesis or doctoral dissertation: a repository wired to one or more research/paper projects or standalone evidence, a read-only fingerprinted evidence store under `mates/`, an author-confirmed degree profile and institutional checklist under `degree/`, a thesis-level narrative whose degree contributions and reused publications are tracked separately from claims, an outline with chapter briefs and owner-keyed visual plans, evidence-bound chapters and tables and figures, a verified bibliography and reading-note base, prose polished without moving a single fact or number, deterministic zero-Python claims and citations audits bound by `inputs_sha256`, a degree-appropriate mock examination, an immutable feedback-and-promise loop, an optional defense deck, and a deposit preflight and freeze record.
 
-```mermaid
-flowchart LR
-  A[Adopt or initialize] --> E[Curate evidence]
-  E --> S[Shape synthesis]
-  S --> O[Plan chapters]
-  O --> R[Curate references]
-  O --> D[Draft chapters]
-  R --> D
-  D --> V[Build figures and tables]
-  D --> P[Polish]
-  V --> P
-  P --> Q[Audit claims and citations]
-  Q --> X[Mock examination]
-  X -. author asks .-> F[Resolve feedback]
-  M[Received feedback] --> F
-  F -. promises .-> D
-  F -. if a defense applies .-> B[Build defense]
-  F --> Z[Pack deposit]
-  B --> Z
+This guide is one tight reference per skill. The rules every skill shares — sources of truth, degree-level contract, lazy creation, evidence anchors, record statuses, publication reuse, chapter and file naming, the [human-writing contract](writing-workflow-conventions.md#human-writing-contract), milestones and Deposit Gates 1–8, git auto-commit and outward-transfer rules, verification, project memory, and harness adapters — live in [writing-workflow-conventions.md](writing-workflow-conventions.md); each skill loads only the sections its manifest names via the conventions' top-level `Section loading map`. A fresh clone ships no prefilled `notes/*.md` files: each owning skill creates its artifacts on first use, and downstream consumers treat absence as an uninitialized stage.
+
+## The pipeline
+
+```text
+an existing thesis draft, or a fresh clone
+  → story-proj-adopt †: safely copy and map an existing draft into STORY layout,
+    seed unsourced claims, verify build (never commits)
+
+institutional facts (author-confirmed in degree/profile.tex, requirements.md, committee.md)
+  % degree_level: master | doctoral   % dissertation_language: en | zh
+
+evidence (STAR / STAGE / STORY / generic repos, or manual files)
+  → story-evid-curator: snapshot, register, pin, integrity-check — mates/MANIFEST.md (never commits)
+
+thesis synthesis & structure
+  → story-syns-coach †: notes/story.md, contributions.md, publications.md, claims.md
+  → story-outl-planner †: notes/outline.md, notation.md, chapter scaffolds, rekey.sh
+  → story-refs-curator: manus/bibs/reference.bib, notes/refs/, refs.sh --sync-index
+
+  ┌─ the drafting loop — re-entered per chapter, front/back matter, table, figure ┐
+  │  → story-chap-drafter: draft/revise one file (or trace % src: anchors)        │
+  │  → story-tabs-builder: tables from mates/ evidence only, % src: per row       │
+  │  → story-figs-designer: figure file + editable sources + .map.md + audit_figs │
+  │  → story-copy-editor: natural EN/ZH prose + check_conservation + style_metrics│
+  └───────────────────────────────────────────────────────────────────────────────┘
+
+audits — deterministic, zero-Python, inputs_sha256-bound
+  → story-clms-auditor: numbers & contributions ⇄ mates/ (audit_inputs.pl)
+  → story-cite-auditor: \cite keys, bib hygiene & assertions ⇄ notes/refs/ (cite_check.pl)
+
+examination, feedback, defense & deposit — per applicable miles/<slug>/
+  → story-exam-reviewer: degree-appropriate mock examination → simulations/
+  → story-revs-resolver †: immutable feedback/ → response/ledger.md (R001+), reply, promises
+  → story-defn-builder †: defense narrative, editable deck, Q&A bank → materials/
+  → story-depo-packer †: lint.sh --deposit (Gates 1–8), checksummed bundle, RECORD, optional freeze tag
+
+  ⌾ story-flow-status: read-only scan across the whole repository —
+    degree profile, integrity, inputs_sha256 audits, tasks, build/lint, and one Next action:
 ```
+
+The pipeline is iterative rather than linear. `story-proj-adopt` runs only when absorbing an existing draft. `story-evid-curator` repeats whenever upstream research advances (`import.sh --diff`, `--check`, `--impact`). The drafting loop repeats per chapter, front/back-matter file, table, figure, and feedback promise; `story-clms-auditor` and `story-cite-auditor` are cheap to rerun whenever numbers or citations change; and milestone skills run only for milestones the confirmed degree level and institution actually require (informal supervisor/coauthor notes live in standing `miles/supervision/`).
 
 ![STORY thesis workflow: fifteen skills in the order they run in plus one that reads across them, what each one writes, and how the drafting loop and the correction loop close](../../srcs/story-writing-workflow.png)
 
 | Skill | Use it when | Primary output |
 | --- | --- | --- |
-| `story-proj-adopt` † | An existing thesis or Overleaf export must enter STORY | `notes/adopt.md` and mapped sources |
-| `story-evid-curator` | Evidence must be imported, registered, refreshed, or checked | `mates/` and `mates/MANIFEST.md` |
-| `story-syns-coach` † | The thesis-level problem, argument, questions, or contributions are unclear | story, contribution, publication, and claim metadata |
-| `story-outl-planner` † | The research arc must become a chapter plan | `notes/outline.md`, `notes/notation.md`, chapter scaffolds (uses `.agents/scripts/rekey.sh` on confirmed rekeys) |
-| `story-chap-drafter` | One chapter or one front- or back-matter file needs evidence-bound drafting in the thesis and author's voice; `trace` adds source anchors without redrafting | one `manus/chaps/`, `manus/fronts/`, or `manus/backs/` file and ledger updates |
-| `story-tabs-builder` | A table must be generated from registered evidence | `manus/tabs/<owner>_<slug>.tex`, keyed by the file that includes it |
-| `story-figs-designer` | A figure and editable source must be planned or built | `manus/figs/<owner>_<slug>.tex` and its graphic, sources, and `<owner>_<slug>.map.md` under `manus/figs/srcs/`, keyed by the file that includes it |
-| `story-refs-curator` | A source must be added, verified, read, or positioned | bibliography, `notes/refs/`, and index synced via `.agents/scripts/refs.sh` |
-| `story-copy-editor` | Authorial voice, formulaic prose, terminology, transitions, or repetition need polishing | manuscript edits, a report, or `notes/style.md` |
-| `story-clms-auditor` | Numbers and contribution claims need traceability checks | claim verdicts, `Last full run: YYYY-MM-DD @<git-sha>`, and tasks |
-| `story-cite-auditor` | Citation keys or literature assertions need checking | citation report (via `.agents/scripts/refs.sh --scan`), `Last full run`, and tasks |
-| `story-exam-reviewer` | The thesis needs a degree-appropriate mock examination | `miles/<slug>/simulations/SIM_EXAM_<date>.md`, or `wkdrs/reports/SIM_EXAM_<date>.md` when no milestone is named or active |
-| `story-revs-resolver` † | Supervisor, committee, examiner, or deposit feedback arrived | `miles/<slug>/response/ledger.md` (`R001`+), `reply_<date>.md`, promises, outcome `RECORD_<date>.md` |
-| `story-defn-builder` † | An applicable defense narrative or deck needs preparation | defense plan, question bank, and deck artifacts |
-| `story-depo-packer` † | A final package needs preflight and a freeze record | `lint.sh --deposit` preflight, deposit bundle, and `RECORD_<date>.md` |
-| `story-flow-status` | The next action is unclear | read-only status summary |
+| `story-proj-adopt` † | An existing thesis or Overleaf export must enter STORY safely | `notes/adopt.md`, copied and mapped sources, seeded `notes/claims.md` (never commits) |
+| `story-evid-curator` | Evidence must be imported, registered, refreshed, pinned, or checked | `mates/` and `mates/MANIFEST.md` (never commits) |
+| `story-syns-coach` † | The thesis problem, argument, questions, arc, contributions, or reuse map need confirmation | `notes/story.md`, `contributions.md`, `publications.md`, `claims.md` |
+| `story-outl-planner` † | The thesis story must become a chapter architecture and visual plan | `notes/outline.md`, `notes/notation.md`, chapter scaffolds (uses `.agents/scripts/rekey.sh`) |
+| `story-chap-drafter` | One chapter or front/back-matter file needs evidence-bound drafting, revision, or anchor-only `trace` | One `manus/chaps/`, `manus/fronts/`, or `manus/backs/` file and synchronized ledgers |
+| `story-tabs-builder` | An evidence-backed LaTeX table is needed | `manus/tabs/<owner>_<slug>.tex` with `% src:` per quantitative/comparative row |
+| `story-figs-designer` | A traceable thesis figure and editable sources must be planned, audited, or built | `manus/figs/<owner>_<slug>.tex`, `manus/figs/srcs/<owner>_<slug>.*`, `.map.md` (`audit_figs.pl`) |
+| `story-refs-curator` | Sources must be fetched, verified, read, reconciled, or deduplicated | `manus/bibs/reference.bib`, `notes/refs/`, synced via `.agents/scripts/refs.sh` |
+| `story-copy-editor` | Prose voice, formulaic clusters, terminology, transitions, or `notes/style.md` need work | Conserved manuscript edits (`check_conservation.pl`, `style_metrics.pl`), `tasks/prose.md`, or `notes/style.md` |
+| `story-clms-auditor` | Numbers, comparisons, and contribution claims need traceability auditing | Ledger verdicts, `inputs_sha256` `CLAIMS_*.md` (`audit_inputs.pl`), `tasks/audits.md` |
+| `story-cite-auditor` | Citation keys, bib hygiene, or literature assertions need checking | `inputs_sha256` `CITES_*.md` (`cite_check.pl`, `refs.sh --scan`), `tasks/audits.md` |
+| `story-exam-reviewer` | The built thesis needs a degree-appropriate mock examination | `miles/<slug>/simulations/SIM_EXAM_<date>.md` (or `wkdrs/reports/` when no milestone applies) |
+| `story-revs-resolver` † | Supervisor, committee, examiner, defense, correction, or deposit feedback or an outcome arrived | Immutable `feedback/`, `response/ledger.md` (`R001`+), `reply_<date>.md`, promises, outcome `RECORD_<date>.md` |
+| `story-defn-builder` † | An applicable pre-defense or defense narrative, deck, and Q&A bank are needed | Defense plan, editable deck, and Q&A bank under `miles/<slug>/materials/` |
+| `story-depo-packer` † | A named deposit milestone is ready for Gates 1–8 preflight and freeze | `lint.sh --deposit` preflight, checksummed bundle, `RECORD_<date>.md`, optional local freeze tag (never commits) |
+| `story-flow-status` | The current thesis state or next step is unclear | Read-only status summary (`scan.sh`) and one `Next action:` (never commits) |
 
-Skills marked † are explicit-only: they change thesis-wide structure, milestone handling, or institutional packaging, so they run only when you type them, and no router or goal run starts one ([conventions §9](writing-workflow-conventions.md#9-skill-roster)).
+## Invoking the skills
 
-Every skill takes the same argument shape: `<skill> [TARGET] [DESCRIPTION] [involve=<level>]`. `involve=low|medium|high` is stripped first and sets how much this run asks. The target resolves as that skill documents it, and whatever remains is a description: free text that says what this run is for, such as `/story-chap-drafter 3 lead with the ablation, the committee asked for it`. Background in it authorizes nothing; a clear instruction to perform an operation the skill documents authorizes that routine action, but never replaces a confirmation point or an ask-first choice. Its intent and stated limits still steer and bind the run, which never widens the selected mode, target, or scope silently. The full rule is [conventions §7](writing-workflow-conventions.md#7-interaction-language-and-provenance). Claude Code and Qwen Code show each skill's shape as an `argument-hint` in their own skill menus, Pi in its `/story-*` prompt templates, and Devin in its `/story` and `/story-auto` wrapper skills; the other harnesses do not read that field. Claude Code also runs `story-flow-status` at `effort: medium`, because its scan is read-only; no other skill carries a model or effort setting.
+| Tool | Skill root | Invocation | Example |
+| --- | --- | --- | --- |
+| Antigravity | `.agents/skills/` | `/story-<name>` | `/story-chap-drafter 03_method` |
+| Claude Code | `.claude/skills/` | `/story-<name>` | `/story-chap-drafter 03_method` |
+| Codex | `.agents/skills/` | `$story-<name>` | `$story-chap-drafter 03_method` |
+| Cursor | `.cursor/skills/` | `/story-<name>` | `/story-chap-drafter 03_method` |
+| Devin | `.agents/skills/` | `/story-<name>` | `/story-chap-drafter 03_method` |
+| DSH | `.dsh/skills/` | `/skill:story-<name>` | `/skill:story-chap-drafter 03_method` |
+| Kimi Code | `.kimi-code/skills/` | `/skill:story-<name>` | `/skill:story-chap-drafter 03_method` |
+| Pi | `.pi/skills/` | `/story-<name>` | `/story-chap-drafter 03_method` |
+| Qwen Code | `.qwen/skills/` | `/story-<name>` | `/story-chap-drafter 03_method` |
 
-Before doing anything else, every skill reads the sections of [writing-workflow-conventions.md](writing-workflow-conventions.md) its manifest names (indexed by the top-level `Section loading map`). The skill instructions and the conventions are English only. A run whose language resolves to Chinese follows them, replies in Chinese, and writes new Markdown in Chinese; manuscript prose still follows `degree/profile.tex`.
-After a skill completes, its handoff ends with exactly one `Next action:` line naming the owning skill and concrete target or command for the earliest remaining gate; a command recommended at an involve level other than the one `.env` gives spells out its `involve=<level>` token, so it works pasted as printed. If only the author can clear that gate, it names the required author action; if nothing remains, it explicitly says the requested workflow is complete. This recommendation does not authorize another skill to run. A status, audit, or review-only request ends with its report. The one exception is a `story-auto` goal run you type (below), which still never starts a † skill.
-Chapter drafting, copy-editing, and mock examination also apply the [human-writing contract](writing-workflow-conventions.md#human-writing-contract) (conventions §5), which adapts Humanizer patterns to evidence-bound academic prose without treating isolated words as proof of AI authorship.
+All nine harnesses expose the same sixteen skills from the single neutral source under `.agents/skills/` (loaded natively by Antigravity, Codex, and Devin, and ported by `.github/scripts/port.sh` into the six named harness trees). The generic `/story` (`$story` in Codex) router reads `.agents/commands/story.md` and selects one matching skill for a plain-language request.
 
-One command stands outside the roster: `story-auto <goal> [involve=<level>]` pursues a stated goal, such as `story-auto chapter 3 drafted and audited`. It runs `story-flow-status` first, then takes the next action each run names, starting the ten unmarked skills itself, one unit of work per start, because typing the command is your decision, made once for the pursuit. At a † skill it stops and prints the exact command; at a gate only you can clear, it stops and names the author action. Confirmation points and the ask-first choices of `AGENTS.md` §1 still come to you at every involve level. It never imports or refreshes evidence, writes `degree/` or received feedback, declares a deposit ready, commits, or pushes, and it never waits for green lint, since open `\todo` markers keep lint red mid-draft. Its level is the `involve=` token you type, else `INVOLVE` in `.env`. Its final report ends with one `Next action:` line like any skill's. Full rule: [conventions §8, Goal runs](writing-workflow-conventions.md#goal-runs); the procedure: [`.agents/commands/story-auto.md`](../../../.agents/commands/story-auto.md).
+Six skills — `story-proj-adopt`, `story-syns-coach`, `story-outl-planner`, `story-revs-resolver`, `story-defn-builder`, and `story-depo-packer` — are explicit-only (`†`): they govern thesis-wide structure, milestone decisions, or deposit finalization and run only when you invoke them directly. Named harness manifests carry `disable-model-invocation: true`, Codex carries `allow_implicit_invocation: false` under `.codex/skills/` (linked into `.agents/skills/`), Cursor pins them in `.cursor/rules/skill-roots.mdc`, Devin shadows each with a `triggers: [user]` wrapper under `.devin/skills/`, and `AGENTS.md` §7 guards Antigravity.
+
+Every skill takes `<skill> [TARGET] [DESCRIPTION] [involve=<level>]`. `involve=low|medium|high` is stripped first (overriding `.env` `INVOLVE` for that run without revoking prior authorization or skipping confirmation points or `AGENTS.md` §1 ask-first choices); the target resolves per the skill's rules; and any remaining text is a free-text description steering intent within the skill's documented bounds ([conventions §7](writing-workflow-conventions.md#7-interaction-language-and-provenance)). Claude Code and Qwen Code display per-skill `argument-hint` in their skill menus, Pi in `.pi/prompts/*.md`, and Devin on its `/story` and `/story-auto` wrappers; Claude Code also runs read-only `story-flow-status` with `model: sonnet`, `effort: medium`, `context: fork`, `background: false`. All instructions and `references/*.md` are English-only; a run whose language resolves to Chinese (`STORY_LANG=zh` or dialogue language) follows them, replies in Chinese, and writes new Markdown in Chinese while keeping manuscript prose bound to `degree/profile.tex` (`% dissertation_language`).
+
+Write skills commit **once per verified step**, staging only the explicit paths that run wrote (`git add -- <paths>` and `git commit -m "<skill-name>: ..." -- <paths>`, never `git add -A`, never pre-existing dirty files or `wkdrs/`, never `git push`): `medium`/`high` offer the commit unless already authorized, while `low` commits unasked and reports it. Four skills never commit: `story-flow-status`, `story-evid-curator`, `story-proj-adopt`, and `story-depo-packer` ([conventions §7](writing-workflow-conventions.md#7-interaction-language-and-provenance)).
+
+After every completed step, the report closes with exactly one localized `Next action:` line naming the owning skill and concrete target or command for the earliest unmet gate (spelling out `involve=<level>` when recommending a level different from `.env`), the required author action when only you can clear it, or `Next action: none — the requested workflow is complete.` when no gate remains anywhere in the thesis. This recommendation does not authorize another skill to run. A status, audit, or review-only request ends with its report and never starts a writing successor.
+
+One command stands outside the roster: `story-auto <goal> [involve=<level>]` pursues a stated goal (such as `story-auto chapter 3 drafted and audited`) across the ten unmarked skills, one unit of work per start. Before looping, it snapshots `git status --porcelain` (refusing to overwrite pre-existing uncommitted shared ledgers or target files), enforces a read-only/audit/review goal guard (never starting a writing successor for read-only/audit/review goals), skips redundant evidence/audit checks when `inputs_sha256` or `MANIFEST.md` is already current, and batches ready sibling tables/figures before `story-chap-drafter` while capping repeats per `(skill, target, mode, trigger)` at 2 starts (only after durable progress, never 3). It stops and prints the exact command at any `†` skill, author action, dirty-ledger conflict, or out-of-grant action; each started write skill keeps its own explicit-path commit step, while `story-auto` itself never commits, pushes, tags, imports evidence, writes `degree/` or `miles/*/feedback/`, declares deposit readiness, or waits for green lint ([conventions §8, Goal runs](writing-workflow-conventions.md#goal-runs); [`.agents/commands/story-auto.md`](../../../.agents/commands/story-auto.md)).
+
+## The skills
+
+### story-proj-adopt
+
+Explicit-only (`†`). Brings an existing thesis draft or Overleaf export under STORY without disturbing originals. It inventories entry points, chapters, assets, bibliography engine (`natbib` or `biblatex`), institutional classes, and >10 MB assets read-only; confirms `% degree_level` before level-specific mapping; requires you to commit a pre-adoption checkpoint (`pre_adoption_commit`); copies — never moves — files into the confirmed `<key>_<slug>` layout; records `notes/adopt.md` and any unresolved mappings in `tasks/adopt.md`; seeds `notes/claims.md` with existing quantitative/comparative statements as `unsourced` (or `drafted` where evidence is already registered); and verifies the resulting build and lint. Never commits so you review the adopted tree first.
+
+### story-evid-curator
+
+The evidence gate. Imports selected artifacts from STAR, STAGE, STORY, or structured generic repositories under `mates/<slug>/` via `execs/scpts/import.sh` (storing portable `$RESEARCH_HOME/<rel>` source paths and preserving curated `covers:` and author-confirmed `- pinned: <commit>` lines), registers standalone drops into `mates/manual/` after confirming origin/owner/date/coverage, runs `import.sh --check` / `--diff` to separate local `tampered` files from upstream `stale` files, pins intentionally frozen snapshots on confirmation, and traces refreshed files to affected claims via `import.sh --impact`. Never edits `mates/` in place, never writes `notes/claims.md`, and never commits so imported evidence stays visible in `git status` for author review.
+
+### story-syns-coach
+
+Explicit-only (`†`). Shapes the thesis-level research narrative after confirming `% degree_level` (`master` vs `doctoral`) in `degree/profile.tex`. It creates or updates `notes/story.md` (one-sentence thesis, problem, central argument, `RQ1`+, research arc, synthesis, scope/limitations), `notes/contributions.md` (`D001`+ mapped to RQs, evidence, publications, chapters, and attribution), `notes/publications.md` (`P001`+ with full authorship, candidate contribution, reuse/overlap, and sourced permission/policy status — or a dated confirmed-absence line when none is in scope), and `notes/claims.md` (`C001`+ seeded as `proposed`), plus a fast record-only path for author-supplied publication facts. Moves `notes/story.md` to `status: finalized` and contributions to `confirmed` only on explicit confirmation, then commits its explicit paths.
+
+### story-outl-planner
+
+Explicit-only (`†`). Converts the finalized story (or an explicitly author-chosen provisional outline marked `provisional: true`) into chapter architecture: `notes/outline.md` (`## Chapters`, `## Figures`, `## Tables`, and `## Chapter briefs` with `Inclusion: adapt | as-published`), `notes/notation.md`, scaffolds for uncreated chapters wired in outline order into the active `STORY_MAIN` entry point, and verified build + lint. Existing drafts are mapped rather than overwritten; confirmed renumbers, key-width widenings, splits, merges, and removals run through `.agents/scripts/rekey.sh` so chapters, assets, `\input`/`\includegraphics` paths, and ledgers move atomically. Commits once per verified run.
+
+### story-chap-drafter
+
+Drafts or revises **one chapter or one front/back-matter file per run** (paired bilingual abstracts required by `degree/requirements.md` move together as one target) from its brief, ledgers, registered evidence, reading notes, notation, and optional `notes/style.md` under the [human-writing contract](writing-workflow-conventions.md#human-writing-contract). Every quantitative or comparative statement carries a `% src:` anchor or `\todo{...}`; reused published material respects `notes/publications.md` (`in-scope`/`cleared`, or `cleared` for verbatim/`as-published` text); first `\cite*` activates the entry point's bibliography directives; and `trace TARGET` adds missing `% src:` anchors without changing typeset text (verified via `fmt.sh --check-equiv`). Updates `notes/{claims,outline,notation}.md`, formats English prose via `fmt.sh`, builds and lints, and commits its explicit paths.
+
+### story-tabs-builder
+
+Builds or revises one evidence-backed LaTeX table (`manus/tabs/<owner>_<slug>.tex`, keyed by its owning chapter/appendix or `00` for front matter) strictly from registered `mates/` evidence read in the run, placing a `% src:` anchor on every quantitative or comparative row and `\todo{...}` for missing values. Owns the owning file's `\input{tabs/<owner>_<slug>}` line and first-table `\listoftables` activation, uses `.agents/scripts/rekey.sh` for cross-owner moves, syncs `notes/{outline,claims,notation}.md` and non-audit `tasks/`, verifies build + lint, and commits once per verified run.
+
+### story-figs-designer
+
+Plans, audits, builds, or revises one traceable thesis figure per run: the figure wrapper `manus/figs/<owner>_<slug>.tex`, its rendered graphic and editable sources (TikZ, plotting script, SVG, PPTX, PDF) under `manus/figs/srcs/<owner>_<slug>.*` (or `<owner>_<slug>/` for multi-file sources), and its grep-readable evidence map `manus/figs/srcs/<owner>_<slug>.map.md` anchoring every plotted value, numeric label, and comparative caption statement to registered `mates/` evidence. Runs the read-only zero-Python Perl auditor `audit_figs.pl` on no-target audits and before syncing to verify outline parity, `.map.md`/`.render.yml` hashes, `MANIFEST.md` SHA-256, `\input`/`\includegraphics`, and `<owner>_` keys; owns `\input{figs/...}` and first-figure `\listoffigures`, builds and lints, and commits once per verified build (read-only audits never commit).
+
+### story-refs-curator
+
+Builds and reconciles the thesis bibliography and reading-note base, lazy-loading its three English `references/` (`source-policy.md`, `venue-tiers.md`, `refs-index-template.md`) on demand. Fetches authoritative records in DBLP → Crossref → Semantic Scholar → arXiv order (caching raw payloads under `wkdrs/refs_<date>/raw/`, never transcribing from memory, placing unfetchable works in `%% Needs manual check`), writes `notes/refs/<key>.md` reading notes with verified citable facts, maintains `notes/refs/refs_index.md` (`unverified | metadata-verified | content-verified | stale`), activates entry-point bibliography directives only when active `\cite*` keys exist, runs `.agents/scripts/refs.sh --sync-index` (and `--rename` after confirmation) plus `cite_check.pl scan` self-audit, and commits its explicit paths (never `wkdrs/`).
+
+### story-copy-editor
+
+Polishes one chapter, one wired front/back-matter file (including paired bilingual abstracts), or the whole thesis (`full`) under the [human-writing contract](writing-workflow-conventions.md#human-writing-contract) without changing any fact, number, math span, citation/ref/label key, `% src:` anchor, `\todo{}`, claim scope, or attribution. Before compiling, proves exact protected-content conservation across every edited file with `check_conservation.pl` (exit `0` required); runs `fmt.sh` on English prose, builds and lints, and measures EN/ZH prose dials and `Never`/notation-canon compliance via `style_metrics.pl`. Its `style` mode loads `references/style-profile.md` on demand to create or update `notes/style.md` (via interview, measured sample, or thesis preset) without editing prose. Commits edited manuscript files and advisory `tasks/prose.md` (or `notes/style.md` alone on `style`).
+
+### story-clms-auditor
+
+Audits quantitative statements, comparisons, source anchors (in prose, tables, and figure `.map.md` maps), and degree-contribution claims against fingerprinted `mates/` evidence and `degree/profile.tex` (`% degree_level`), read-only on `manus/` and `mates/`. Verifies `mates/` via `import.sh --check`/`--diff` (honoring `- pinned: <commit>` entries), flips `notes/claims.md` statuses (`verified` / `weakened` / `unsourced`) and `notes/contributions.md` (`confirmed` ↔ `evidenced` on thesis-wide runs), reconciles `## Claims` in `tasks/audits.md` (auditor-only ticking), and binds `wkdrs/reports/CLAIMS_<date>.md` (`scope: all`) or `CLAIMS_<date>_<scope-slug>.md` (scoped) to an exact `inputs_sha256` snapshot via `audit_inputs.pl snapshot` + `check`. Commits only modified ledger/task files (`notes/claims.md`, `notes/contributions.md`, `tasks/audits.md`), never `wkdrs/reports/`.
+
+### story-cite-auditor
+
+Audits every citation key, bibliography hygiene defect, reading-note backing, literature assertion, missing citation, and `Used in chapters` drift, read-only on `manus/`, `manus/bibs/reference.bib`, and `notes/refs/`. Runs `cite_check.pl scan` (natbib + biblatex keys, duplicate keys/titles/DOIs, `@` in comments, `%% Needs manual check` overlap, reading-note resolution across `notes/refs/` and `MANIFEST`-registered `mates/*/metds/refs/`) alongside `refs.sh --scan`, reconciles `## Citations` in `tasks/audits.md`, and binds `wkdrs/reports/CITES_<date>.md` (`scope: all`) or `CITES_<date>_<scope-slug>.md` (scoped) to an exact `inputs_sha256` snapshot via `cite_check.pl snapshot` + `check`. Commits only `tasks/audits.md` when modified, never `wkdrs/reports/`.
+
+### story-exam-reviewer
+
+Simulates a degree-appropriate examiner or committee review of the built thesis. Resolves `% degree_level` and target milestone, builds and lints the active entry point, runs a non-blocking `inputs_sha256` freshness pre-check (`audit_inputs.pl` and `cite_check.pl`), reads all core ledgers plus confirmed committee/rubric records, evaluates coherence, degree-appropriate contributions, publication reuse, methods, evidence, literature, limitations, and natural prose ([conventions §5](writing-workflow-conventions.md#human-writing-contract)), and writes `miles/<slug>/simulations/SIM_EXAM_<date>.md` (appending `_02` on same-day collision, or `wkdrs/reports/SIM_EXAM_<date>.md` with no milestone). Never edits `manus/`, ledgers, or `feedback/`; commits only when writing inside `miles/<slug>/simulations/`.
+
+### story-revs-resolver
+
+Explicit-only (`†`). Ingests received supervisor, committee, examiner, defense, correction, or deposit feedback (or an official outcome) into the confirmed `miles/<slug>/` milestone (or standing `miles/supervision/` for informal feedback). Copies received comments unchanged into `feedback/`, maintains the working point ledger `response/ledger.md` (`R001`+, dispositions `accepted | planned | completed | disagreed | needs-author`), drafts separate formal committee replies (`response/reply_<date>.md`) in committee-facing language, tracks `planned`/`needs-author` promises in `tasks/<slug>_promises.md`, records official outcomes as `RECORD_<date>.md` (`status: completed`), and transfers unresolved promises cleanly when opening a confirmed `kind: correction` milestone. Commits its explicit milestone/promise/notes paths once per run.
+
+### story-defn-builder
+
+Explicit-only (`†`). Plans, builds, and checks an applicable `pre-defense` or `defense` narrative, editable slide deck (`miles/<slug>/materials/deck.<ext>`), and Q&A bank strictly from `verified` claims, registered evidence, mock examinations, feedback ledgers, and confirmed timing/format/language keys in `milestone.yml`. Builds LaTeX/Beamer decks via `bash execs/run.sh --main miles/<slug>/materials/deck.tex` into a git-ignored `.build/`, counts logical frames against `talk_minutes`, surfaces any unverified claims or stale `inputs_sha256` audits as explicit defense risks, and commits only editable sources under `miles/<slug>/` (never `.build/` or `wkdrs/`).
+
+### story-depo-packer
+
+Explicit-only (`†`). Runs the final Deposit Gates 1–8 preflight for a **named** `deposit` milestone — checking Gate 8 clean tree first, building with `execs/run.sh`, running deterministic `bash execs/scpts/lint.sh --deposit` (which verifies build/lint, finalized story, evidenced contributions, ready outline, zero `drafted`/`unsourced` claims, `mates/` integrity, cleared publications, confirmed committee, zero open requirements/tasks/promises, Gate 5 `inputs_sha256` freshness via `audit_inputs.pl` and `cite_check.pl`, Gate 7 no-starter/final mode, and PDF font/metadata checks) plus `audit_figs.pl` and qualitative `degree/requirements.md` checks. Fixes nothing on failure; when every gate passes and you explicitly confirm, writes the checksummed working bundle under `wkdrs/builds/deposit/<slug>/`, creates an optional local annotated freeze tag on `<source commit>`, writes `miles/<slug>/RECORD_<date>.md` and sets `status: completed` in `milestone.yml`. Never commits, pushes, uploads, or edits the thesis.
+
+### story-flow-status
+
+Strictly read-only repository map. Runs `.agents/skills/story-flow-status/scripts/scan.sh` (compact by default; `--verbose` for raw excerpts) and summarizes degree profile and committee confirmation, story/outline/provisional state, ledger status counts, `mates/` integrity, `refs.sh --scan` citation/reading-note health, milestones and response dispositions, blocking vs advisory `tasks/`, whole-thesis claims and citations `inputs_sha256` freshness (`audit_inputs.pl` and `cite_check.pl`), build freshness, `\todo` count, and `lint.sh --no-build` diagnostics — ending with exactly one `Next action:`. Writes nothing and never commits.
+
+## Where everything is defined
+
+- Shared workflow contract and § numbers: [writing-workflow-conventions.md](writing-workflow-conventions.md) — `§1` sources & degree contract, `§3` record states, `§5` chapter naming & human-writing contract, `§6` milestones & Deposit Gates 1–8, `§7` authorization, language & git auto-commit, `§8` verification, handoff & `story-auto`, `§9` roster, `§10` project memory, `§11` harness adapters.
+- Neutral skill manifests, on-demand `references/*.md`, and zero-Python Perl 5 auditors: authored once under `.agents/skills/` (loaded natively by Antigravity, Codex, and Devin) and ported mechanically into the six named harness trees by `.github/scripts/port.sh`.
+- User-facing overview, quick start, harness setup, and updater reference: repository [README](../../../README.md).
