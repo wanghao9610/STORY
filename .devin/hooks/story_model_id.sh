@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -uo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
 # STORY SessionStart hook (Devin) — inject the runtime-reported model id into
 # session context so skills record a real model_id instead of "unrecorded".
@@ -11,7 +12,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { ec
 
 input=$(cat)
 
-model=$(printf '%s' "$input" | story_json_field model 2>/dev/null)
+model=$(printf '%s' "$input" | story_json_field model 2>/dev/null || true)
 
 if [ -n "${model:-}" ]; then
   ctx="STORY provenance: this session's runtime-reported model id is ${model}. When you write a \`model_id\` (in STORY, a \`.story/memory/\` file's frontmatter; writing-workflow-conventions section 7), copy this exact string verbatim; do not write 'unrecorded'."

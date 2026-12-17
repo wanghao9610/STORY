@@ -1,5 +1,5 @@
 ---
-description: Shape the thesis-level argument and contributions
+description: "Shape the thesis-level argument and contributions"
 argument-hint: "[DESCRIPTION] [involve=high]"
 ---
 

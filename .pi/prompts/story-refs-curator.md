@@ -1,5 +1,5 @@
 ---
-description: Verify bibliography records and reading notes
+description: "Verify bibliography records and reading notes"
 argument-hint: "[PAPER... | CHAPTER | reconcile] [DESCRIPTION] [involve=low]"
 ---
 

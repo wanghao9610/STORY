@@ -1,5 +1,5 @@
 ---
-description: Track and resolve thesis review feedback
+description: "Track and resolve thesis review feedback"
 argument-hint: "[MILESTONE] [DESCRIPTION] [involve=high]"
 ---
 

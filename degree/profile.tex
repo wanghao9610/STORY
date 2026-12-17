@@ -6,7 +6,7 @@
 %% - Keep machine-readable lines in the form `% key: value`.（机器可读行必须保持 `% key: value` 格式。）
 %% - Leave an unknown value empty instead of guessing it.（不确定的值留空，不得猜测。）
 %% - Put detailed or additional institutional rules and their sources in degree/requirements.md.（详细或额外的学校规定及其来源写入 degree/requirements.md。）
-%% - Each \storylocalized{English}{中文} field stores the English form first and Chinese form second.（每个 \storylocalized{English}{中文} 字段先填写英文形式，再填写中文形式。）
+%% - Each \storylocalized{English}{中文} field stores the English form first and Chinese form second; a monolingual thesis may replace it with plain text (for example, `\title{Confirmed Title}` or `\title{经确认的论文题名}`).（每个 \storylocalized{English}{中文} 字段先填写英文形式，再填写中文形式；单语论文可直接改写为纯文本，例如 `\title{Confirmed Title}` 或 `\title{经确认的论文题名}`。）
 %% - Use confirmed names or translations and escape LaTeX special characters such as `&` as `\&`.（使用经确认的名称或译名；`&` 等 LaTeX 特殊字符须写成 `\&`。）
 %% - Visible placeholders may remain while drafting; lint reports them until they are replaced.（起草期间可以保留可见占位符；替换前 lint 会持续报告这些占位符。）
 %% - Recheck every field against the official template before deposit.（归档前须按学校正式模板逐项复核。）
@@ -21,8 +21,8 @@
 %% Allowed values: master | doctoral. Leave empty until the level is confirmed.（合法值：master | doctoral。学位层级确认前留空。）
 % degree_level:
 
-%% Allowed values: en | zh. Keep the selected value consistent with STORY_MAIN.（合法值：en | zh。所选值须与 STORY_MAIN 保持一致。）
-% dissertation_language: en
+%% Allowed values: en | zh. Leave empty until confirmed; keep the selected value consistent with STORY_MAIN.（合法值：en | zh。确认前留空；所选值须与 STORY_MAIN 保持一致。）
+% dissertation_language:
 
 %% Allowed values: any confirmed official term as free text.（合法值：任意经确认的学校正式论文类型名称，使用自由文本。）
 %% Common terms: monograph | publication-based | hybrid. Leave empty if unconfirmed.（常见值：monograph | publication-based | hybrid。尚未确认时留空。）

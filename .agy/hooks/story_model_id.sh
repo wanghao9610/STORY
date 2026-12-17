@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -uo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
 # STORY SessionStart hook (Antigravity) — inject the runtime-reported model id
 # into session context so skills record a real model_id instead of "unrecorded".
@@ -20,7 +21,7 @@ if [ "${1:-}" = "--resolve" ]; then
     session_model="${3:-}"
     resolved=""
     if [ -n "${transcript}" ] && [ -r "${transcript}" ]; then
-        resolved=$(story_json_models agy < "$transcript" 2>/dev/null)
+        resolved=$(story_json_models agy < "$transcript" 2>/dev/null || true)
     fi
 
     if [ -n "${resolved}" ]; then
@@ -33,10 +34,7 @@ fi
 
 input=$(cat)
 
-payload_field() { printf '%s' "$input" | story_json_field "$1" 2>/dev/null; }
-
-model=$(payload_field modelName)
-transcript=$(payload_field transcriptPath)
+story_json_read "$input" model 'modelName' transcript 'transcriptPath'
 concrete_model=""
 if [ -n "${model:-}" ] && [ "${model}" != "auto" ]; then
     concrete_model="${model}"

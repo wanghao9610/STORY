@@ -1,5 +1,5 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{stys/story}[2026/12/01 v0.2 STORY authoring layer]
+\ProvidesPackage{stys/story}[2026/12/17 v0.3 STORY authoring layer]
 
 \RequirePackage{xcolor}
 \RequirePackage{amssymb}
@@ -7,24 +7,113 @@
 \RequirePackage{tabularx}
 \RequirePackage{array}
 \RequirePackage{multirow}
-\RequirePackage{enumitem}
-\RequirePackage{caption}
-\RequirePackage{subcaption}
+\@ifclassloaded{beamer}{}{\RequirePackage{enumitem}}
 
-%% \chapref..\appref wrap \cref from cleveref (loaded after hyperref by
-%% stys/story.cls; when replacing story.cls with an institutional class, load
-%% cleveref after hyperref in the preamble).
-\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
-\newcommand{\parahead}[1]{\medskip\noindent\textbf{#1.}\xspace}
-\newcommand{\headbf}[1]{\textbf{#1}\xspace}
-\newcommand{\cmark}{\textcolor{green!50!black}{\ensuremath{\checkmark}}}
-\newcommand{\xmark}{\textcolor{red!70!black}{\ensuremath{\times}}}
-\newcommand{\chapref}[1]{\cref{#1}}
-\newcommand{\figref}[1]{\cref{#1}}
-\newcommand{\tabref}[1]{\cref{#1}}
-\newcommand{\eqnref}[1]{\cref{#1}}
-\newcommand{\appref}[1]{\cref{#1}}
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+%% Guard caption/subcaption so swapping stys/story.cls for an institutional
+%% class (or one that already loads caption, subfig, or subfigure) never clashes.
+\@ifpackageloaded{caption}{}{%
+  \@ifclassloaded{beamer}{}{%
+    \@ifclassloaded{IEEEtran}{}{%
+      \@ifclassloaded{revtex4-2}{}{%
+        \@ifclassloaded{revtex4-1}{}{%
+          \RequirePackage{caption}%
+        }%
+      }%
+    }%
+  }%
+}
+\@ifpackageloaded{subcaption}{}{%
+  \@ifpackageloaded{subfig}{}{%
+    \@ifpackageloaded{subfigure}{}{%
+      \@ifpackageloaded{caption}{\RequirePackage{subcaption}}{}%
+    }%
+  }%
+}
+
+%% Detect Chinese mode from stys/story.cls first (so en+cjk stays English),
+%% falling back to ctex's active scheme or ctex classes under institutional classes.
+\newif\ifstory@sty@chinese
+\story@sty@chinesefalse
+\@ifundefined{ifstory@chinese}{%
+  \ifcsname l__ctex_scheme_tl\endcsname
+    \def\story@zh@scheme{chinese}%
+    \expandafter\ifx\csname l__ctex_scheme_tl\endcsname\story@zh@scheme
+      \story@sty@chinesetrue
+    \fi
+  \else
+    \@ifclassloaded{ctexbook}{\story@sty@chinesetrue}{}%
+    \@ifclassloaded{ctexrep}{\story@sty@chinesetrue}{}%
+    \@ifclassloaded{ctexart}{\story@sty@chinesetrue}{}%
+  \fi
+}{%
+  \ifstory@chinese
+    \story@sty@chinesetrue
+  \fi
+}
+
+%% Fallback definitions for degree/profile.tex macros so switching from
+%% stys/story.cls to an institutional class never breaks \input{../degree/profile}.
+\providecommand{\storylocalized}[2]{%
+  \ifstory@sty@chinese#2\else#1\fi}
+\providecommand{\university}[1]{\gdef\story@university{#1}}
+\providecommand{\department}[1]{\gdef\story@department{#1}}
+\providecommand{\submissionstatement}[1]{\gdef\story@submissionstatement{#1}}
+\providecommand{\degree}[1]{\gdef\story@degree{#1}}
+\providecommand{\advisor}[1]{\gdef\story@advisor{#1}}
+\providecommand{\committee}[1]{\gdef\story@committee{#1}}
+\providecommand{\graduationdate}[1]{\gdef\story@graduationdate{#1}}
+\providecommand{\copyrightyear}[1]{\gdef\story@copyrightyear{#1}}
+
+\providecommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\ifstory@sty@chinese
+  \providecommand{\parahead}[1]{\medskip\noindent\textbf{#1}\quad\ignorespaces}
+\else
+  \providecommand{\parahead}[1]{\medskip\noindent\textbf{#1.}\xspace}
+\fi
+\providecommand{\headbf}[1]{\textbf{#1}\xspace}
+\providecommand{\cmark}{\textcolor{green!50!black}{\ensuremath{\checkmark}}}
+\providecommand{\xmark}{\textcolor{red!70!black}{\ensuremath{\times}}}
+
+%% \chapref..\appref wrap \cref when cleveref is loaded (before or after this
+%% package) and fall back cleanly to \ref under classes that do not load cleveref.
+\ifstory@sty@chinese
+  \newcommand{\story@fallback@chapref}[1]{第~\ref{#1}~章}
+  \newcommand{\story@fallback@figref}[1]{图~\ref{#1}}
+  \newcommand{\story@fallback@tabref}[1]{表~\ref{#1}}
+  \newcommand{\story@fallback@eqnref}[1]{式~(\ref{#1})}
+  \newcommand{\story@fallback@appref}[1]{附录~\ref{#1}}
+\else
+  \newcommand{\story@fallback@chapref}[1]{Chapter~\ref{#1}}
+  \newcommand{\story@fallback@figref}[1]{Figure~\ref{#1}}
+  \newcommand{\story@fallback@tabref}[1]{Table~\ref{#1}}
+  \newcommand{\story@fallback@eqnref}[1]{Equation~(\ref{#1})}
+  \newcommand{\story@fallback@appref}[1]{Appendix~\ref{#1}}
+\fi
+\newcommand{\story@setup@refs}{%
+  \@ifpackageloaded{cleveref}{%
+    \let\story@chapref\cref
+    \let\story@figref\cref
+    \let\story@tabref\cref
+    \let\story@eqnref\cref
+    \let\story@appref\cref
+  }{%
+    \let\story@chapref\story@fallback@chapref
+    \let\story@figref\story@fallback@figref
+    \let\story@tabref\story@fallback@tabref
+    \let\story@eqnref\story@fallback@eqnref
+    \let\story@appref\story@fallback@appref
+  }%
+}
+\story@setup@refs
+\AtBeginDocument{\story@setup@refs}
+
+\providecommand{\chapref}[1]{\story@chapref{#1}}
+\providecommand{\figref}[1]{\story@figref{#1}}
+\providecommand{\tabref}[1]{\story@tabref{#1}}
+\providecommand{\eqnref}[1]{\story@eqnref{#1}}
+\providecommand{\appref}[1]{\story@appref{#1}}
+
+\@ifundefined{NC@find@Y}{\newcolumntype{Y}{>{\raggedright\arraybackslash}X}}{}
+\@ifundefined{NC@find@P}{\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}}{}
 
 \endinput

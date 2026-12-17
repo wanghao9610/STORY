@@ -17,9 +17,12 @@
 以下是 `requirements.md` 各行的中文对照，仅供阅读，不在此勾选：
 
 - Degree level and official degree name confirmed（学位层级和正式学位名称已确认）
+- Required milestones and defense rules confirmed（必选里程碑与答辩规则已确认）
+- Official LaTeX or Word template requirements confirmed（官方 LaTeX 或 Word 模板要求已确认）
 - Title-page wording confirmed（标题页措辞已确认）
 - Required front matter and order confirmed（必需的前置部分及其顺序已确认）
 - Page size, margins, fonts, and spacing confirmed（纸张尺寸、页边距、字体和行距已确认）
+- Page or word limit and counting rule confirmed（页数或字数限制与计算规则已确认）
 - Abstract and keyword limits confirmed（摘要和关键词限制已确认）
 - Citation and bibliography rules confirmed（引用和参考文献规则已确认）
 - Published-work reuse and permission rules confirmed（已发表内容复用和许可规则已确认）

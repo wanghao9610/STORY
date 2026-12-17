@@ -2,13 +2,13 @@
 
 This repository uses STORY — **Systematic Toolchain for Organizing Research over Years** — to turn a body of graduate research into a coherent, defensible, and deposit-ready master's thesis or doctoral dissertation.
 
-`docs/mds/story-workflow/writing-workflow-conventions.md` (the conventions) is the workflow contract every skill loads before acting. It wins over this file on any conflict, except this file's §1 ask-first choices and §8 memory-offer rule.
+`docs/mds/story-workflow/writing-workflow-conventions.md` (the conventions) is the workflow contract every skill loads before acting, reading the sections its manifest names (per the conventions' Section loading map). It wins over this file on any conflict, except this file's §1 ask-first choices and §8 memory-offer rule.
 
 ## 1. Scope and authority
 
 - One repository represents one master's thesis or doctoral dissertation.
 - `degree/profile.tex` records `% degree_level: master|doctoral` and `% dissertation_language`. Treat a missing or invalid level as unknown, never infer it from a title or degree name, and apply only the confirmed level's standards and milestones.
-- `degree/` holds author-confirmed institutional facts, written only from what the author states (conventions §1). Never invent a deadline, formatting rule, committee decision, authorship statement, or deposit requirement.
+- `degree/` holds author-confirmed institutional facts, written only from what the author explicitly states and confirms in that run (with source for `degree/requirements.md`, conventions §1). Never invent a deadline, formatting rule, committee decision, authorship statement, or deposit requirement.
 - `mates/` is the evidence store. It is read-only except through `execs/scpts/import.sh` and `story-evid-curator`.
 - `manus/` is the thesis source. Write manuscript prose in the language `% dissertation_language` records; structural keys, IDs, paths, and statuses remain English.
 - Ask before a choice that changes the thesis-wide argument, chapter boundaries, attribution, publication reuse, or a degree requirement; only the author's answer to that question authorizes it, at every involve level. Make safe local choices without interrupting the author.
@@ -33,27 +33,28 @@ This repository uses STORY — **Systematic Toolchain for Organizing Research ov
 ## 4. Degree milestones
 
 - Each applicable proposal, review, pre-defense, defense, correction round, or deposit attempt lives under `miles/<slug>/`; do not require a milestone merely because another degree level uses it. Informal supervisor or coauthor feedback goes to the standing `miles/supervision/` record.
-- `milestone.yml` holds author-confirmed facts, `feedback/` received comments unchanged, `simulations/` generated reviews, `response/` point ledgers, `materials/` defense materials, `template/` an official template the author supplied, and `RECORD_<date>.md` a frozen outcome (conventions §6, Milestone lifecycle).
+- `milestone.yml` holds author-confirmed facts, `feedback/` received comments unchanged, `simulations/` generated reviews, `response/` point ledgers (`ledger.md`) and committee reply letters (`reply_<date>.md`), `materials/` defense materials, `template/` an official template the author supplied, and `RECORD_<date>.md` a frozen outcome (conventions §6, Milestone lifecycle).
 - Received feedback is never edited in place. Each point gets one disposition from conventions §6 (Feedback and promises).
-- Only `story-depo-packer` declares a deposit ready, and only when every gate of conventions §6 (Deposit gates) passes.
+- Only `story-depo-packer` declares a deposit ready, and only when every gate of conventions §6 (Deposit gates) passes, preflighted with `bash execs/scpts/lint.sh --deposit`.
 
 ## 5. File ownership
 
 - `manus/fronts/`: abstract, acknowledgements, declarations, and other front matter.
 - `manus/chaps/`: numbered chapters `<nn>_<slug>.tex`, a two-digit key in outline order.
 - `manus/backs/`: appendices and other back matter, `<letter>_<slug>.tex`.
-- `manus/figs/`, `manus/tabs/`, `manus/bibs/`, `manus/stys/`: figures, tables, bibliography, and template layers. A figure file `figs/<owner>_<slug>.tex`, its rendered graphic and editable sources (PDF, PPTX, …) under `figs/srcs/`, and a table are `<owner>_<slug>.<ext>`, keyed by the one file that includes them; `manus/fronts/` stays unprefixed (conventions §5).
+- `manus/figs/`, `manus/tabs/`, `manus/bibs/`, `manus/stys/`: figures, tables, bibliography, and template layers. A figure file `figs/<owner>_<slug>.tex`, its rendered graphic, editable sources, and evidence map (`<owner>_<slug>.map.md` or `<owner>_<slug>/`) under `figs/srcs/`, and a table are `<owner>_<slug>.<ext>`, keyed by the one file that includes them; `manus/fronts/` stays unprefixed (conventions §5).
 - `degree/`: profile, committee record, and institutional checklist.
 - `notes/`: thesis story, outline, claims, contribution/publication maps, notation, style, adoption record, and reading notes.
 - A fresh clone keeps only `notes/.gitkeep` and `notes/refs/.gitkeep`; the owning workflow skill creates each `notes/*.md` artifact on first use. Treat absence as an uninitialized stage and route consumers to the skill that creates it.
 - `wkdrs/`: builds and regenerable reports, including the deposit working copy; never treat it as durable project state. The deposit's `RECORD_<date>.md` lists every package file's SHA-256 (conventions §6, Deposit gates).
-- `tasks/`: durable open work and feedback promises (conventions §6, Feedback and promises).
+- `tasks/`: durable open work and feedback promises (conventions §6, Feedback and promises). Checkboxes in `tasks/audits.md` are ticked only by their owning auditor on a passing rerun (single exception: retiring a claim).
 
 ## 6. Runtime
 
 - Build only with `bash execs/run.sh`; output belongs under `wkdrs/builds/`, or in a git-ignored `.build/` beside an entry point outside `manus/`.
-- Run deterministic checks with `bash execs/scpts/lint.sh`.
-- Use `bash execs/scpts/fmt.sh` to preserve one sentence per line without changing typeset text. It does not yet handle Chinese sentences: break Chinese prose one sentence per line by hand.
+- Run deterministic checks with `bash execs/scpts/lint.sh` (`--no-build` after a build; `--deposit` for deposit preflight).
+- Use `bash execs/scpts/fmt.sh` to preserve one sentence per line without changing typeset text (`--check-equiv` verifies anchor-only equivalence; verbatim environments and CJK paragraphs are preserved, and Chinese prose is broken one sentence per line by hand).
+- Use `bash .agents/scripts/rekey.sh` for chapter, appendix, or asset rekeying and moves, and `bash .agents/scripts/refs.sh` for citation scanning, index sync, and citekey renames (conventions §7, Ownership).
 - Runtime configuration comes from `.env`, copied from `.env.example`; do not hardcode machine paths.
 - `.env` `STORY_MAIN` selects the active entry point (default `manus/main.tex`) for build and lint; `--main` overrides it for one command. Skills wire and read the active entry point, never a fixed `manus/main.tex`.
 - Use the actual system date whenever a dated artifact is created.
@@ -63,6 +64,7 @@ This repository uses STORY — **Systematic Toolchain for Organizing Research ov
 
 - When the repository state is unclear, run the status skill (`story-flow-status`) first.
 - Prefer the smallest applicable skill. Do not let a drafting request mutate evidence, degree requirements, or received feedback.
+- **Explicit-only (`†`) skills:** `story-proj-adopt`, `story-syns-coach`, `story-outl-planner`, `story-revs-resolver`, `story-defn-builder`, and `story-depo-packer` control author-owned thesis-wide, milestone, or institutional decisions. Never run any of these six implicitly or from a `story-auto <goal>` run — run one only when the author explicitly invokes it by name or explicitly confirms running it; otherwise name its exact command as the `Next action:` and stop.
 - After a change under `manus/`, with or without a skill, run `bash execs/run.sh` and, only when it succeeds, `bash execs/scpts/lint.sh --no-build`. A completion report names the built PDF, page count, lint verdict, ledger changes, and remaining gates, writing `not run` or `not applicable` rather than omitting one (conventions §8, Verification).
 - `INVOLVE` in `.env`, or an `involve=<level>` token, sets how much unresolved judgment a skill asks about, never what the author has authorized (conventions §7, Involvement). Authorization already given stays valid for its stated scope; confirmation points and the §1 ask-first choices are asked at every level.
 - End every completed workflow step with exactly one `Next action:` line (`下一步：` in a Chinese reply), as conventions §8 (Completion handoff) specifies: the exact command for the earliest unmet gate that can make useful progress, or an author action naming the file or fact to confirm when only the author can clear it; after a blocked or failed step, the action most likely to clear the block; and, only when the request is done and no gate of that section's pipeline remains unmet anywhere in the thesis (a `planned`, `in-progress`, or `blocked` outline row is one), that section's none line verbatim (`Next action: none — the requested workflow is complete.`; in a Chinese reply, `下一步：无——请求的工作流已完成。`). It never invents a task or adds a second suggestion. It is a recommendation, not authorization: an inspect, explain, audit, or review request ends with its deliverable and never starts a writing successor. A typed `story-auto <goal>` is the one standing authorization for a multi-step run, within the limits of conventions §8 (Goal runs).
@@ -70,7 +72,7 @@ This repository uses STORY — **Systematic Toolchain for Organizing Research ov
 ## 8. Language and project memory
 
 - Replies and new Markdown follow an explicit author request, then a valid `.env` `STORY_LANG=en|zh`, then the dialogue language — that of the author's latest message in their own prose, never of a bare command, pasted text, tool output, or the English manifests a run loads (conventions §7, Language and profile). Committee-facing text follows the language the milestone or `degree/requirements.md` records, else the manuscript language. An existing file keeps its language, including text a run adds to it; nothing is silently translated.
-- Write new Markdown once, with no translated twin, keeping its structural keys in English exactly as the schema spells them (conventions §1). A Chinese twin a thesis already has is the author's: no skill deletes it, and a run names its deletion as an author action instead of offering to do it (conventions §1).
+- Write new Markdown once, with no translated twin, keeping its structural keys in English exactly as the schema spells them (conventions §1).
 - Instructions are English only: this file, every `SKILL.md`, the `story-auto` procedure, and the conventions. A run in Chinese follows them and replies in Chinese.
 - `degree/*.zh-CN.md` are reading guides; degree facts are recorded only in the English files. `manus/main-zh.tex` and the Chinese front and back matter it inputs (`fronts/*-zh.tex`, `backs/*-zh.tex`) are the Chinese thesis starter, not translations. In the STORY template repository itself, en/zh pairs and landing pages are maintained per `.github/CONTRIBUTING.md`.
 - Store session knowledge in `.story/memory/` only when no repository file already owns it. The versioned `.story/memory/` travels with the thesis; a `machine:` scoped fact, or any memory the author keeps off the repository, goes to the git-ignored `.story/memory/local/`.

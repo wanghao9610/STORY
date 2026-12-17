@@ -1,5 +1,5 @@
 ---
-description: Turn the research arc into a chapter plan
+description: "Turn the research arc into a chapter plan"
 argument-hint: "[DESCRIPTION] [involve=high]"
 ---
 

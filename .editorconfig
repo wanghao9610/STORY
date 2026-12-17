@@ -33,6 +33,14 @@ end_of_line = unset
 trim_trailing_whitespace = false
 insert_final_newline = unset
 
+# Figure sources (TikZ, SVG, CSV, plotting scripts, exported graphics): fmt.sh
+# leaves manus/figs/srcs/ untouched; editors must not silently retouch them.
+[manus/figs/srcs/**]
+charset = unset
+end_of_line = unset
+trim_trailing_whitespace = unset
+insert_final_newline = unset
+
 [miles/*/template/**]
 charset = unset
 end_of_line = unset

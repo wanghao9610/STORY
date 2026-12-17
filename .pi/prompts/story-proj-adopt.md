@@ -1,5 +1,5 @@
 ---
-description: Safely adopt an existing thesis draft
+description: "Safely adopt an existing thesis draft"
 argument-hint: "[SOURCE_PATH] [DESCRIPTION] [involve=low]"
 ---
 

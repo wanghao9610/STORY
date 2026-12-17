@@ -5,16 +5,20 @@
 %% provided the file is renamed and the changes recorded. Two changes, both of
 %% them marked below and nowhere else in the file:
 %%
-%%   1. `format.doi', `format.url', `format.isbn' and `format.issn' return the
-%%      empty string. The fields stay legal in ENTRY and stay in
-%%      manus/bibs/reference.bib, where a DOI is provenance and the input to
-%%      story-refs-curator's verification fetches; they are simply not
-%%      typeset, keeping the generic thesis bibliography compact.
+%%   1. `format.doi', `format.isbn' and `format.issn' return the empty string,
+%%      and `format.url' returns the empty string on standard published entry
+%%      types, keeping the generic thesis bibliography compact while keeping the
+%%      fields legal in manus/bibs/reference.bib for story-refs-curator
+%%      verification. In `@misc' (and fallback types routed through
+%%      `default.type', such as `@online' or `@software'), `format.misc.url'
+%%      retains `URL \url{...}' whenever `eprint' is empty so web, software, and
+%%      dataset references keep their locator.
 %%
 %%   2. `eprint', `archiveprefix' and `primaryclass' are added to ENTRY and
-%%      rendered by `format.eprint' in a misc-type entry. Without it an
-%%      arXiv-only paper otherwise comes out as author, title and year with no
-%%      identifier at all.
+%%      rendered by `format.eprint' in `misc', `unpublished', and `article'.
+%%      Leading `<prefix>:' (such as `arXiv:') is deduplicated, and non-arXiv
+%%      `archiveprefix' values format as `<archiveprefix>:<id>' without forcing
+%%      `preprint'.
 %%
 %% Numbering is plainnat's: entries sorted by author, cited as [3] through the
 %% `numbers' option manus/stys/story.cls passes to natbib. An official
@@ -313,10 +317,24 @@ FUNCTION {format.issn}
 }
 
 FUNCTION {format.url}
-{ %% STORY change 1: not typeset. The field is still read, so that
+{ %% STORY change 1: suppressed on published entries; `@misc' entries without
+  %% `eprint' use `format.misc.url' below. The field is still read, so that
   %% an entry carrying it stays legal.
   url empty$
     { "" }
+    { "" }
+  if$
+}
+
+FUNCTION {format.misc.url}
+{ %% STORY change 1: retain the URL locator on `@misc' (and `default.type'
+  %% fallbacks such as `@online' or `@software') when no `eprint' is present.
+  eprint empty$
+    { url empty$
+        { "" }
+        { new.block "URL \url{" url * "}" * }
+      if$
+    }
     { "" }
   if$
 }
@@ -330,15 +348,33 @@ FUNCTION {format.doi}
   if$
 }
 
-%% STORY change 2: the arXiv identifier of a preprint-only work, in the form
-%% commonly printed by numeric academic bibliographies. Called from `misc'.
+INTEGERS { eprint.prefix.len }
+
+%% STORY change 2: render `eprint' (with optional `archiveprefix' and
+%% `primaryclass') in `misc', `unpublished', and `article'. Avoids duplicating
+%% an existing `<prefix>:' (such as `arXiv:') and formats non-arXiv archives
+%% cleanly as `<archiveprefix>:<id>' without forcing `preprint'.
 FUNCTION {format.eprint}
 { eprint empty$
     { "" }
     { new.block
       archiveprefix empty$
-        { "arXiv preprint arXiv:" eprint * }
-        { archiveprefix " preprint " * archiveprefix * ":" * eprint * }
+        { "arXiv" 's := }
+        { archiveprefix 's := }
+      if$
+      s "l" change.case$ ":" * 't :=
+      t text.length$ 'eprint.prefix.len :=
+      eprint #1 eprint.prefix.len substring$ "l" change.case$ t =
+        { eprint eprint.prefix.len #1 + global.max$ substring$ }
+        { eprint }
+      if$
+      s "l" change.case$ "arxiv" =
+        { type$ "article" =
+            { "arXiv:" swap$ * }
+            { "arXiv preprint arXiv:" swap$ * }
+          if$
+        }
+        { s ":" * swap$ * }
       if$
       primaryclass empty$
         'skip$
@@ -772,6 +808,7 @@ FUNCTION {article}
   if$
   format.issn output
   format.doi output
+  format.eprint output
   format.url output
   new.block
   note output
@@ -987,7 +1024,7 @@ FUNCTION {misc}
   howpublished output
   format.date output
   format.issn output
-  format.url output
+  format.misc.url output
   new.block
   note output
   fin.entry
@@ -1058,6 +1095,7 @@ FUNCTION {unpublished}
   new.block
   note "note" output.check
   format.date output
+  format.eprint output
   format.url output
   fin.entry
 }

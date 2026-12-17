@@ -46,4 +46,4 @@ timeout = 10
 event = "PreToolUse"
 matcher = "Bash"
 command = ".kimi-code/hooks/story_commit_guard.sh"
-timeout = 10
+timeout = 60

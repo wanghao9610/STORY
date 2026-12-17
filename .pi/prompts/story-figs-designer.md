@@ -1,5 +1,5 @@
 ---
-description: Build one traceable thesis figure
+description: "Build one traceable thesis figure"
 argument-hint: "[FIGURE | new] [DESCRIPTION] [involve=low]"
 ---
 

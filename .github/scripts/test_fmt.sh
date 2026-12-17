@@ -27,6 +27,7 @@ fail() { printf 'FAIL  fmt: %s\n' "$*"; FAILURES=$((FAILURES + 1)); }
 
 mkdir -p "${WORK_DIR}/execs/scpts" "${WORK_DIR}/manus/chaps" "${WORK_DIR}/orig" "${WORK_DIR}/indent"
 cp "${ROOT_DIR}/execs/scpts/fmt.sh" "${WORK_DIR}/execs/scpts/fmt.sh"
+cp "${ROOT_DIR}/execs/scpts/inputs.sh" "${WORK_DIR}/execs/scpts/inputs.sh"
 cp "${ROOT_DIR}/.latexindent.yaml" "${WORK_DIR}/.latexindent.yaml"
 
 # The typeset text, as TeX reads the source: a whitespace run is one space, a
@@ -389,8 +390,100 @@ cmp -s "${WORK_DIR}/orig/stys_tpl.tex" "${WORK_DIR}/manus/stys/tpl.tex" || fail 
 cmp -s "${WORK_DIR}/orig/srcs_fig.tex" "${WORK_DIR}/manus/figs/srcs/01_fig.tex" || fail "manus/figs/srcs/01_fig.tex was modified"
 cmp -s "${WORK_DIR}/orig/miles_tpl.tex" "${WORK_DIR}/miles/m1/template/tpl.tex" || fail "miles/m1/template/tpl.tex was modified"
 
+# 6. Verbatim environments (Verbatim, lstlisting, minted) and hand-split CJK
+#    paragraphs (even starting with an ASCII capital like ResNet and containing
+#    a period) stay byte-for-byte untouched while English paragraphs still split.
+fixture verbatim_and_cjk <<'EOF'
+\begin{Verbatim}
+  keep   exact   spaces
+  First. Second. % literal percent
+\end{Verbatim}
+
+ResNet 在 ImageNet 数据集上取得了 76.1\% 的准确率 (He et al. 2016)。
+该方法在消融实验中表现出较好的稳定性。
+EOF
+expect_clean verbatim_and_cjk
+
+fixture mixed_en_cjk <<'EOF'
+First English sentence. Second English sentence.
+
+ResNet 在实验上有效。
+第二句中文不合并。
+EOF
+run_fmt "${WORK_DIR}/mixed_en_cjk.log" manus/chaps/mixed_en_cjk.tex
+if (( RC != 0 )) || ! grep -qxF 'First English sentence.' "${WORK_DIR}/manus/chaps/mixed_en_cjk.tex" || \
+    ! grep -qxF 'ResNet 在实验上有效。' "${WORK_DIR}/manus/chaps/mixed_en_cjk.tex" || \
+    ! grep -qxF '第二句中文不合并。' "${WORK_DIR}/manus/chaps/mixed_en_cjk.tex"; then
+    fail "mixed_en_cjk: expected English split and CJK lines preserved"
+    show_log "${WORK_DIR}/manus/chaps/mixed_en_cjk.tex"
+fi
+
+# 7. --check-equiv verifies comment-only anchor changes (for story-chap-drafter trace)
+#    and rejects prose, paragraph-break, glued-comment, or verbatim-block changes.
+cat > "${WORK_DIR}/equiv_orig.tex" <<'EOF'
+Our method reaches 94.2\% accuracy on \url{https://example.org/a%20b}.
+Next sentence stays in the same paragraph.
+
+\begin{Verbatim}
+  code   spacing
+\end{Verbatim}
+EOF
+cat > "${WORK_DIR}/equiv_traced.tex" <<'EOF'
+% src: mates/exp1/results.csv#acc
+Our method reaches 94.2\% accuracy on \url{https://example.org/a%20b}.
+% src: mates/exp1/results.csv#note
+Next sentence stays in the same paragraph.
+
+\begin{Verbatim}
+  code   spacing
+\end{Verbatim}
+EOF
+cat > "${WORK_DIR}/equiv_bad_prose.tex" <<'EOF'
+% src: mates/exp1/results.csv#acc
+Our method reaches 94.3\% accuracy on \url{https://example.org/a%20b}.
+Next sentence stays in the same paragraph.
+
+\begin{Verbatim}
+  code   spacing
+\end{Verbatim}
+EOF
+cat > "${WORK_DIR}/equiv_bad_par.tex" <<'EOF'
+% src: mates/exp1/results.csv#acc
+Our method reaches 94.2\% accuracy on \url{https://example.org/a%20b}.
+
+Next sentence stays in the same paragraph.
+
+\begin{Verbatim}
+  code   spacing
+\end{Verbatim}
+EOF
+cat > "${WORK_DIR}/equiv_bad_verb.tex" <<'EOF'
+Our method reaches 94.2\% accuracy on \url{https://example.org/a%20b}.
+Next sentence stays in the same paragraph.
+
+\begin{Verbatim}
+  code spacing
+\end{Verbatim}
+EOF
+run_fmt "${WORK_DIR}/eq_ok.log" --check-equiv "${WORK_DIR}/equiv_orig.tex" "${WORK_DIR}/equiv_traced.tex"
+(( RC == 0 )) || { fail "--check-equiv rejected comment-only anchor addition (exit ${RC})"; show_log "${WORK_DIR}/eq_ok.log"; }
+for bad_eq in equiv_bad_prose equiv_bad_par equiv_bad_verb; do
+    run_fmt "${WORK_DIR}/${bad_eq}.log" --check-equiv "${WORK_DIR}/equiv_orig.tex" "${WORK_DIR}/${bad_eq}.tex"
+    (( RC == 1 )) || { fail "--check-equiv did not catch ${bad_eq} (exit ${RC})"; show_log "${WORK_DIR}/${bad_eq}.log"; }
+done
+
+# 8. Symlink bypass into a protected directory or outside the repository is refused (exit 3).
+ln -s ../stys/tpl.tex "${WORK_DIR}/manus/chaps/99_symlink_prot.tex"
+run_fmt "${WORK_DIR}/sym_prot.log" --check manus/chaps/99_symlink_prot.tex
+if (( RC != 3 )); then
+    fail "symlink into manus/stys/ was not refused with exit 3 (got ${RC})"
+    show_log "${WORK_DIR}/sym_prot.log"
+fi
+cmp -s "${WORK_DIR}/orig/stys_tpl.tex" "${WORK_DIR}/manus/stys/tpl.tex" || fail "symlink target manus/stys/tpl.tex was modified"
+rm -f "${WORK_DIR}/manus/chaps/99_symlink_prot.tex"
+
 if (( FAILURES > 0 )); then
     printf '%d fmt fixture failure(s).\n' "${FAILURES}"
     exit 1
 fi
-printf 'ok    fmt: a sentence that ends a group keeps its closing brace or bracket on its line with the typeset text unchanged, --check reports drift without writing, a period glued to a command stays with its sentence, a rewrite that would add or drop a space at a group edge is refused and left untouched, protected trees cannot be bypassed via . or .., top-level manus/figs/*.tex format while manus/figs/srcs/ stays protected, and the hand fixes the refusal names are clean and typeset as the refused file does, but for the one for a glued comment, which adds only the space the %% ate\n'
+printf 'ok    fmt: group closers, --check, glued commands, refusal guard, protected trees & symlink-bypass refusal, Verbatim and CJK paragraph preservation, and --check-equiv all verified\n'

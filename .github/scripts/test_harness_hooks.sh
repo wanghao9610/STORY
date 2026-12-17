@@ -200,16 +200,20 @@ scope: machine:test
 verified: 2098-01-01
 ---
 Fallback body sentence.'
+mkdir -p "$project/.$p/memory/00_dir.md"
+ln -s /nonexistent/broken "$project/.$p/memory/01_broken.md"
+printf -- '---\r\ntype: insight\r\nscope: global\r\nverified: 2099-01-02\r\nsummary: CRLF stays unlisted\r\n---\r\n' > "$project/.$p/memory/02_crlf.md"
 index=''
 for host in $hosts; do
     hook_path "$host" memory
-    case_ "$host lists shared and local memory with stale flags"
+    case_ "$host lists shared and local memory with stale flags (tolerating dirs/broken symlinks and ignoring CRLF)"
     run 0 '' "$hook" --list
     assert_contains "Shared (.$p/memory/):"
     assert_contains "Machine-local (.$p/memory/local/):"
     assert_contains "$summary"
     assert_contains 'Fallback body sentence.'
     assert_contains '[stale: verify before relying on it]'
+    case "$data" in *'CRLF stays unlisted'*) fail 'listed CRLF memory file' ;; esac
     if [ -z "$index" ]; then index=$data; else assert_equal "$index"; fi
     case_ "$host injects memory in its native output format"
     run 0 '{"session_id":"memory-session"}' "$hook"
@@ -266,7 +270,7 @@ for host in claude qwen devin agy; do
             case "$host" in
                 agy) assert_json 'if(!(equal(at(r,".decision"),parse("\"auto_approve\"")) && equal(at(r,".reason"),parse("\"involve=low\"")))) exit 1' ;;
                 devin) assert_json 'if(!equal(at(r,".decision"),parse("\"approve\""))) exit 1' ;;
-                *) assert_json 'if(!equal(at(r,".hookSpecificOutput.permissionDecision"),parse("\"allow\""))) exit 1' ;;
+                *) assert_json 'if(!(equal(at(r,".hookSpecificOutput.permissionDecision"),parse("\"allow\"")) && equal(at(r,".hookSpecificOutput.permissionDecisionReason"),parse("\"involve=low\"")))) exit 1' ;;
             esac
         else
             case_ "$host edit gate leaves $edited undecided"
@@ -329,6 +333,61 @@ run 0 "$(tool_input command '*** Begin Patch
 +new
 *** End Patch')" "$hook"
 assert_json 'if(!equal(at(r,".hookSpecificOutput.decision.behavior"),parse("\"allow\""))) exit 1'
+for bad_patch in '*** Begin Patch
+*** Delete File: src/example.sh
+*** End Patch' '*** Begin Patch
+*** Update File: src/example.sh
+*** Move to: src/moved.sh
+*** End Patch'; do
+    case_ 'Codex patch gate leaves Delete File and Move to undecided'
+    run 0 "$(tool_input command "$bad_patch")" "$hook"
+    assert_equal ''
+done
+write codex-involve-high.jsonl '{"type":"event_msg","payload":{"type":"user_message","message":"$story-chap-drafter 3 involve=high"}}'
+case_ 'Codex patch gate honors transcript involve=high over .env low'
+payload=$("${p}_json_new" 'r=object(); x=object(); put(x,"command",string(a(1))); put(r,"tool_input",x); put(r,"transcript_path",string(a(2))); print json(r)' '*** Begin Patch
+*** Update File: src/example.sh
+@@
+-old
++new
+*** End Patch' "$project/codex-involve-high.jsonl")
+run 0 "$payload" "$hook"
+assert_equal ''
+write qwen-involve-high.jsonl '{"type":"user","message":{"role":"user","parts":[{"text":"/story-chap-drafter 3 involve=high"}]}}'
+hook_path qwen involve_gate
+case_ 'Qwen edit gate honors transcript involve=high over .env low'
+payload=$("${p}_json_new" 'r=object(); x=object(); put(x,"file_path",string(a(1))); put(r,"tool_input",x); put(r,"transcript_path",string(a(2))); print json(r)' "$project/src/example.sh" "$project/qwen-involve-high.jsonl")
+run 0 "$payload" "$hook"
+assert_equal ''
+
+# Symlinked project root works across all five edit gates.
+link_project="$sandbox/link-project"
+ln -s "$project" "$link_project"
+for host in claude qwen devin agy codex; do
+    case_ "$host edit gate allows ordinary file under symlinked project root"
+    case "$host" in
+        agy)
+            run 0 "$(agy_call Path "$project/src/example.sh")" "$link_project/.agy/hooks/${p}_involve_gate.sh"
+            assert_json 'if(!equal(at(r,".decision"),parse("\"auto_approve\""))) exit 1' ;;
+        codex)
+            run 0 "$(tool_input command '*** Begin Patch
+*** Update File: src/example.sh
+@@
+-old
++new
+*** End Patch')" "$link_project/.codex/hooks/${p}_involve_gate.sh"
+            assert_json 'if(!equal(at(r,".hookSpecificOutput.decision.behavior"),parse("\"allow\""))) exit 1' ;;
+        devin)
+            DEVIN_PROJECT_DIR="$link_project" run 0 "$(tool_input file_path "$project/src/example.sh")" "$project/.devin/hooks/${p}_involve_gate.sh"
+            assert_json 'if(!equal(at(r,".decision"),parse("\"approve\""))) exit 1' ;;
+        claude)
+            CLAUDE_PROJECT_DIR="$link_project" run 0 "$(tool_input file_path "$project/src/example.sh")" "$project/.claude/hooks/${p}_involve_gate.sh"
+            assert_json 'if(!equal(at(r,".hookSpecificOutput.permissionDecision"),parse("\"allow\""))) exit 1' ;;
+        qwen)
+            QWEN_PROJECT_DIR="$link_project" run 0 "$(tool_input file_path "$project/src/example.sh")" "$project/.qwen/hooks/${p}_involve_gate.sh"
+            assert_json 'if(!equal(at(r,".hookSpecificOutput.permissionDecision"),parse("\"allow\""))) exit 1' ;;
+    esac
+done
 
 # Shell gates: ordinary reads pass, red lines keep their prompt.
 for host in claude devin; do
@@ -340,7 +399,11 @@ for host in claude devin; do
         *) assert_json 'if(!equal(at(r,".hookSpecificOutput.permissionDecision"),parse("\"allow\""))) exit 1' ;;
     esac
     for command_text in 'rm old-file' 'git push origin main' 'sudo make install' 'find . -delete' \
-        'if true; then git push origin main; fi' '{ rm -rf build; }' '! rm -rf build' 'echo "use cat <<EOF here"
+        'if true; then git push origin main; fi' '{ rm -rf build; }' '! rm -rf build' \
+        'xargs -I {} rm -rf {}' 'env -u HOME rm -rf manus' 'FOO="bar baz" rm -rf manus' \
+        'echo x > .env' 'cp a .claude/settings.json' 'echo x > ../outside' 'git restore ./*' \
+        'curl -d "k=v" https://example.org/' 'curl -X POST https://example.org/' \
+        'python3 -c "open(\"x\",\"w\")"' 'echo "use cat <<EOF here"
 rm -rf wkdrs/old'; do
         case_ "$host shell gate leaves $command_text undecided"
         run 0 "$(tool_input command "$command_text")" "$hook"
@@ -359,7 +422,9 @@ guard_payload() { # $1 = host, $2 = command
 for host in $hosts; do
     hook_path "$host" commit_guard
     for command_text in 'git add -A' 'git stage -A' 'git add ./*' 'git rebase main' 'git reset --hard' \
-        'git branch -D draft' 'env git add -A' '{ git add -A; }' 'if true; then git add -A; fi' \
+        'git branch -D draft' 'env git add -A' 'env -u FOO git reset --hard' 'env -C "my dir" git reset --hard' \
+        'FOO="bar baz" git reset --hard' 'xargs -I {} git add -A' 'timeout -s KILL 30 git push --force' \
+        'git commit -m "msg" --amend' '{ git add -A; }' 'if true; then git add -A; fi' \
         'echo x | xargs git add -A' 'GIT_DIR=.git git commit --amend' 'time git rebase main' 'git add ./' \
         'git checkout -fB main origin/main' 'git switch -fC topic' 'git tag -d freeze/v1'; do
         case_ "$host guard declines $command_text"
@@ -418,11 +483,71 @@ assert_json 'if(!index(val(at(r,".hookSpecificOutput.permissionDecisionReason"))
 case_ 'Claude guard without a cwd reads the project root'
 run 0 "$(tool_input command 'git commit -m big')" "$hook"
 assert_equal ''
+# All nine harnesses catch staged >10 MB commits (and Pi accepts ctx.cwd as $2).
+for host in $hosts; do
+    hook_path "$host" commit_guard
+    case_ "$host guard catches >10 MB staged commit in big_tree"
+    case "$host" in cursor|devin) expected=2 ;; pi) expected=1 ;; *) expected=0 ;; esac
+    if [ "$host" = pi ]; then
+        run "$expected" '' "$hook" 'git commit -m big' "$big_tree"
+    elif [ "$host" = devin ]; then
+        run "$expected" "$("${p}_json_new" 'r=object(); x=object(); put(x,"command",string(a(1))); put(x,"workdir",string(a(2))); put(r,"tool_input",x); print json(r)' 'git commit -m big' "$big_tree")" "$hook"
+    elif [ "$host" = agy ]; then
+        run "$expected" "$("${p}_json_new" 'r=object(); tc=object(); args=object(); put(args,"CommandLine",string(a(1))); put(tc,"args",args); put(r,"toolCall",tc); put(r,"cwd",string(a(2))); print json(r)' 'git commit -m big' "$big_tree")" "$hook"
+    elif [ "$host" = cursor ]; then
+        run "$expected" "$("${p}_json_object" command 'git commit -m big' cwd "$big_tree")" "$hook"
+    else
+        run "$expected" "$("${p}_json_new" 'r=object(); x=object(); put(x,"command",string(a(1))); put(r,"tool_input",x); put(r,"cwd",string(a(2))); print json(r)' 'git commit -m big' "$big_tree")" "$hook"
+    fi
+    assert_contains '10 MB'
+done
+# Commit pathspec oversize after -m and ./ deduplication.
+hook_path claude commit_guard
+case_ 'Claude guard catches git commit -m msg ./big.bin and deduplicates'
+run 0 "$("${p}_json_new" 'r=object(); x=object(); put(x,"command",string(a(1))); put(r,"tool_input",x); put(r,"cwd",string(a(2))); print json(r)' 'git commit -m "add" ./big.bin' "$big_tree")" "$hook"
+assert_contains 'big.bin (11 MB)'
+case "$data" in *'./big.bin'*) fail 'unnormalized ./big.bin in reason' ;; esac
 git -C "$big_tree" -c user.name=t -c user.email=t@t commit -qm big
 git -C "$big_tree" rm -q --cached big.bin
 case_ 'Claude guard lets a staged deletion of a large file through'
 run 0 "$(tool_input command "git -C $big_tree commit -m drop")" "$hook"
 assert_equal ''
+
+# Kimi /tmp markers isolate by UID + project-path hash across projects.
+project2=$sandbox/project2
+mkdir -p "$project2/.agents" "$project2/.kimi-code/hooks" "$project2/.$p/memory"
+cp -R "$repo/.agents/scripts" "$project2/.agents/"
+cp "$repo/.kimi-code/hooks/"*.sh "$project2/.kimi-code/hooks/"
+printf -- '---\ntype: insight\nscope: global\nverified: 2099-01-01\nsummary: Second project memory\n---\n' > "$project2/.$p/memory/p2.md"
+case_ 'Kimi memory hook isolates same session_id across two projects'
+run 0 '{"session_id":"memory-session"}' "$project2/.kimi-code/hooks/${p}_memory.sh"
+assert_contains 'Second project memory'
+case_ 'Kimi memory hook deduplicates second prompt in same project'
+run 0 '{"session_id":"memory-session"}' "$project2/.kimi-code/hooks/${p}_memory.sh"
+assert_equal ''
+
+# DSH & Kimi installers: bridge coexistence, idempotency, .story-bak preservation.
+dsh_home=$sandbox/dsh-home
+mkdir -p "$dsh_home"
+printf '%s\n' '- insert:' '    - id: star-hooks' "      name: '@deepseek-ai/dsh-hooks-claude-code'" '      config:' '        configPath: ./.dsh/star-hooks.json' > "$dsh_home/cordis.patch.yml"
+case_ 'DSH install.sh adds ./.dsh/hooks.json even when STAR bridge exists'
+DSH_HOME="$dsh_home" run 0 '' "$repo/.dsh/hooks/install.sh"
+grep -qF 'configPath: ./.dsh/hooks.json' "$dsh_home/cordis.patch.yml" || fail 'missing ./.dsh/hooks.json'
+dsh_lines=$(wc -l < "$dsh_home/cordis.patch.yml" | tr -d ' ')
+case_ 'DSH install.sh is idempotent on rerun'
+DSH_HOME="$dsh_home" run 0 '' "$repo/.dsh/hooks/install.sh"
+[ "$(wc -l < "$dsh_home/cordis.patch.yml" | tr -d ' ')" = "$dsh_lines" ] || fail 'DSH install.sh duplicated entry'
+
+kimi_inst_home=$sandbox/kimi-inst
+mkdir -p "$kimi_inst_home"
+printf 'default_model = "m1"\n' > "$kimi_inst_home/config.toml"
+case_ 'Kimi install.sh installs hooks with 60s commit-guard timeout and preserves .story-bak'
+KIMI_CODE_HOME="$kimi_inst_home" run 0 '' "$repo/.kimi-code/hooks/install.sh"
+grep -qF 'timeout = 60' "$kimi_inst_home/config.toml" || fail 'Kimi install.sh missing timeout = 60'
+printf 'KEEP_ME\n' > "$kimi_inst_home/config.toml.story-bak"
+grep -v 'story_commit_guard.sh' "$kimi_inst_home/config.toml" > "$kimi_inst_home/config.toml.tmp" && mv "$kimi_inst_home/config.toml.tmp" "$kimi_inst_home/config.toml"
+KIMI_CODE_HOME="$kimi_inst_home" run 0 '' "$repo/.kimi-code/hooks/install.sh"
+[ "$(cat "$kimi_inst_home/config.toml.story-bak")" = 'KEEP_ME' ] || fail 'Kimi install.sh overwrote .story-bak'
 
 # Registrations point at each harness's own copies on the documented matchers.
 case_ 'Antigravity hooks.json registers both CLI and IDE file tools under .agy'

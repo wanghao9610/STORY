@@ -442,13 +442,14 @@ ln -s "${SHARED_DIR}/thesis.sty" "${WORK_DIR}/manus/stys/thesis.sty"
 ln -s "${SHARED_DIR}/03_linked.tex" "${WORK_DIR}/manus/chaps/03_linked.tex"
 ln -s 01_plot.pdf "${WORK_DIR}/manus/figs/srcs/07_linked.pdf"
 ln -s missing.tex "${WORK_DIR}/manus/backs/a_gone.tex"
-expect_pass file_names_symlinks
+expect_fail file_names_symlinks
 for expected in 'manus/figs/srcs/07_linked.pdf has no owner: its key 07' \
         'manus/tabs/01_scores.tex does not carry the key of manus/chaps/03_linked.tex, which includes it: expected key 03 (03_scores.tex)' \
         'manus/figs/srcs/01_plot.pdf does not carry the key of manus/chaps/02_method.tex, which includes it: expected key 02 (02_plot.pdf)'; do
     expect_log file_names_symlinks "WARN: file name ${expected}"
 done
-refute_log file_names_symlinks 'a_gone'
+expect_log file_names_symlinks 'FAIL: manus/backs/a_gone.tex is a broken symlink, so its \todo markers could not be checked.'
+refute_log file_names_symlinks 'WARN: file name manus/backs/a_gone.tex'
 rm "${WORK_DIR}/manus/stys/thesis.sty" "${WORK_DIR}/manus/chaps/03_linked.tex" \
     "${WORK_DIR}/manus/figs/srcs/07_linked.pdf" "${WORK_DIR}/manus/backs/a_gone.tex"
 # A chapter that is not UTF-8 still reaches the verdict under a UTF-8 locale:
@@ -711,15 +712,14 @@ printf '%s\n' 'kind: pre-defense' 'status: active' > "${WORK_DIR}/miles/predefen
 expect_pass milestone_two_active
 expect_log milestone_two_active '2 milestones have status: active'
 rm -rf "${WORK_DIR}/miles"
-# A milestone record or story file that is not UTF-8 is still read.
+# A milestone record that is not UTF-8 is still read, and legacy
+# active_milestone in notes/story.md is no longer used as a fallback.
 mkdir -p "${WORK_DIR}/miles/defense" "${WORK_DIR}/notes"
 printf 'kind: defense\nstatus: planned\nvenue: Universit\351\nmax_pages: 7\n' > "${WORK_DIR}/miles/defense/milestone.yml"
 printf '# Th\350se\n\nactive_milestone: defense\n' > "${WORK_DIR}/notes/story.md"
-LC_ALL="${UTF8_LOCALE}" expect_pass milestone_latin1
-expect_log milestone_latin1 'page limit 7 (miles/defense/milestone.yml)'
-for file in miles/defense/milestone.yml notes/story.md; do
-    expect_log milestone_latin1 "WARN: ${file} is not valid UTF-8, so lint read it byte by byte; save it as UTF-8."
-done
+LC_ALL="${UTF8_LOCALE}" expect_pass milestone_no_legacy_fallback
+refute_log milestone_no_legacy_fallback 'page limit 7 (miles/defense/milestone.yml)'
+expect_log milestone_no_legacy_fallback 'WARN: miles/defense/milestone.yml is not valid UTF-8, so lint read it byte by byte; save it as UTF-8.'
 rm "${WORK_DIR}/notes/story.md"
 # The byte may come before the status line, and a sequence past U+10FFFF,
 # which macOS iconv takes but awk rejects, is read as bytes too.
@@ -738,12 +738,11 @@ rm -rf "${WORK_DIR}/miles" "${WORK_DIR}/notes"
 
 # A file lint cannot read stops no check in silence and ends nothing early: an
 # entry point or profile fails, since what it holds went unchecked; a milestone
-# record, the requirements, and the story file each warn.
-mkdir -p "${WORK_DIR}/miles/defense" "${WORK_DIR}/notes"
+# record and the requirements each warn.
+mkdir -p "${WORK_DIR}/miles/defense"
 printf '%s\n' 'kind: defense' 'status: active' 'max_pages: 7' > "${WORK_DIR}/miles/defense/milestone.yml"
-printf '%s\n' '# Story' 'active_milestone: defense' > "${WORK_DIR}/notes/story.md"
 printf '%s\n' '- [ ] Title-page wording confirmed' > "${WORK_DIR}/degree/requirements.md"
-chmod 000 "${WORK_DIR}/miles/defense/milestone.yml" "${WORK_DIR}/notes/story.md" "${WORK_DIR}/degree/requirements.md" \
+chmod 000 "${WORK_DIR}/miles/defense/milestone.yml" "${WORK_DIR}/degree/requirements.md" \
     "${WORK_DIR}/degree/profile.tex" "${WORK_DIR}/manus/main.tex"
 if [[ ! -r "${WORK_DIR}/degree/profile.tex" ]]; then
     LC_ALL="${UTF8_LOCALE}" expect_fail metadata_unreadable
@@ -751,7 +750,6 @@ if [[ ! -r "${WORK_DIR}/degree/profile.tex" ]]; then
             'FAIL: degree/profile.tex cannot be read, so its degree level, language, and title-page fields went unchecked.' \
             'WARN: degree/requirements.md cannot be read, so its unresolved rows went uncounted.' \
             'WARN: miles/defense/milestone.yml cannot be read, so whether it is active, and its page limit, went unchecked.' \
-            'WARN: notes/story.md cannot be read, so its legacy active_milestone went unchecked.' \
             'Result: 2 hard failure(s)'; do
         expect_log metadata_unreadable "${expected}"
     done
@@ -759,9 +757,9 @@ if [[ ! -r "${WORK_DIR}/degree/profile.tex" ]]; then
     refute_log metadata_unreadable 'Permission denied'
     refute_log metadata_unreadable 'FAIL: manus/main.tex cannot be read'
 fi
-chmod 644 "${WORK_DIR}/miles/defense/milestone.yml" "${WORK_DIR}/notes/story.md" "${WORK_DIR}/degree/requirements.md" \
+chmod 644 "${WORK_DIR}/miles/defense/milestone.yml" "${WORK_DIR}/degree/requirements.md" \
     "${WORK_DIR}/degree/profile.tex" "${WORK_DIR}/manus/main.tex"
-rm -rf "${WORK_DIR}/miles" "${WORK_DIR}/notes" "${WORK_DIR}/degree/requirements.md"
+rm -rf "${WORK_DIR}/miles" "${WORK_DIR}/degree/requirements.md"
 
 # --no-build trusts an earlier build only when that build finished cleanly, and
 # rejects an unreadable build log cleanly without leaking raw Permission denied.
@@ -796,7 +794,10 @@ cp "${ROOT_DIR}/latexmkrc" "${WORK_DIR}/latexmkrc"
 LATEXMK_STUB_BIN="${WORK_DIR}/latexmk-stub-bin"
 mkdir -p "${LATEXMK_STUB_BIN}"
 printf '%s\n' '#!/bin/sh' 'printf "LATEXMK_ARGS=%s\n" "$*"' 'exit 1' > "${LATEXMK_STUB_BIN}/latexmk"
-chmod +x "${LATEXMK_STUB_BIN}/latexmk"
+for eng in xelatex pdflatex lualatex; do
+    printf '%s\n' '#!/bin/sh' 'exit 0' > "${LATEXMK_STUB_BIN}/${eng}"
+done
+chmod +x "${LATEXMK_STUB_BIN}/latexmk" "${LATEXMK_STUB_BIN}/xelatex" "${LATEXMK_STUB_BIN}/pdflatex" "${LATEXMK_STUB_BIN}/lualatex"
 printf '%% Th\350se de doctorat\n%% !TeX program = XeLaTeX\n\\documentclass{book}\n\\begin{document}\nTest\n\\end{document}\n' \
     > "${WORK_DIR}/manus/latin1.tex"
 (cd "${WORK_DIR}/manus" && env -u LATEX_ENGINE PATH="${LATEXMK_STUB_BIN}:${PATH}" LC_ALL="${UTF8_LOCALE}" bash ../execs/run.sh --main latin1.tex) \
@@ -804,6 +805,318 @@ printf '%% Th\350se de doctorat\n%% !TeX program = XeLaTeX\n\\documentclass{book
 expect_log run_latin1 'engine: xelatex'
 expect_log run_latin1 "-r $(cd -- "${WORK_DIR}" && pwd -P)/latexmkrc"
 refute_log run_latin1 'illegal byte sequence'
-rm -rf "${WORK_DIR}/manus/latin1.tex" "${WORK_DIR}/execs/run.sh" "${WORK_DIR}/latexmkrc" "${LATEXMK_STUB_BIN}"
+# Explicit --main overrides .env LATEX_ENGINE with the file's % !TeX program,
+# while --engine overrides all; UTF-8 BOM on line 1 is stripped cleanly.
+printf 'LATEX_ENGINE=pdflatex\n' > "${WORK_DIR}/.env"
+printf '\357\273\277%% !TeX program = xelatex\n\\documentclass{beamer}\n\\begin{document}\nSlide\n\\end{document}\n' \
+    > "${WORK_DIR}/manus/bom_deck.tex"
+(cd "${WORK_DIR}" && env -u LATEX_ENGINE PATH="${LATEXMK_STUB_BIN}:${PATH}" bash execs/run.sh --main=manus/bom_deck.tex) \
+    > "${WORK_DIR}/run_bom_deck.log" 2>&1 || true
+expect_log run_bom_deck 'engine: xelatex'
+(cd "${WORK_DIR}" && env -u LATEX_ENGINE PATH="${LATEXMK_STUB_BIN}:${PATH}" bash execs/run.sh --main=manus/bom_deck.tex --engine lualatex) \
+    > "${WORK_DIR}/run_engine_override.log" 2>&1 || true
+expect_log run_engine_override 'engine: lualatex'
+rm -rf "${WORK_DIR}/.env" "${WORK_DIR}/manus/latin1.tex" "${WORK_DIR}/manus/bom_deck.tex" "${WORK_DIR}/execs/run.sh" "${WORK_DIR}/latexmkrc" "${LATEXMK_STUB_BIN}"
 
-printf 'ok    degree-level metadata and degree-field wording, English/Chinese prose-advisory, placeholder and submission-statement, language and class-option, requirement, milestone page-limit and page-count, missing-character, chapter-wiring, todo-count, comment-stripping, non-UTF-8 and unreadable-source, owner-key file-name, failed-build, and run.sh engine-line cases behave as expected\n'
+# ---- New Wave 2/5C lint regressions -----------------------------------------
+# 1. LC_ALL=C Chinese prose lint, skipped environments, macro stripping, zh fmt skip.
+write_profile master "Master's Thesis" 'Master of Science' zh
+cat > "${WORK_DIR}/manus/chaps/01_prose-test.tex" <<'TEX'
+\chapter{方法}
+值得注意的是，本方法不仅具有重要意义而且奠定了坚实基础。
+\begin{verbatim}
+I hope this helps. Would you like me to delve into tapestry?
+\end{verbatim}
+\begin{quote}
+I hope this helps as a verbatim quotation from an interview.
+\end{quote}
+\begin{equation}
+x = 1 % I hope this helps
+\end{equation}
+\begin{tabular}{ll}
+I hope this helps & delve \\
+\end{tabular}
+Results in \cref{chap:one}, \chapref{one}, \citep[see][p.~2]{wang2024}, and \href{https://example.com}{link}.
+TEX
+write_main '\documentclass[zh]{stys/story}' '\input{chaps/01_prose-test}'
+printf 'PWD %s/manus\nINPUT main.tex\nINPUT chaps/01_prose-test.tex\n' "${WORK_DIR}" > "${WORK_DIR}/wkdrs/builds/main.fls"
+LC_ALL=C expect_pass prose_zh_under_c_locale
+expect_log prose_zh_under_c_locale 'manus/chaps/01_prose-test.tex:2: prose review'
+refute_log prose_zh_under_c_locale 'chatbot-residue'
+expect_log prose_zh_under_c_locale 'Format check skipped: Chinese manuscript'
+
+# 2. Multi-line \degree{}, Ph.D./M.Sc./M.Eng. conflict, commented \department,
+#    chapter \input numeric order, max_pages last-match + inline % comment.
+write_profile master "Master's Thesis" 'Master of Science' en
+cat > "${WORK_DIR}/degree/profile.tex" <<'TEX'
+% degree_level: master
+% dissertation_language: en
+\title{A Thesis}
+\submissionstatement{Submitted for the degree of}
+\degree{
+  Ph.D. in Computer Science
+}
+\author{Jane Doe}
+\university{Example University}
+% \department{Computer Science}
+\advisor{Prof. Advisor}
+\graduationdate{2026}
+TEX
+printf 'Clean prose.\n' > "${WORK_DIR}/manus/chaps/01_prose-test.tex"
+printf 'Second chapter.\n' > "${WORK_DIR}/manus/chaps/02_second.tex"
+write_main '\documentclass{stys/story}' '\input{chaps/02_second}' '\input{chaps/01_prose-test}'
+printf 'PWD %s/manus\nINPUT main.tex\nINPUT chaps/02_second.tex\nINPUT chaps/01_prose-test.tex\n' "${WORK_DIR}" > "${WORK_DIR}/wkdrs/builds/main.fls"
+expect_fail multiline_phd_and_order
+expect_log multiline_phd_and_order 'master degree_level conflicts with doctoral wording in the degree field.'
+expect_log multiline_phd_and_order 'sets no \department, so the title page prints the class placeholder.'
+expect_log multiline_phd_and_order 'out of numeric order (chaps/02_second before chaps/01_prose-test)'
+write_profile doctoral 'Doctoral Dissertation' 'M.Sc. in Physics' en
+expect_fail doctoral_msc_conflict
+expect_log doctoral_msc_conflict 'doctoral degree_level conflicts with master wording in the degree field.'
+write_profile doctoral 'Doctoral Dissertation' 'M.Eng. in Robotics' en
+expect_fail doctoral_meng_conflict
+expect_log doctoral_meng_conflict 'doctoral degree_level conflicts with master wording in the degree field.'
+write_profile master "Master's Thesis" 'Master of Science' en
+printf '\\department{CS}\n' >> "${WORK_DIR}/degree/profile.tex"
+write_main '\documentclass{stys/story}' '\input{chaps/01_prose-test}' '\input{chaps/02_second}'
+printf 'PWD %s/manus\nINPUT main.tex\nINPUT chaps/01_prose-test.tex\nINPUT chaps/02_second.tex\n' "${WORK_DIR}" > "${WORK_DIR}/wkdrs/builds/main.fls"
+mkdir -p "${WORK_DIR}/miles/def"
+printf 'kind: defense\nstatus: active\nmax_pages: 5\nmax_pages: 12 %% updated\n' > "${WORK_DIR}/miles/def/milestone.yml"
+printf 'Output written on main.pdf (9 pages, 100 bytes).\n' > "${WORK_DIR}/wkdrs/builds/main.log"
+expect_pass max_pages_last_match_percent
+expect_log max_pages_last_match_percent 'Page limit: 9/12 (miles/def/milestone.yml).'
+rm -rf "${WORK_DIR}/miles" "${WORK_DIR}/manus/chaps/02_second.tex"
+write_main '\documentclass{book}' '\input{chaps/01_prose-test}'
+printf 'PWD %s/manus\nINPUT main.tex\nINPUT chaps/01_prose-test.tex\n' "${WORK_DIR}" > "${WORK_DIR}/wkdrs/builds/main.fls"
+: > "${WORK_DIR}/wkdrs/builds/main.log"
+
+# 3. .log multiply-defined labels & Label(s) may have changed; .blg error & empty.
+printf 'LaTeX Warning: Label `sec:a'\'' multiply defined.\nLaTeX Warning: There were multiply-defined labels.\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n' > "${WORK_DIR}/wkdrs/builds/main.log"
+printf 'I found no \\citation commands---while reading file main.aux\n' > "${WORK_DIR}/wkdrs/builds/main.blg"
+expect_pass log_and_blg_warnings
+expect_log log_and_blg_warnings 'WARN: LaTeX log reports multiply-defined label(s)'
+expect_log log_and_blg_warnings 'WARN: LaTeX log reports "Label(s) may have changed"'
+expect_log log_and_blg_warnings 'WARN: bibliography log wkdrs/builds/main.blg reports no citations or empty bibliography.'
+printf '(There was 1 error message)\n' > "${WORK_DIR}/wkdrs/builds/main.blg"
+expect_fail blg_hard_error
+expect_log blg_hard_error 'FAIL: bibliography log wkdrs/builds/main.blg reports error(s)'
+: > "${WORK_DIR}/wkdrs/builds/main.log"
+rm -f "${WORK_DIR}/wkdrs/builds/main.blg"
+
+# 4. milestone.yml schema/enum/date/required-field validation.
+mkdir -p "${WORK_DIR}/miles/m1" "${WORK_DIR}/miles/m2" "${WORK_DIR}/miles/m3" "${WORK_DIR}/miles/sup"
+printf 'kind: other\nstatus: blocked\ndue: 2026/05/01\nparent: nonexistent\ntalk_minutes: 0\n' > "${WORK_DIR}/miles/m1/milestone.yml"
+printf 'kind: defense\nstatus: completed\n' > "${WORK_DIR}/miles/m2/milestone.yml"
+printf 'kind: bogus\nstatus: unknown\n' > "${WORK_DIR}/miles/m3/milestone.yml"
+printf 'kind: supervision\nstatus: completed\n' > "${WORK_DIR}/miles/sup/milestone.yml"
+expect_pass milestone_schema_warnings
+expect_log milestone_schema_warnings "kind is 'other' but official_name is empty."
+expect_log milestone_schema_warnings "status is 'blocked' but blocked_by is empty."
+expect_log milestone_schema_warnings "due '2026/05/01' is not YYYY-MM-DD."
+expect_log milestone_schema_warnings "parent 'nonexistent' does not name an existing"
+expect_log milestone_schema_warnings "talk_minutes '0' is not a positive integer."
+expect_log milestone_schema_warnings "status is 'completed' but no miles/m2/RECORD_<date>.md exists."
+expect_log milestone_schema_warnings "invalid kind 'bogus'."
+expect_log milestone_schema_warnings "invalid status 'unknown'."
+expect_log milestone_schema_warnings 'a supervision record never completes.'
+rm -rf "${WORK_DIR}/miles"
+
+# 5. mates/MANIFEST.md integrity, % src: unregistered evidence, ledger enum checks.
+mkdir -p "${WORK_DIR}/mates/manual" "${WORK_DIR}/notes/refs"
+printf 'alpha,1\n' > "${WORK_DIR}/mates/manual/ok.csv"
+printf 'beta,2\n' > "${WORK_DIR}/mates/manual/tampered.csv"
+printf 'gamma,3\n' > "${WORK_DIR}/mates/manual/unreg.csv"
+ok_sha="$( (shasum -a 256 "${WORK_DIR}/mates/manual/ok.csv" 2>/dev/null || sha256sum "${WORK_DIR}/mates/manual/ok.csv") | awk '{print $1}' )"
+cat > "${WORK_DIR}/mates/MANIFEST.md" <<MD
+# Evidence Manifest
+
+## manual/ok.csv
+- sha256: ${ok_sha}
+
+## manual/tampered.csv
+- sha256: 0000000000000000000000000000000000000000000000000000000000000000
+
+## manual/gone.csv
+- sha256: 1111111111111111111111111111111111111111111111111111111111111111
+MD
+printf '%% src: mates/manual/unreg.csv\nResult is 3.\n' > "${WORK_DIR}/manus/chaps/01_prose-test.tex"
+printf '| ID | Status |\n| --- | --- |\n| CLM-1 | bogus_claim |\n' > "${WORK_DIR}/notes/claims.md"
+printf '| ID | Status |\n| --- | --- |\n| C1 | bogus_contrib |\n' > "${WORK_DIR}/notes/contributions.md"
+printf '| ID | Status |\n| --- | --- |\n| P1 | bogus_pub |\n' > "${WORK_DIR}/notes/publications.md"
+printf '| Chapter | File | Status |\n| --- | --- | --- |\n| 1 | `manus/chaps/01_prose-test.tex` | bogus_out |\n' > "${WORK_DIR}/notes/outline.md"
+printf '| Bibkey | Verification status |\n| --- | --- |\n| k1 | bogus_ref |\n' > "${WORK_DIR}/notes/refs/refs_index.md"
+expect_pass evidence_and_ledger_enums
+expect_log evidence_and_ledger_enums 'evidence integrity: mates/manual/tampered.csv is tampered'
+expect_log evidence_and_ledger_enums 'evidence integrity: mates/manual/gone.csv is missing'
+expect_log evidence_and_ledger_enums 'evidence integrity: mates/manual/unreg.csv is unregistered'
+expect_log evidence_and_ledger_enums '% src: references unregistered evidence mates/manual/unreg.csv.'
+expect_log evidence_and_ledger_enums "notes/claims.md:3: invalid Status 'bogus_claim'"
+expect_log evidence_and_ledger_enums "notes/contributions.md:3: invalid Status 'bogus_contrib'"
+expect_log evidence_and_ledger_enums "notes/publications.md:3: invalid Status 'bogus_pub'"
+expect_log evidence_and_ledger_enums "notes/outline.md:3: invalid Status 'bogus_out'"
+expect_log evidence_and_ledger_enums "notes/refs/refs_index.md:3: invalid Verification status 'bogus_ref'"
+rm -rf "${WORK_DIR}/mates" "${WORK_DIR}/notes"
+
+# 6. Comprehensive lint.sh --deposit gate coverage in an isolated git repo.
+DEPO_DIR="${WORK_DIR}/depo"
+mkdir -p "${DEPO_DIR}/execs/scpts" "${DEPO_DIR}/degree" "${DEPO_DIR}/manus/chaps" \
+    "${DEPO_DIR}/manus/fronts" "${DEPO_DIR}/manus/backs" "${DEPO_DIR}/mates/manual" \
+    "${DEPO_DIR}/notes" "${DEPO_DIR}/tasks" "${DEPO_DIR}/miles/def/response" \
+    "${DEPO_DIR}/wkdrs/builds"
+cp "${ROOT_DIR}/execs/scpts/lint.sh" "${ROOT_DIR}/execs/scpts/inputs.sh" "${DEPO_DIR}/execs/scpts/"
+printf '#!/usr/bin/env bash\nexit 0\n' > "${DEPO_DIR}/execs/scpts/fmt.sh"
+cat > "${DEPO_DIR}/degree/profile.tex" <<'TEX'
+% degree_level: doctoral
+% dissertation_language: en
+\title{A Verified Dissertation}
+\submissionstatement{A dissertation submitted for the degree of}
+\degree{Doctor of Philosophy}
+\author{Jane Doe}
+\university{Example University}
+\department{Computer Science}
+\advisor{Prof. Advisor}
+\graduationdate{May 2026}
+\copyrightyear{2026}
+TEX
+cat > "${DEPO_DIR}/degree/committee.md" <<'MD'
+| Role | Name | Confirmed |
+| --- | --- | --- |
+| Advisor | Prof. Advisor | yes |
+MD
+printf -- '- [x] Format confirmed — applicability: applies — source: handbook — notes: ok\n' > "${DEPO_DIR}/degree/requirements.md"
+printf 'score,95.2\n' > "${DEPO_DIR}/mates/manual/metrics.csv"
+m_sha="$( (shasum -a 256 "${DEPO_DIR}/mates/manual/metrics.csv" 2>/dev/null || sha256sum "${DEPO_DIR}/mates/manual/metrics.csv") | awk '{print $1}' )"
+m_sha12="${m_sha:0:12}"
+printf '# Manifest\n\n## manual/metrics.csv\n- sha256: %s\n' "${m_sha}" > "${DEPO_DIR}/mates/MANIFEST.md"
+cat > "${DEPO_DIR}/manus/main.tex" <<'TEX'
+\documentclass{stys/story}
+\begin{document}
+\input{fronts/abstract}
+\input{fronts/acknowledgements}
+\input{fronts/declaration}
+\input{chaps/01_intro}
+\input{backs/a_extra}
+\end{document}
+TEX
+printf '\\begin{abstract}\nVerified abstract body.\n\\storykeywords{Systems; Verification}\n\\end{abstract}\n' > "${DEPO_DIR}/manus/fronts/abstract.tex"
+printf '\\chapter*{Acknowledgements}\nThanks to advisors and colleagues.\n' > "${DEPO_DIR}/manus/fronts/acknowledgements.tex"
+printf '\\chapter*{Declaration}\nI declare this work is original.\n' > "${DEPO_DIR}/manus/fronts/declaration.tex"
+printf '%% src: mates/manual/metrics.csv\n\\chapter{Introduction}\nOur method scores 95.2.\n' > "${DEPO_DIR}/manus/chaps/01_intro.tex"
+printf '\\chapter{Extra Data}\nSupplemental tables.\n' > "${DEPO_DIR}/manus/backs/a_extra.tex"
+cat > "${DEPO_DIR}/notes/story.md" <<'MD'
+---
+status: finalized
+---
+# Story
+MD
+printf '| ID | Contribution | Status |\n| --- | --- | --- |\n| C1 | Core result | evidenced |\n' > "${DEPO_DIR}/notes/contributions.md"
+printf -- '---\nprovisional: false\n---\n| Chapter | File | Status |\n| --- | --- | --- |\n| 1 | `manus/chaps/01_intro.tex` | ready |\n' > "${DEPO_DIR}/notes/outline.md"
+printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked 2026-05-01 @%s |\n' "${m_sha12}" > "${DEPO_DIR}/notes/claims.md"
+printf '| ID | Venue | Status |\n| --- | --- | --- |\n| P1 | Conf 2025 | cleared |\n' > "${DEPO_DIR}/notes/publications.md"
+printf '| ID | Disposition |\n| --- | --- |\n| R1 | done |\n' > "${DEPO_DIR}/miles/def/response/ledger.md"
+printf 'kind: defense\nstatus: active\n' > "${DEPO_DIR}/miles/def/milestone.yml"
+printf -- '- [ ] Optional style polish in chapter 1\n' > "${DEPO_DIR}/tasks/prose.md"
+printf -- '- [x] Closed promise\n' > "${DEPO_DIR}/tasks/def_promises.md"
+git -c init.defaultBranch=main -C "${DEPO_DIR}" init >/dev/null 2>&1
+git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" add degree manus mates notes tasks miles execs >/dev/null
+git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" commit -m 'base' >/dev/null
+BASE_SHA="$(git -C "${DEPO_DIR}" rev-parse --short=12 HEAD)"
+cat > "${DEPO_DIR}/tasks/audits.md" <<MD
+# Audits
+
+## Claims
+Last full run: 2026-05-01 @${BASE_SHA}
+- [x] CLM-1 checked
+
+## Citations
+Last full run: 2026-05-01 @${BASE_SHA}
+- [x] Citations checked
+MD
+git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" add tasks/audits.md >/dev/null
+git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" commit -m 'audits' >/dev/null
+printf 'PWD %s/manus\nINPUT main.tex\nINPUT fronts/abstract.tex\nINPUT fronts/acknowledgements.tex\nINPUT fronts/declaration.tex\nINPUT chaps/01_intro.tex\nINPUT backs/a_extra.tex\n' "${DEPO_DIR}" > "${DEPO_DIR}/wkdrs/builds/main.fls"
+: > "${DEPO_DIR}/wkdrs/builds/main.log"
+: > "${DEPO_DIR}/wkdrs/builds/main.pdf"
+touch -t 202001010000 "${DEPO_DIR}/manus/main.tex" "${DEPO_DIR}/manus/fronts/abstract.tex" "${DEPO_DIR}/manus/fronts/acknowledgements.tex" "${DEPO_DIR}/manus/fronts/declaration.tex" "${DEPO_DIR}/manus/chaps/01_intro.tex" "${DEPO_DIR}/manus/backs/a_extra.tex"
+touch -t 202001020000 "${DEPO_DIR}/wkdrs/builds/main.pdf"
+
+run_depo() {
+    local name="$1" expect_rc="$2" rc=0
+    (cd "${DEPO_DIR}" && bash execs/scpts/lint.sh --no-build --deposit) > "${WORK_DIR}/depo_${name}.log" 2>&1 || rc=$?
+    if [[ "${expect_rc}" == pass && "${rc}" -ne 0 ]] || [[ "${expect_rc}" == fail && "${rc}" -eq 0 ]]; then
+        printf 'FAIL  deposit case %s expected %s, got rc=%s\n' "${name}" "${expect_rc}" "${rc}" >&2
+        cat "${WORK_DIR}/depo_${name}.log" >&2
+        exit 1
+    fi
+}
+
+run_depo clean pass
+
+# Story status discovery with fake prose-body status: finalized after ---
+printf -- '---\nstatus: discovery\n---\nBody says:\nstatus: finalized\n' > "${DEPO_DIR}/notes/story.md"
+run_depo story_discovery fail
+expect_log depo_story_discovery "notes/story.md status is 'discovery'"
+printf -- '---\nstatus: finalized\n---\n# Story\n' > "${DEPO_DIR}/notes/story.md"
+
+# Contributions not evidenced, outline provisional & not ready
+printf '| ID | Contribution | Status |\n| --- | --- | --- |\n| C1 | Core | confirmed |\n' > "${DEPO_DIR}/notes/contributions.md"
+printf -- '---\nprovisional: true\n---\n| Chapter | File | Status |\n| --- | --- | --- |\n| 1 | `manus/chaps/01_intro.tex` | in-progress |\n' > "${DEPO_DIR}/notes/outline.md"
+run_depo contrib_outline fail
+expect_log depo_contrib_outline "contribution C1 has Status 'confirmed'"
+expect_log depo_contrib_outline 'notes/outline.md is still marked provisional: true'
+expect_log depo_contrib_outline "outline row 'manus/chaps/01_intro.tex' has Status 'in-progress'"
+printf '| ID | Contribution | Status |\n| --- | --- | --- |\n| C1 | Core | evidenced |\n' > "${DEPO_DIR}/notes/contributions.md"
+printf -- '---\nprovisional: false\n---\n| Chapter | File | Status |\n| --- | --- | --- |\n| 1 | `manus/chaps/01_intro.tex` | ready |\n' > "${DEPO_DIR}/notes/outline.md"
+
+# Claims drafted & stale @<12hex> hash
+printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked @deadbeef1234 |\n| CLM-2 | `mates/manual/metrics.csv` | drafted | draft |\n' > "${DEPO_DIR}/notes/claims.md"
+run_depo claims_bad fail
+expect_log depo_claims_bad 'verified claim CLM-1 has stale hash'
+expect_log depo_claims_bad "claim CLM-2 has Status 'drafted'"
+printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked 2026-05-01 @%s |\n' "${m_sha12}" > "${DEPO_DIR}/notes/claims.md"
+
+# Publications, committee, requirements, blocking task, response ledger
+printf '| ID | Venue | Status |\n| --- | --- | --- |\n| P1 | Conf | in-scope |\n' > "${DEPO_DIR}/notes/publications.md"
+printf '| Role | Name | Confirmed |\n| --- | --- | --- |\n| Advisor | Prof. Advisor | no |\n' > "${DEPO_DIR}/degree/committee.md"
+printf -- '- [ ] Unresolved requirement\n' > "${DEPO_DIR}/degree/requirements.md"
+printf -- '- [ ] Open promise\n' > "${DEPO_DIR}/tasks/def_promises.md"
+printf '| ID | Disposition |\n| --- | --- |\n| R1 | planned |\n' > "${DEPO_DIR}/miles/def/response/ledger.md"
+run_depo gates_2346 fail
+expect_log depo_gates_2346 "Deposit Gate 6: publication P1 has Status 'in-scope'"
+expect_log depo_gates_2346 "Deposit Gate 3: committee row 'Advisor' is unconfirmed"
+expect_log depo_gates_2346 '1 unresolved row(s) in degree/requirements.md'
+expect_log depo_gates_2346 'Deposit Gate 4: 1 unchecked box(es) remain in tasks/def_promises.md.'
+expect_log depo_gates_2346 "Deposit Gate 4: miles/def/response/ledger.md point R1 is still 'planned'."
+printf '| ID | Venue | Status |\n| --- | --- | --- |\n| P1 | Conf | cleared |\n' > "${DEPO_DIR}/notes/publications.md"
+printf '| Role | Name | Confirmed |\n| --- | --- | --- |\n| Advisor | Prof. Advisor | yes |\n' > "${DEPO_DIR}/degree/committee.md"
+printf -- '- [x] Confirmed\n' > "${DEPO_DIR}/degree/requirements.md"
+printf -- '- [x] Closed promise\n' > "${DEPO_DIR}/tasks/def_promises.md"
+printf '| ID | Disposition |\n| --- | --- | --- |\n| R1 | done |\n' > "${DEPO_DIR}/miles/def/response/ledger.md"
+
+# Gate 5: uncommitted working-tree edit under manus/ must fail even when HEAD == @sha!
+printf '%% minor dirty edit\n' >> "${DEPO_DIR}/manus/chaps/01_intro.tex"
+touch -t 202001010000 "${DEPO_DIR}/manus/chaps/01_intro.tex"
+run_depo gate5_dirty_wt fail
+expect_log depo_gate5_dirty_wt 'predates committed or working-tree changes under manus/ or mates/.'
+git -C "${DEPO_DIR}" checkout -- manus/chaps/01_intro.tex
+touch -t 202001010000 "${DEPO_DIR}/manus/chaps/01_intro.tex"
+
+# Gate 7: \copyrightyear{\the\year}, draft option, starter text, empty wired appendix
+sed 's/\\copyrightyear{2026}/\\copyrightyear{\\the\\year}/' "${DEPO_DIR}/degree/profile.tex" > "${DEPO_DIR}/degree/profile.tmp"
+mv "${DEPO_DIR}/degree/profile.tmp" "${DEPO_DIR}/degree/profile.tex"
+sed 's/\\documentclass{stys\/story}/\\documentclass[draft]{stys\/story}/' "${DEPO_DIR}/manus/main.tex" > "${DEPO_DIR}/manus/main.tmp"
+mv "${DEPO_DIR}/manus/main.tmp" "${DEPO_DIR}/manus/main.tex"
+printf 'This placeholder stands in for the thesis abstract.\n' > "${DEPO_DIR}/manus/fronts/abstract.tex"
+printf 'Acknowledgements are intentionally left to the author.\n' > "${DEPO_DIR}/manus/fronts/acknowledgements.tex"
+printf 'After confirming the institution'\''s requirements, insert the institution-approved declaration text here.\n' > "${DEPO_DIR}/manus/fronts/declaration.tex"
+printf '\\chapter{Supporting Material}\n%% still empty\n' > "${DEPO_DIR}/manus/backs/a_extra.tex"
+touch -t 202001010000 "${DEPO_DIR}/manus/main.tex" "${DEPO_DIR}/manus/fronts/abstract.tex" "${DEPO_DIR}/manus/fronts/acknowledgements.tex" "${DEPO_DIR}/manus/fronts/declaration.tex" "${DEPO_DIR}/manus/backs/a_extra.tex"
+run_depo gate7_bad fail
+expect_log depo_gate7_bad 'Deposit Gate 7: degree/profile.tex must set \copyrightyear{NNNN}'
+expect_log depo_gate7_bad "loads the document class with the 'draft' option."
+expect_log depo_gate7_bad 'manus/fronts/abstract.tex still contains starter placeholder text'
+expect_log depo_gate7_bad 'manus/fronts/acknowledgements.tex still contains starter placeholder text'
+expect_log depo_gate7_bad 'manus/fronts/declaration.tex still contains starter placeholder text'
+expect_log depo_gate7_bad 'Deposit Gate 7: wired file manus/backs/a_extra.tex has no uncommented body text.'
+
+printf 'ok    degree-level metadata and degree-field wording, English/Chinese prose-advisory (including LC_ALL=C and skipped environments), placeholder and submission-statement, language and class-option, requirement, milestone schema/page-limit/page-count, log/blg, evidence integrity, ledger enums, deposit gates, chapter-wiring/order, todo-count, comment-stripping, non-UTF-8 and unreadable-source, owner-key file-name, failed-build, and run.sh engine-line cases behave as expected\n'

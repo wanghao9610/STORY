@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -uo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
 # STORY SessionStart hook (Codex CLI) — inject the runtime-reported model id into
 # session context so skills record a real model_id instead of "unrecorded".
@@ -31,7 +32,7 @@ if [ "${1:-}" = "--resolve" ]; then
   session_model="${3:-}"
   resolved=""
   if [ -n "${transcript}" ] && [ -r "${transcript}" ]; then
-    resolved=$(story_json_models codex < "${transcript}" 2>/dev/null)
+    resolved=$(story_json_models codex < "${transcript}" 2>/dev/null || true)
   fi
 
   if [ -z "${resolved}" ]; then
@@ -65,7 +66,7 @@ if [ "${1:-}" = "--check" ]; then
     exit 1
   fi
 
-  expected=$(bash "$0" --resolve "${transcript}" "${session_model}")
+  expected=$(bash "$0" --resolve "${transcript}" "${session_model}" || true)
   [ -n "${expected}" ] || expected="unrecorded"
 
   # STORY records model_id as a YAML frontmatter key — a .story/memory/ entry
@@ -114,11 +115,7 @@ fi
 
 input=$(cat)
 
-# Read one top-level string field from the payload.
-payload_field() { printf '%s' "$input" | story_json_field "$1" 2>/dev/null; }
-
-model=$(payload_field model)
-transcript=$(payload_field transcript_path)
+story_json_read "$input" model 'model' transcript 'transcript_path'
 # Codex offers no project-directory variable, and registers this hook by the same
 # relative path, which resolves from the project root a skill also runs in.
 self=".codex/hooks/story_model_id.sh"

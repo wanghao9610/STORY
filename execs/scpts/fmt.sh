@@ -1,29 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# execs/scpts/fmt.sh — one sentence per line, mechanically (AGENTS.md §6).
-#
-# latexindent does the rewriting, configured by .latexindent.yaml at the
-# repository root. This script decides what it is allowed to touch and — the
-# part that matters — refuses any rewrite that would change the typeset text.
-# A line break is a space in LaTeX, so a break moved where the text already has
-# a space leaves the PDF identical byte for byte; one that lands beside a brace
-# or bracket adds or drops a space the PDF prints. A reformat that changes the
-# text is a tool bug, and the manuscript is left as it was rather than rebuilt
-# to find out.
+# execs/scpts/fmt.sh — one sentence per line, mechanically (AGENTS.md §6),
+# plus --check-equiv for comment-only typeset-equivalence verification.
 #
 # Exit codes:
-#   0  every file already reads one sentence per line (or was just made to)
-#   1  --check: at least one file would be reformatted
+#   0  every file already reads one sentence per line (or was just made to),
+#      or (--check-equiv) the two files typeset identically
+#   1  --check: at least one file would be reformatted;
+#      --check-equiv: the two files differ in typeset text
 #   2  at least one file was left untouched: its rewrite would have altered the
 #      text, or latexindent failed on it
-#   3  cannot run: no latexindent, no config, or a path this script may not touch
+#   3  cannot run: no latexindent, no config, bad arguments, or a protected path
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
 CONFIG="${ROOT_DIR}/.latexindent.yaml"
 
+if [[ -r "${SCRIPT_DIR}/inputs.sh" ]]; then
+    # shellcheck source=execs/scpts/inputs.sh
+    source "${SCRIPT_DIR}/inputs.sh"
+fi
+if ! declare -F story_env_value >/dev/null 2>&1; then
+    story_env_value() {
+        local key="$1" file="${2:-${ROOT_DIR}/.env}" val
+        [[ -f "${file}" && -r "${file}" ]] || return 0
+        val="$(LC_ALL=C sed -n "s/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}${key}=[[:space:]]*//p" "${file}" | tail -1)"
+        val="${val%$'\r'}"
+        val="${val%"${val##*[![:space:]]}"}"
+        case "${val}" in
+            \"*\") val="${val#\"}"; val="${val%\"}" ;;
+            \'*\') val="${val#\'}"; val="${val%\'}" ;;
+        esac
+        printf '%s' "${val}"
+    }
+fi
+
 CHECK=false
+CHECK_EQUIV=false
+EQUIV_ORIG=""
+EQUIV_NEW=""
 TARGETS=""
 
 log() {
@@ -38,51 +54,28 @@ fail() {
 usage() {
     cat <<'EOF'
 Usage: bash execs/scpts/fmt.sh [--check] [PATH ...]
+       bash execs/scpts/fmt.sh --check-equiv ORIG.tex NEW.tex
 
 Reformat the manuscript's LaTeX to one sentence per line — latexindent's
 oneSentencePerLine, configured by .latexindent.yaml at the repository root.
 
-With no PATH, the manuscript's own sources: manus/main.tex, the Chinese starter
-manus/main-zh.tex, manus/fronts/, manus/chaps/, manus/backs/, manus/tabs/, and
-top-level manus/figs/*.tex. A PATH may be a file or a directory; directories
-are searched for *.tex.
+With no PATH, formats STORY_MAIN (if inside the repository and unprotected),
+manus/main.tex, manus/main-zh.tex, manus/fronts/, manus/chaps/, manus/backs/,
+manus/tabs/, and top-level manus/figs/*.tex. A PATH may be a file or directory;
+directories are searched for *.tex.
 
-Three trees are never formatted, named or not: manus/stys/, manus/figs/srcs/,
-and an official institutional template under miles/*/template/. Those are
-reusable, generated/editable figure source, or externally supplied files, and
-reformatting one is editing the template or figure source.
-
-Every rewrite is checked before it is kept. LaTeX collapses each whitespace run
-to a single space, so a reformat that only moves line breaks between words
-leaves the typeset text identical, while a space gained or lost beside a brace
-or bracket shows in the PDF; the file is compared before and after under
-exactly that normalization, and a file that fails is reported and left
-untouched. It needs a hand fix — usually a closing } or ] alone on its line
-(an argument spelled over several lines), which belongs at the end of the line
-above, in place of the bare % that ends it if there is one: that % only ate
-the line end, and the closer keeps a % after it only if its own line ended in
-one (}%). A {% group around running prose (\mbox{% ... }) is refused however it
-is split, since latexindent joins the sentence; write it on one line without
-the %. A sentence that follows a closing } on its line (\todo{...} The end.,
-or \emph{One thing.} here. The end.) goes on a line of its own. A % glued to
-the end of a sentence (good.% note, or good.\footnote{...}% note) eats the
-space before the next line's sentence, which the split puts back; move the
-comment to a line of its own, a fix that does add that space to the PDF.
-
-A period glued to a footnote, citation, label, index entry, or \todo
-(good.\footnote{...}, et al.\cite{x}) ends a sentence only after the command,
-and only before a capital, a comment, or a line end not continued in
-lowercase; one before an escaped or thin space (et al.\ The, Fig.\,3) ends
-none. Neither is split where the source has no space. An abbreviation read as
-a sentence end before a capital or a number (et al. The, Fig. 3) is not
-refused but split onto two lines, since a line break is a space; a tie keeps
-it whole.
+Three trees are never formatted, named or not (symlinks included): manus/stys/,
+manus/figs/srcs/, and miles/*/template/. Verbatim/code environments (verbatim,
+Verbatim, BVerbatim, LVerbatim, SaveVerbatim, lstlisting, minted, alltt) and
+hand-split CJK/Chinese paragraphs are preserved verbatim.
 
 Options:
-  --check       Report what would change; write nothing. Exit 1 on drift.
-  -h, --help    Show this help message.
-
-No build is run: formatting cannot move a page, a reference, or a todo count.
+  --check                      Report what would change; write nothing. Exit 1 on drift.
+  --check-equiv ORIG NEW       Verify that ORIG and NEW have identical typeset
+                               text (comments stripped as TeX reads them,
+                               paragraph breaks and verbatim blocks preserved).
+                               Exit 0 if equivalent, 1 if different.
+  -h, --help                   Show this help message.
 EOF
 }
 
@@ -95,6 +88,13 @@ while (( $# > 0 )); do
         --check)
             CHECK=true
             ;;
+        --check-equiv)
+            (( $# >= 3 )) || fail "--check-equiv requires two file paths: ORIG NEW."
+            CHECK_EQUIV=true
+            EQUIV_ORIG="$2"
+            EQUIV_NEW="$3"
+            shift 2
+            ;;
         -*)
             fail "Unknown option: $1. Run 'bash execs/scpts/fmt.sh --help' for usage."
             ;;
@@ -106,6 +106,196 @@ while (( $# > 0 )); do
     shift
 done
 
+# ---- the typeset-equivalence guard ------------------------------------------
+# Normalizes a LaTeX file to what TeX typesets:
+#   - Verbatim environments (verbatim[*], Verbatim, BVerbatim, LVerbatim,
+#     SaveVerbatim, lstlisting, minted, alltt) stay byte-for-byte intact.
+#   - Inline \verb[*]?<d>...<d> spans stay byte-for-byte intact.
+#   - With $strip_comments=1 (--check-equiv), TeX comments are stripped exactly
+#     as TeX reads them (% after an even run of backslashes, skipping \verb,
+#     \url{...}, and \href{...}; full-line comments drop cleanly without adding
+#     blank lines, inline comments eat the newline and next line's indent).
+#   - Outside verbatim, blank lines separate paragraphs and runs of whitespace
+#     collapse to one space while preserving spaces at brace/bracket edges.
+normalized() {
+    local file="$1" strip_comments="${2:-0}"
+    perl -0777 -e '
+        use strict;
+        use warnings;
+
+        my ($file, $strip_comments) = @ARGV;
+        open my $fh, "<:raw", $file or die "Cannot read $file: $!\n";
+        local $/;
+        my $text = <$fh>;
+        close $fh;
+        $text = "" unless defined $text;
+        $text =~ s/\r\n/\n/g;
+        $text =~ s/\r/\n/g;
+
+        my $verb_envs = qr/verbatim\*?|Verbatim|BVerbatim|LVerbatim|SaveVerbatim|lstlisting|minted|alltt/;
+
+        sub strip_tex_comments_chunk {
+            my ($chunk) = @_;
+            my @lines = split /\n/, $chunk, -1;
+            my $out = "";
+            my $eat_indent = 0;
+
+            for (my $idx = 0; $idx <= $#lines; $idx++) {
+                my $line = $lines[$idx];
+                my $has_nl = ($idx < $#lines);
+
+                if ($line =~ /^[ \t]*$/) {
+                    if ($eat_indent) {
+                        $out .= "\n\n";
+                        $eat_indent = 0;
+                    } elsif ($has_nl) {
+                        $out .= "\n";
+                    }
+                    next;
+                }
+
+                # Full-line comment: remove entirely (including its newline).
+                if ($line =~ /^[ \t]*%/) {
+                    next;
+                }
+
+                if ($eat_indent) {
+                    $line =~ s/^[ \t]+//;
+                    $eat_indent = 0;
+                }
+
+                # Scan line for unescaped % outside \verb and \url/\href.
+                my $kept = "";
+                my $comment_cut = 0;
+                my $s = $line;
+                while (length($s)) {
+                    if ($s =~ /\A((?:[^\\\%]|\\(?:[^a-zA-Z]|(?!(?:verb[*]?[^*a-zA-Z\s]|(?:url|href)[ \t]*\{))[a-zA-Z]+))*)(\\*)(\%|\\verb[*]?[^*a-zA-Z\s]|\\(?:url|href)[ \t]*\{)(.*)\z/s) {
+                        my ($pre, $bs, $tok, $rest) = ($1, $2, $3, $4);
+                        my $even_bs = (length($bs) % 2 == 0);
+                        if ($tok eq "%") {
+                            if ($even_bs) {
+                                $kept .= $pre . $bs;
+                                $comment_cut = 1;
+                                $s = "";
+                                last;
+                            } else {
+                                $kept .= $pre . $bs . "%";
+                                $s = $rest;
+                                next;
+                            }
+                        }
+                        if (!$even_bs) {
+                            # Even backslashes + token text, e.g. \\url{...}: not a command.
+                            $kept .= $pre . $bs . $tok;
+                            $s = $rest;
+                            next;
+                        }
+                        if ($tok =~ /\A\\verb[*]?(.)$/) {
+                            my $delim = $1;
+                            my $pos = index($rest, $delim);
+                            if ($pos >= 0) {
+                                $kept .= $pre . $bs . $tok . substr($rest, 0, $pos + 1);
+                                $s = substr($rest, $pos + 1);
+                            } else {
+                                $kept .= $pre . $bs . $tok . $rest;
+                                $s = "";
+                            }
+                            next;
+                        }
+                        # \url{ or \href{ : copy through balanced closing brace.
+                        my $depth = 1;
+                        my $end = -1;
+                        for (my $i = 0; $i < length($rest); $i++) {
+                            my $c = substr($rest, $i, 1);
+                            if ($c eq "\\" && $i + 1 < length($rest)) { $i++; next; }
+                            if ($c eq "{") { $depth++; }
+                            elsif ($c eq "}") {
+                                $depth--;
+                                if ($depth == 0) { $end = $i; last; }
+                            }
+                        }
+                        if ($end >= 0) {
+                            $kept .= $pre . $bs . $tok . substr($rest, 0, $end + 1);
+                            $s = substr($rest, $end + 1);
+                        } else {
+                            $kept .= $pre . $bs . $tok . $rest;
+                            $s = "";
+                        }
+                    } else {
+                        $kept .= $s;
+                        $s = "";
+                    }
+                }
+
+                if ($comment_cut) {
+                    $out .= $kept;
+                    $eat_indent = 1;
+                } else {
+                    $out .= $kept . ($has_nl ? "\n" : "");
+                }
+            }
+            return $out;
+        }
+
+        sub normalize_prose_chunk {
+            my ($chunk, $strip) = @_;
+            $chunk = strip_tex_comments_chunk($chunk) if $strip;
+            my @paragraphs = split /\n[ \t]*\n[ \t\n]*/, $chunk;
+            my @out;
+            for my $p (@paragraphs) {
+                # Protect inline \verb<d>...<d> spans from whitespace collapse.
+                my @verbs;
+                $p =~ s{(?<!\\)((?:\\\\)*)(\\verb[*]?([^\*a-zA-Z\s]).*?\3)}{
+                    my $id = scalar(@verbs);
+                    push @verbs, $2;
+                    "$1\x01VERB${id}\x01";
+                }ge;
+                $p =~ s/\s+/ /g;
+                $p =~ s/^ //;
+                $p =~ s/ $//;
+                $p =~ s/\x01VERB(\d+)\x01/$verbs[$1]/g;
+                push @out, $p;
+            }
+            return join("\n\n", @out);
+        }
+
+        # Split document into alternating normal chunks and verbatim environments.
+        my @parts;
+        my $pos = 0;
+        while ($text =~ /(?<!\\)((?:\\\\)*)(\\begin[ \t]*\{[ \t]*($verb_envs)[ \t]*\})/g) {
+            my $match_start = $-[0] + length($1);
+            my $env = $3;
+            my $body_start = $+[0];
+            my $end_re = qr/\\end[ \t]*\{[ \t]*\Q$env\E[ \t]*\}/;
+            if (substr($text, $body_start) =~ /$end_re/g) {
+                my $block_end = $body_start + $+[0];
+                my $before = substr($text, $pos, $match_start - $pos);
+                push @parts, normalize_prose_chunk($before, $strip_comments);
+                push @parts, "\x00VERB_BLOCK\x00" . substr($text, $match_start, $block_end - $match_start) . "\x00END_VERB_BLOCK\x00";
+                $pos = $block_end;
+                pos($text) = $block_end;
+            } else {
+                last;
+            }
+        }
+        push @parts, normalize_prose_chunk(substr($text, $pos), $strip_comments);
+        print join("", @parts);
+    ' "${file}" "${strip_comments}"
+}
+
+if [[ "${CHECK_EQUIV}" == true ]]; then
+    [[ -z "${TARGETS}" ]] || fail "--check-equiv takes exactly two file paths (ORIG NEW) and no extra targets."
+    [[ -f "${EQUIV_ORIG}" && -r "${EQUIV_ORIG}" ]] || fail "Cannot read file: ${EQUIV_ORIG}"
+    [[ -f "${EQUIV_NEW}" && -r "${EQUIV_NEW}" ]] || fail "Cannot read file: ${EQUIV_NEW}"
+    if [[ "$(normalized "${EQUIV_ORIG}" 1)" == "$(normalized "${EQUIV_NEW}" 1)" ]]; then
+        log "ok: typeset text is equivalent (${EQUIV_ORIG} vs ${EQUIV_NEW})."
+        exit 0
+    else
+        log "DIFF: typeset text differs between ${EQUIV_ORIG} and ${EQUIV_NEW}."
+        exit 1
+    fi
+fi
+
 command -v latexindent >/dev/null 2>&1 || \
     fail "latexindent not found. It ships with TeX Live and MacTeX; install it, or install the Perl script from https://github.com/cmhughes/latexindent.pl. No script here installs anything."
 [[ -f "${CONFIG}" ]] || \
@@ -113,7 +303,7 @@ command -v latexindent >/dev/null 2>&1 || \
 
 # A tree whose bytes are somebody else's or editable/generated figure sources.
 # Matched on the canonical repository-relative path, so it holds however the
-# path was spelled on the command line.
+# path was spelled on the command line (including through symlinks).
 is_protected() {
     local p="$1"
     while [[ "${p}" == ./* ]]; do p="${p#./}"; done
@@ -123,19 +313,38 @@ is_protected() {
     return 1
 }
 
-# A canonical repository-relative path for anything the caller spells:
-# absolute, relative to the current directory, file or directory alike.
-relative_to_root() {
-    local arg="$1" dir base abs
-    if [[ -d "${arg}" ]]; then
-        abs="$(cd -P -- "${arg}" 2>/dev/null && pwd -P)" || fail "No such path: ${arg}"
+# Resolve symlinks on the file or directory itself so a symlink inside
+# manus/chaps/ pointing into manus/stys/ or outside ROOT_DIR cannot bypass
+# is_protected() or the repository boundary check.
+resolve_real_path() {
+    local p="$1" target dir base depth=0
+    while [[ -L "${p}" ]]; do
+        (( depth < 40 )) || fail "Too many symlink levels: $1"
+        dir="$(cd -P -- "$(dirname -- "${p}")" 2>/dev/null && pwd -P)" || fail "No such path: $1"
+        target="$(readlink "${p}")" || fail "Cannot read symlink: $1"
+        if [[ "${target}" == /* ]]; then
+            p="${target}"
+        else
+            p="${dir%/}/${target}"
+        fi
+        depth=$((depth + 1))
+    done
+    if [[ -d "${p}" ]]; then
+        cd -P -- "${p}" 2>/dev/null && pwd -P
     else
-        dir="$(dirname -- "${arg}")"
-        base="$(basename -- "${arg}")"
-        [[ "${base}" != "." && "${base}" != ".." ]] || fail "No such path: ${arg}"
-        dir="$(cd -P -- "${dir}" 2>/dev/null && pwd -P)" || fail "No such path: ${arg}"
-        abs="${dir%/}/${base}"
+        dir="$(dirname -- "${p}")"
+        base="$(basename -- "${p}")"
+        [[ "${base}" != "." && "${base}" != ".." ]] || return 1
+        dir="$(cd -P -- "${dir}" 2>/dev/null && pwd -P)" || return 1
+        printf '%s/%s\n' "${dir%/}" "${base}"
     fi
+}
+
+# A canonical repository-relative path for anything the caller spells:
+# absolute, relative to the current directory, symlink, file, or directory.
+relative_to_root() {
+    local arg="$1" abs
+    abs="$(resolve_real_path "${arg}")" || fail "No such path: ${arg}"
     case "${abs}" in
         "${ROOT_DIR}"/*) printf '%s' "${abs#"${ROOT_DIR}"/}" ;;
         "${ROOT_DIR}")   printf '%s' "." ;;
@@ -178,6 +387,20 @@ expand_target() {
 # ---- the file list ----------------------------------------------------------
 FILES=""
 if [[ -z "${TARGETS}" ]]; then
+    DEFAULT_MAIN="${STORY_MAIN:-$(story_env_value STORY_MAIN "${ROOT_DIR}/.env")}"
+    if [[ -n "${DEFAULT_MAIN}" ]]; then
+        [[ "${DEFAULT_MAIN}" == /* ]] || DEFAULT_MAIN="${ROOT_DIR}/${DEFAULT_MAIN}"
+        if [[ -f "${DEFAULT_MAIN}" ]]; then
+            main_abs="$(resolve_real_path "${DEFAULT_MAIN}" 2>/dev/null || true)"
+            if [[ -n "${main_abs}" && "${main_abs}" == "${ROOT_DIR}"/* ]]; then
+                main_rel="${main_abs#"${ROOT_DIR}"/}"
+                if ! is_protected "${main_rel}"; then
+                    FILES="${FILES}${main_rel}
+"
+                fi
+            fi
+        fi
+    fi
     for t in "manus/main.tex" "manus/main-zh.tex" "manus/fronts" "manus/chaps" "manus/backs" "manus/tabs"; do
         FILES="${FILES}$(expand_target "${t}")
 "
@@ -223,24 +446,88 @@ if [[ -z "${FILES}" ]]; then
     exit 0
 fi
 
-# ---- the guard --------------------------------------------------------------
-# Everything TeX collapses: any run of whitespace is one space, and a blank line
-# is a paragraph break. A space at a group edge is kept: `\emph{A.} B` and
-# `\emph{A.\n} B` typeset differently, so a newline latexindent puts before a
-# closing brace is a change, not layout. What survives this normalization is
-# what the PDF shows — so two files that normalize alike typeset alike, whatever
-# their line breaks, and two that do not are not the same document.
-normalized() {
-    perl -0777 -ne '
-        s/\r\n/\n/g;
-        my @paragraphs = split /\n[ \t]*\n[ \t\n]*/, $_;
-        for (@paragraphs) {
-            s/\s+/ /g;
-            s/^ //;
-            s/ $//;
+# ---- CJK paragraph protection -----------------------------------------------
+# Hand-split Chinese/CJK paragraphs (including those starting with an ASCII
+# capital such as "ResNet" and containing a period such as "76.1%") must not be
+# collapsed by latexindent's removeSentenceLineBreaks. Mask each CJK paragraph
+# as a comment token before running latexindent, then restore it byte-for-byte.
+mask_cjk_paragraphs() {
+    local file="$1" store="$2"
+    perl -0777 -MEncode -e '
+        use strict;
+        use warnings;
+
+        my ($file, $store) = @ARGV;
+        open my $fh, "<:raw", $file or die "Cannot read $file: $!\n";
+        local $/;
+        my $raw = <$fh>;
+        close $fh;
+        $raw = "" unless defined $raw;
+
+        my $text;
+        eval { $text = Encode::decode("UTF-8", $raw, Encode::FB_CROAK); 1 } or exit 0;
+        # Fast path: no CJK ideographs or CJK/fullwidth punctuation in the file.
+        exit 0 unless $text =~ /[\p{Han}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/;
+
+        # Split preserving blank-line delimiters so paragraph boundaries stay exact.
+        my @tokens = split /(\r?\n[ \t]*\r?\n[ \t\r\n]*)/, $text;
+        my @saved;
+        my $changed = 0;
+
+        for (my $i = 0; $i < @tokens; $i += 2) {
+            my $para = $tokens[$i];
+            next unless defined $para && length($para);
+            # Check non-comment text for CJK characters.
+            my $prose = join("\n", map { my $l = $_; $l =~ s/(?<!\\)(?:\\\\)*%.*$//; $l } split(/\r?\n/, $para));
+            if ($prose =~ /[\p{Han}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/) {
+                my $idx = scalar(@saved);
+                push @saved, Encode::encode("UTF-8", $para);
+                $tokens[$i] = "% STORY_FMT_CJK_BLOCK_${idx}";
+                $changed = 1;
+            }
         }
-        print join("\n\n", @paragraphs);
-    ' "$1"
+        exit 0 unless $changed;
+
+        open my $sfh, ">:raw", $store or die "Cannot write $store: $!\n";
+        for my $i (0 .. $#saved) {
+            print $sfh "===BLOCK:$i===\n", $saved[$i], "\n===ENDBLOCK:$i===\n";
+        }
+        close $sfh;
+
+        open my $out, ">:raw", $file or die "Cannot write $file: $!\n";
+        print $out Encode::encode("UTF-8", join("", @tokens));
+        close $out;
+    ' "${file}" "${store}"
+}
+
+restore_cjk_paragraphs() {
+    local file="$1" store="$2"
+    [[ -f "${store}" ]] || return 0
+    perl -0777 -e '
+        use strict;
+        use warnings;
+
+        my ($file, $store) = @ARGV;
+        open my $sfh, "<:raw", $store or die "Cannot read $store: $!\n";
+        local $/;
+        my $sraw = <$sfh>;
+        close $sfh;
+
+        my %blocks;
+        while ($sraw =~ /===BLOCK:(\d+)===\n(.*?)\n===ENDBLOCK:\1===\n/sg) {
+            $blocks{$1} = $2;
+        }
+
+        open my $fh, "<:raw", $file or die "Cannot read $file: $!\n";
+        my $raw = <$fh>;
+        close $fh;
+
+        $raw =~ s/^[ \t]*% STORY_FMT_CJK_BLOCK_(\d+)[ \t]*$/exists $blocks{$1} ? $blocks{$1} : $&/gem;
+
+        open my $out, ">:raw", $file or die "Cannot write $file: $!\n";
+        print $out $raw;
+        close $out;
+    ' "${file}" "${store}"
 }
 
 WORK="$(mktemp -d)"
@@ -256,7 +543,11 @@ while IFS= read -r rel; do
     [[ -n "${rel}" ]] || continue
     src="${ROOT_DIR}/${rel}"
     cand="${WORK}/$(printf '%s' "${rel}" | tr '/' '_')"
+    cjk_store="${cand}.cjk"
+    rm -f "${cjk_store}"
     cp "${src}" "${cand}"
+
+    mask_cjk_paragraphs "${cand}" "${cjk_store}"
 
     # latexindent's own regexes make Perl warn about experimental lookbehind on
     # every run; that noise is not this script's to relay.
@@ -267,12 +558,14 @@ while IFS= read -r rel; do
         continue
     fi
 
+    restore_cjk_paragraphs "${cand}" "${cjk_store}"
+
     if cmp -s "${src}" "${cand}"; then
         CLEAN=$(( CLEAN + 1 ))
         continue
     fi
 
-    if [[ "$(normalized "${src}")" != "$(normalized "${cand}")" ]]; then
+    if [[ "$(normalized "${src}" 0)" != "$(normalized "${cand}" 0)" ]]; then
         UNSAFE="${UNSAFE}${rel}
 "
         continue
@@ -314,6 +607,7 @@ if [[ -n "${UNSAFE}" ]]; then
     log "      a '{%' group around running prose ('\\mbox{%', 'the first result%', '}') is refused however it is split, since latexindent joins the sentence: write it on one line without the % ('\\mbox{the first result}'), by hand."
     log "      a sentence that follows a closing } on its line ('\\todo{...} The end.', or '\\emph{One thing.} here. The end.') goes on a line of its own, by hand."
     log "      a '%' glued to the end of a sentence ('good.% note', or 'good.\\footnote{...}% note') eats the space before the next line's sentence, which the split puts back: move the comment to a line of its own, by hand, a fix that does add that space to the PDF."
+    log "      a sentence that begins with a command, quote, math, or digit (non-A-Z) is not auto-split by latexindent; place it on its own line by hand."
     STATUS=2
 fi
 

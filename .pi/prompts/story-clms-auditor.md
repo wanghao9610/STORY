@@ -1,5 +1,5 @@
 ---
-description: Audit numbers, claims, and evidence links
+description: "Audit numbers, claims, and evidence links"
 argument-hint: "[CHAPTER | CLAIM_ID[,CLAIM_ID...] | full] [DESCRIPTION] [involve=<level>]"
 ---
 

@@ -1,5 +1,5 @@
 ---
-description: Import and integrity-check thesis evidence
+description: "Import and integrity-check thesis evidence"
 argument-hint: "[check | import source=<path> [slug=<name>] | register path=<file>...] [DESCRIPTION] [involve=low]"
 ---
 

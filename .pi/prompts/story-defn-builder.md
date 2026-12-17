@@ -1,5 +1,5 @@
 ---
-description: Plan and check a degree defense deck
+description: "Plan and check a degree defense deck"
 argument-hint: "[MILESTONE] [DESCRIPTION] [involve=high]"
 ---
 

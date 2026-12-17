@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -uo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
 # STORY SessionStart hook (Qwen Code) — inject the runtime-reported model id into
 # session context so skills record a real model_id instead of "unrecorded".
@@ -40,7 +41,7 @@ if [ "${1:-}" = "--resolve" ]; then
     session_model="${3:-}"
     resolved=""
     if [ -n "${transcript}" ] && [ -r "${transcript}" ]; then
-        resolved=$(story_json_models qwen < "${transcript}" 2>/dev/null)
+        resolved=$(story_json_models qwen < "${transcript}" 2>/dev/null || true)
     fi
 
     if [ -n "${resolved}" ]; then
@@ -53,11 +54,7 @@ fi
 
 input=$(cat)
 
-# Read one top-level string field from the payload.
-payload_field() { printf '%s' "$input" | story_json_field "$1" 2>/dev/null; }
-
-model=$(payload_field model)
-transcript=$(payload_field transcript_path)
+story_json_read "$input" model 'model' transcript 'transcript_path'
 # The path the injected command carries is relative to the project root, not
 # QWEN_PROJECT_DIR: every STORY skill runs its commands from the project root
 # (`bash execs/...`), and a project directory with a space in it would split an

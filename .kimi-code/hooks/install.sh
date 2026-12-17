@@ -20,10 +20,10 @@
 set -euo pipefail
 
 cfg="${KIMI_CODE_HOME:-$HOME/.kimi-code}/config.toml"
-# script | label | event | matcher (empty matcher = every occurrence)
-hooks=("story_model_id.sh|STORY model_id provenance hook|UserPromptSubmit|"
-       "story_memory.sh|STORY project-memory hook|UserPromptSubmit|"
-       "story_commit_guard.sh|STORY commit guard|PreToolUse|Bash")
+# script | label | event | matcher | timeout (empty matcher = every occurrence)
+hooks=("story_model_id.sh|STORY model_id provenance hook|UserPromptSubmit||10"
+       "story_memory.sh|STORY project-memory hook|UserPromptSubmit||10"
+       "story_commit_guard.sh|STORY commit guard|PreToolUse|Bash|60")
 
 # Make sure this repo's hook scripts are executable.
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -36,9 +36,10 @@ mkdir -p "$(dirname "$cfg")"
 [ -f "$cfg" ] || : > "$cfg"
 
 backed_up=false
+wrote_backup=false
 added=0
 for row in "${hooks[@]}"; do
-  IFS='|' read -r script label event matcher <<< "$row"
+  IFS='|' read -r script label event matcher timeout <<< "$row"
 
   if awk -v s="${script}" '{ line=$0; sub(/#.*/, "", line); if (index(line, s)) found=1 } END { exit !found }' "$cfg" 2>/dev/null; then
     echo "${label} already registered in $cfg — skipped."
@@ -46,7 +47,10 @@ for row in "${hooks[@]}"; do
   fi
 
   if [ "$backed_up" = false ]; then
-    cp "$cfg" "$cfg.story-bak"
+    if [ ! -e "$cfg.story-bak" ]; then
+      cp "$cfg" "$cfg.story-bak"
+      wrote_backup=true
+    fi
     backed_up=true
   fi
 
@@ -56,7 +60,7 @@ for row in "${hooks[@]}"; do
     printf 'event = "%s"\n' "${event}"
     if [ -n "${matcher}" ]; then printf 'matcher = "%s"\n' "${matcher}"; fi
     printf 'command = ".kimi-code/hooks/%s"\n' "${script}"
-    printf 'timeout = 10\n'
+    printf 'timeout = %s\n' "${timeout}"
   } >> "$cfg"
 
   echo "Registered ${label} in $cfg"
@@ -68,5 +72,9 @@ if (( added == 0 )); then
   exit 0
 fi
 
-echo "  backup written to $cfg.story-bak"
+if [ "$wrote_backup" = true ]; then
+  echo "  backup written to $cfg.story-bak"
+else
+  echo "  existing backup preserved at $cfg.story-bak"
+fi
 echo "  they now run in every STORY dissertation repository — no per-project setup needed."

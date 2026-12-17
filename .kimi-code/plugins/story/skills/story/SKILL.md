@@ -7,6 +7,7 @@ disableModelInvocation: true
 # Route a STORY request
 
 Read `.agents/commands/story.md` from the current project root and follow it as the authoritative routing roster.
+Write the user-facing wording in the language the workflow conventions §7 resolve: the author's explicit request first, then a valid `STORY_LANG` in `.env`, then the conversation's language. `.agents/commands/story.md` is the only router; its decisions do not change with the language.
 
 Adapt only its invocation spelling for Kimi Code:
 

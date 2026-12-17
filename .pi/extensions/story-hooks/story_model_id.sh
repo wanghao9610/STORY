@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pi passes the live model to the extension before each agent run and again after
 # a model change, so this provenance value is current at the writing turn.
+set -uo pipefail
 model="${1:-}"
 
 if [[ -n "${model}" ]]; then

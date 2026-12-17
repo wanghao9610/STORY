@@ -3,11 +3,11 @@
 # A grep cannot tell whether that still happens, so this runs the updater: the
 # working tree, as it stands, becomes a scratch upstream, and a fixture thesis
 # holding files of its own is previewed, updated, and previewed again. The
-# update has to keep the thesis's own files and report what an earlier release
-# left in the memory store; the /story and /story-auto entry points of every
-# harness arrive byte for byte, and a changed Codex or Kimi Code plugin is
-# reported with its reinstall, while an unchanged one is not, even when it
-# holds a file only the thesis has.
+# update has to keep the thesis's own files, report extra/obsolete files under
+# managed paths, install every tracked harness and .agents/ file, preserve
+# matching symlinks without churn, support whitespace-trimmed --harnesses,
+# --ref <sha>, and single-run self-update re-exec, and report plugin installs
+# only when shipped plugin files arrive or change.
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -91,6 +91,8 @@ done
 # shared procedures and each harness's /story and /story-auto entry points.
 ARRIVED_EXPECTED=(
     "execs/scpts/inputs.sh"
+    ".agents/scripts/rekey.sh"
+    ".agents/scripts/refs.sh"
     ".agents/commands/story.md"
     ".agents/commands/story-auto.md"
     ".claude/commands/story.md"
@@ -116,18 +118,24 @@ for rel in "${ARRIVED_EXPECTED[@]}"; do
     [[ -f "${UP}/${rel}" ]] || fail "upstream does not ship ${rel}"
     cmp -s "${UP}/${rel}" "${DOWN}/${rel}" || fail "the update did not install ${rel} as upstream ships it"
 done
-# The hooks no longer read the kept indexes, and list the kept twin as a second
-# memory; the update says both.
-grep -qF '[STORY update] NOTE: the session hooks no longer read .story/memory/MEMORY.md, .story/memory/MEMORY.zh-CN.md, .story/memory/local/MEMORY.md, .story/memory/local/MEMORY.zh-CN.md;' "${WORK_DIR}/update.log" || \
-    fail 'the update does not report the memory indexes the hooks no longer read'
-grep -qF "[STORY update] NOTE: the session hooks list a memory's Chinese twin as a second memory beside its English file: .story/memory/biber.zh-CN.md." "${WORK_DIR}/update.log" || \
-    fail "the update does not report the memory's leftover Chinese twin"
 
-# Codex and Kimi Code run the plugin copy made at install, so an update that
-# brings a plugin tree names the install, one that changes it names the
-# reinstall, and one that leaves it alone names neither. This thesis had no
-# plugin tree, so both arrive; a second pass over one of them, edited, differs.
-for tree in .codex/plugins/story .kimi-code/plugins/story; do
+# Coverage check: every tracked file under the 9 harness trees and .agents/ in
+# upstream must be installed by a full update.
+while IFS= read -r rel; do
+    [[ -n "${rel}" ]] || continue
+    [[ -f "${DOWN}/${rel}" ]] || fail "full update omitted upstream harness/.agents file: ${rel}"
+    cmp -s "${UP}/${rel}" "${DOWN}/${rel}" || fail "full update bytes mismatch for ${rel}"
+done < <(git -C "${UP}" ls-files .agy .claude .codex .cursor .devin .dsh .kimi-code .pi .qwen .agents)
+
+# Extra/obsolete local files under STORY-managed trees are kept and reported.
+grep -qF 'extra/obsolete file(s) under STORY-managed paths' "${WORK_DIR}/update.log" || \
+    fail 'the update did not report extra/obsolete files under managed trees'
+grep -qF 'docs/mds/story-workflow/thesis-local.md' "${WORK_DIR}/update.log" || \
+    fail 'the update did not name docs/mds/story-workflow/thesis-local.md in extra/obsolete files'
+
+# Codex, Kimi Code, and DSH plugins/commands report first-time arrival; Codex
+# and Kimi Code report reinstall only when shipped plugin files change.
+for tree in .codex/plugins/story .kimi-code/plugins/story .dsh/commands/story; do
     grep -qF "[STORY update] NOTE: ${tree} arrived." "${WORK_DIR}/update.log" || \
         fail "the update installed ${tree} without saying the harness must install it"
 done
@@ -172,15 +180,22 @@ status=0
 run_update "${WORK_DIR}/final.log" --diff || status=$?
 [[ "${status}" -eq 0 ]] || { sed 's/^/      /' "${WORK_DIR}/final.log" >&2; fail "--diff over the thesis's own plugin files exited ${status}, expected 0"; }
 
-# A thesis can update just the status skill. Its new shared runtime must arrive
-# even if that thesis has never received a full update containing the reader.
-rm "${DOWN}/execs/scpts/inputs.sh"
-git_quiet -C "${DOWN}" add execs/scpts/inputs.sh
-git_quiet -C "${DOWN}" commit -m 'fixture without input reader'
+# A thesis can update a single skill and receive its required runtime helpers
+# (execs/scpts/inputs.sh and .agents/scripts/{rekey,refs}.sh).
+rm "${DOWN}/execs/scpts/inputs.sh" "${DOWN}/.agents/scripts/rekey.sh" "${DOWN}/.agents/scripts/refs.sh"
+git_quiet -C "${DOWN}" add execs/scpts/inputs.sh .agents/scripts/rekey.sh .agents/scripts/refs.sh
+git_quiet -C "${DOWN}" commit -m 'fixture without shared helpers'
 run_update "${WORK_DIR}/status-only.log" --skill story-flow-status --harnesses none || {
     cat "${WORK_DIR}/status-only.log" >&2; fail 'status-only update failed';
 }
 cmp -s "${UP}/execs/scpts/inputs.sh" "${DOWN}/execs/scpts/inputs.sh" || fail 'status-only update omitted the input reader'
+cmp -s "${UP}/.agents/scripts/refs.sh" "${DOWN}/.agents/scripts/refs.sh" || fail 'status-only update omitted refs.sh'
+rm -f "${DOWN}/execs/scpts/inputs.sh" "${DOWN}/.agents/scripts/rekey.sh" "${DOWN}/.agents/scripts/refs.sh"
+run_update "${WORK_DIR}/outl-only.log" --skill story-outl-planner --harnesses none || {
+    cat "${WORK_DIR}/outl-only.log" >&2; fail 'story-outl-planner-only update failed';
+}
+cmp -s "${UP}/execs/scpts/inputs.sh" "${DOWN}/execs/scpts/inputs.sh" || fail 'story-outl-planner update omitted inputs.sh'
+cmp -s "${UP}/.agents/scripts/rekey.sh" "${DOWN}/.agents/scripts/rekey.sh" || fail 'story-outl-planner update omitted rekey.sh'
 
 # Antigravity --adopt installs .agy only (plus latexmkrc and layout .gitkeep
 # files), a partial .agents/hooks.json migration or missing CLI matcher draws
@@ -262,4 +277,77 @@ grep -qF 'loads project memory only on the SessionStart sources its matcher name
     fail 'codex SessionStart matcher note failed without python3'
 }
 
-printf 'ok    execs/update.sh keeps thesis-owned files, installs commands/input reader/latexmkrc/.gitkeep, checks kept agy/codex configs without python3, enforces dirty-tree refusal and --force, and only requests plugin installation when shipped plugin files change\n'
+# Symlink preservation (zero symlink-to-copy churn), whitespace-trimmed
+# --harnesses / STORY_HARNESSES, --ref <sha> commit pinning, and single-run
+# auto self-update re-exec.
+UP2="${WORK_DIR}/upstream2"
+SYM_DOWN="${WORK_DIR}/sym-thesis"
+mkdir -p "${UP2}" "${SYM_DOWN}"
+(cd "${UP}" && tar -cf - .) | tar -C "${UP2}" -xf -
+(cd "${UP}" && tar -cf - .) | tar -C "${SYM_DOWN}" -xf -
+UP2_SHA1="$(git -C "${UP2}" rev-parse HEAD)"
+
+# 1. Symlink preservation on clean repo: --diff exits 0 and update leaves
+#    .cursor/skills/story-flow-status/SKILL.md as a symlink with zero git diff.
+[[ -L "${SYM_DOWN}/.cursor/skills/story-flow-status/SKILL.md" ]] || fail 'fixture lost .cursor symlink'
+status=0
+(cd "${SYM_DOWN}" && env -u STORY_HARNESSES STORY_REPOSITORY="file://${UP2}" bash execs/update.sh --diff) > "${WORK_DIR}/sym-diff.log" 2>&1 || status=$?
+[[ "${status}" -eq 0 ]] || { cat "${WORK_DIR}/sym-diff.log" >&2; fail "symlink repo --diff exited ${status}, expected 0"; }
+(cd "${SYM_DOWN}" && env -u STORY_HARNESSES STORY_REPOSITORY="file://${UP2}" bash execs/update.sh) > "${WORK_DIR}/sym-upd.log" 2>&1 || {
+    cat "${WORK_DIR}/sym-upd.log" >&2; fail 'symlink repo update failed'
+}
+[[ -L "${SYM_DOWN}/.cursor/skills/story-flow-status/SKILL.md" ]] || fail 'update replaced matching .cursor symlink with a regular file'
+[[ -z "$(git -C "${SYM_DOWN}" status --porcelain)" ]] || {
+    git -C "${SYM_DOWN}" status --porcelain >&2
+    fail 'update caused git status churn on an already-synced symlink repo'
+}
+
+# 2. Whitespace-trimmed --harnesses and STORY_HARNESSES.
+for spec in " all " " none "; do
+    status=0
+    (cd "${SYM_DOWN}" && env -u STORY_HARNESSES STORY_REPOSITORY="file://${UP2}" bash execs/update.sh --diff --harnesses "${spec}") > "${WORK_DIR}/ws.log" 2>&1 || status=$?
+    [[ "${status}" -eq 0 ]] || { cat "${WORK_DIR}/ws.log" >&2; fail "whitespace --harnesses '${spec}' exited ${status}"; }
+done
+status=0
+(cd "${SYM_DOWN}" && STORY_HARNESSES=" agy " STORY_REPOSITORY="file://${UP2}" bash execs/update.sh --diff) > "${WORK_DIR}/ws-env.log" 2>&1 || status=$?
+[[ "${status}" -eq 0 ]] || { cat "${WORK_DIR}/ws-env.log" >&2; fail "whitespace STORY_HARNESSES=' agy ' exited ${status}"; }
+
+# 3. Upstream commit modifying AGENTS.md & .agents/skills/story-flow-status/SKILL.md:
+#    --ref <sha> pins exact commits, and updating .agents/ first keeps the
+#    .cursor symlink intact with no symlink-to-copy churn.
+printf '\n<!-- upstream v2 marker -->\n' >> "${UP2}/AGENTS.md"
+printf '\n<!-- skill v2 marker -->\n' >> "${UP2}/.agents/skills/story-flow-status/SKILL.md"
+git_quiet -C "${UP2}" add AGENTS.md .agents/skills/story-flow-status/SKILL.md
+git_quiet -C "${UP2}" commit -m 'upstream v2'
+UP2_SHA2="$(git -C "${UP2}" rev-parse HEAD)"
+
+(cd "${SYM_DOWN}" && env -u STORY_HARNESSES STORY_REPOSITORY="file://${UP2}" bash execs/update.sh --ref "${UP2_SHA2}") > "${WORK_DIR}/ref-sha2.log" 2>&1 || {
+    cat "${WORK_DIR}/ref-sha2.log" >&2; fail '--ref <sha2> update failed'
+}
+grep -qF '<!-- upstream v2 marker -->' "${SYM_DOWN}/AGENTS.md" || fail '--ref <sha2> did not pull v2 AGENTS.md'
+[[ -L "${SYM_DOWN}/.cursor/skills/story-flow-status/SKILL.md" ]] || fail 'update broke .cursor symlink when upstream target skill changed'
+git_quiet -C "${SYM_DOWN}" add AGENTS.md .agents/skills/story-flow-status/SKILL.md
+git_quiet -C "${SYM_DOWN}" commit -m 'sync v2'
+
+(cd "${SYM_DOWN}" && env -u STORY_HARNESSES STORY_REPOSITORY="file://${UP2}" bash execs/update.sh --ref "${UP2_SHA1}") > "${WORK_DIR}/ref-sha1.log" 2>&1 || {
+    cat "${WORK_DIR}/ref-sha1.log" >&2; fail '--ref <sha1> rollback update failed'
+}
+! grep -qF '<!-- upstream v2 marker -->' "${SYM_DOWN}/AGENTS.md" || fail '--ref <sha1> did not pin commit 1 AGENTS.md'
+
+# 4. Single-run auto self-update re-exec when execs/update.sh itself changed upstream.
+SELF_DOWN="${WORK_DIR}/self-thesis"
+mkdir -p "${SELF_DOWN}"
+(cd "${UP}" && tar -cf - .) | tar -C "${SELF_DOWN}" -xf -
+printf '\n# older thesis copy of update.sh\n' >> "${SELF_DOWN}/execs/update.sh"
+git_quiet -C "${SELF_DOWN}" add execs/update.sh
+git_quiet -C "${SELF_DOWN}" commit -m 'older updater'
+(cd "${SELF_DOWN}" && env -u STORY_HARNESSES STORY_REPOSITORY="file://${UP2}" bash execs/update.sh --harnesses none) > "${WORK_DIR}/self-upd.log" 2>&1 || {
+    cat "${WORK_DIR}/self-upd.log" >&2; fail 'single-run self-update re-exec failed'
+}
+grep -qF 'Updated execs/update.sh from upstream; re-executing with the new updater to finish syncing in one pass.' "${WORK_DIR}/self-upd.log" || {
+    cat "${WORK_DIR}/self-upd.log" >&2; fail 'self-update did not re-execute in one pass'
+}
+cmp -s "${UP2}/execs/update.sh" "${SELF_DOWN}/execs/update.sh" || fail 'self-update did not update execs/update.sh'
+cmp -s "${UP2}/AGENTS.md" "${SELF_DOWN}/AGENTS.md" || fail 'self-update re-exec did not finish syncing AGENTS.md in the same run'
+
+printf 'ok    execs/update.sh keeps thesis-owned files, installs every harness/.agents file & skill runtime helpers, preserves matching symlinks, trims --harnesses, pins --ref <sha>, self-updates in one pass, reports extra/obsolete files & plugin arrivals, checks kept agy/codex configs without python3, and enforces dirty-tree refusal and --force\n'

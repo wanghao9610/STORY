@@ -1,12 +1,35 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{stys/story}[2026/12/01 v0.5 English and Chinese STORY thesis class]
+\ProvidesClass{stys/story}[2026/12/17 v0.6 English and Chinese STORY thesis class]
 
 \newif\ifstory@draft
 \newif\ifstory@chinese
 \newif\ifstory@cjk
+\newif\ifstory@natbib
+\newif\ifstory@authoryear
+\newif\ifstory@papersize
+\newif\ifstory@openopt
 \story@draftfalse
 \story@chinesefalse
 \story@cjkfalse
+\story@natbibtrue
+\story@authoryearfalse
+\story@papersizefalse
+\story@openoptfalse
+\def\story@fontset{fandol}
+
+\def\story@split@eq#1=#2\story@nil{%
+  \def\story@opt@key{#1}%
+  \def\story@opt@val{#2}%
+}
+\def\story@strip@mark#1\story@mark#2\story@nil{#1}
+\def\story@ends@paper#1paper\story@mark#2\story@nil{%
+  \def\story@opt@tail{#2}%
+}
+\def\story@key@fontset{fontset}
+\def\story@key@paper{paper}
+\def\story@key@paperwidth{paperwidth}
+\def\story@key@paperheight{paperheight}
+
 \DeclareOption{draft}{\story@drafttrue}
 \DeclareOption{final}{\story@draftfalse}
 \DeclareOption{en}{\story@chinesefalse}
@@ -14,9 +37,87 @@
 \DeclareOption{zh}{\story@chinesetrue}
 \DeclareOption{chinese}{\story@chinesetrue}
 \DeclareOption{cjk}{\story@cjktrue}
+\DeclareOption{nobib}{\story@natbibfalse}
+\DeclareOption{biblatex}{\story@natbibfalse}
+\DeclareOption{authoryear}{\story@authoryeartrue}
+\DeclareOption{numbers}{\story@authoryearfalse}
+\DeclareOption{openright}{%
+  \story@openopttrue
+  \PassOptionsToClass{openright}{book}%
+  \PassOptionsToClass{openright}{ctexbook}%
+}
+\DeclareOption{openany}{%
+  \story@openopttrue
+  \PassOptionsToClass{openany}{book}%
+  \PassOptionsToClass{openany}{ctexbook}%
+}
+\DeclareOption{a4paper}{%
+  \story@papersizetrue
+  \PassOptionsToClass{a4paper}{book}%
+  \PassOptionsToClass{a4paper}{ctexbook}%
+  \PassOptionsToPackage{a4paper}{geometry}%
+}
+\DeclareOption{a5paper}{%
+  \story@papersizetrue
+  \PassOptionsToClass{a5paper}{book}%
+  \PassOptionsToClass{a5paper}{ctexbook}%
+  \PassOptionsToPackage{a5paper}{geometry}%
+}
+\DeclareOption{b5paper}{%
+  \story@papersizetrue
+  \PassOptionsToClass{b5paper}{book}%
+  \PassOptionsToClass{b5paper}{ctexbook}%
+  \PassOptionsToPackage{b5paper}{geometry}%
+}
+\DeclareOption{letterpaper}{%
+  \story@papersizetrue
+  \PassOptionsToClass{letterpaper}{book}%
+  \PassOptionsToClass{letterpaper}{ctexbook}%
+  \PassOptionsToPackage{letterpaper}{geometry}%
+}
+\DeclareOption{legalpaper}{%
+  \story@papersizetrue
+  \PassOptionsToClass{legalpaper}{book}%
+  \PassOptionsToClass{legalpaper}{ctexbook}%
+  \PassOptionsToPackage{legalpaper}{geometry}%
+}
+\DeclareOption{executivepaper}{%
+  \story@papersizetrue
+  \PassOptionsToClass{executivepaper}{book}%
+  \PassOptionsToClass{executivepaper}{ctexbook}%
+  \PassOptionsToPackage{executivepaper}{geometry}%
+}
 \DeclareOption*{%
-  \PassOptionsToClass{\CurrentOption}{book}%
-  \PassOptionsToClass{\CurrentOption}{ctexbook}%
+  \expandafter\story@split@eq\CurrentOption\story@mark=\story@nil
+  \ifx\story@opt@val\@empty
+    \expandafter\story@ends@paper\CurrentOption\story@mark paper\story@mark\story@nil
+    \ifx\story@opt@tail\@empty
+      \PassOptionsToClass{\CurrentOption}{book}%
+      \PassOptionsToClass{\CurrentOption}{ctexbook}%
+    \else
+      \story@papersizetrue
+      \PassOptionsToPackage{\CurrentOption}{geometry}%
+    \fi
+  \else
+    \ifx\story@opt@key\story@key@fontset
+      \edef\story@tempa{\expandafter\story@strip@mark\story@opt@val\story@nil}%
+      \ifx\story@tempa\@empty\else
+        \let\story@fontset\story@tempa
+      \fi
+    \else\ifx\story@opt@key\story@key@paper
+      \story@papersizetrue
+      \PassOptionsToPackage{\CurrentOption}{geometry}%
+    \else\ifx\story@opt@key\story@key@paperwidth
+      \story@papersizetrue
+      \PassOptionsToPackage{\CurrentOption}{geometry}%
+    \else\ifx\story@opt@key\story@key@paperheight
+      \story@papersizetrue
+      \PassOptionsToPackage{\CurrentOption}{geometry}%
+    \else
+      \PassOptionsToClass{\CurrentOption}{book}%
+      \PassOptionsToClass{\CurrentOption}{ctexbook}%
+    \fi\fi\fi\fi
+  \fi
 }
 \ProcessOptions\relax
 
@@ -28,26 +129,40 @@
   \PassOptionsToClass{final}{ctexbook}
 \fi
 
-\ifstory@chinese
-  \LoadClass[UTF8,scheme=chinese,fontset=fandol,zihao=-4,openany]{ctexbook}
-\else
-  \LoadClass[12pt,openany]{book}
+\ifstory@openopt\else
+  \PassOptionsToClass{openany}{book}
+  \PassOptionsToClass{openany}{ctexbook}
 \fi
 
-%% A4 is the near-universal thesis paper size outside North America and the
-%% default for Chinese institutions; a letterpaper program can override this in
-%% its official template layer.
-\RequirePackage[a4paper,margin=1in,bindingoffset=0.25in]{geometry}
+\ifstory@chinese
+  \edef\story@load@base{%
+    \noexpand\LoadClass[UTF8,scheme=chinese,fontset=\story@fontset,zihao=-4]{ctexbook}%
+  }
+  \story@load@base
+\else
+  \LoadClass[12pt]{book}
+\fi
+
+%% Default to A4 only when the entry point did not select another paper size
+%% (such as letterpaper, b5paper, or paper=...).
+\ifstory@papersize\else
+  \PassOptionsToPackage{a4paper}{geometry}
+\fi
+\RequirePackage[margin=1in,bindingoffset=0.25in]{geometry}
 %% The cjk option lets an English thesis typeset Chinese text, such as a
 %% required Chinese abstract: under XeLaTeX or LuaLaTeX it loads ctex with the
-%% zh branch's fonts and scheme=plain, which leaves English headings and layout
-%% as they are. Under pdfLaTeX it stops with an error; the zh branch ignores it.
-%% iftex loads first so a skipped branch still sees \iftutex as a conditional.
+%% configured fontset (default fandol) and scheme=plain, leaving English
+%% headings and layout as they are. Under pdfLaTeX it stops with an error; the
+%% zh branch ignores it. iftex loads first so a skipped branch still sees
+%% \iftutex as a conditional.
 \RequirePackage{iftex}
 \ifstory@chinese\else
   \ifstory@cjk
     \iftutex
-      \RequirePackage[UTF8,scheme=plain,fontset=fandol]{ctex}
+      \edef\story@load@ctex{%
+        \noexpand\RequirePackage[UTF8,scheme=plain,fontset=\story@fontset]{ctex}%
+      }
+      \story@load@ctex
     \else
       \ClassError{stys/story}
         {The cjk option needs XeLaTeX or LuaLaTeX, not pdfLaTeX.\MessageBreak
@@ -70,17 +185,69 @@
 \RequirePackage{graphicx}
 \RequirePackage{booktabs}
 \RequirePackage{amsmath,amssymb}
-\RequirePackage[numbers,sort&compress]{natbib}
+\ifstory@natbib
+  \ifstory@authoryear
+    \RequirePackage[authoryear]{natbib}
+  \else
+    \RequirePackage[numbers,sort&compress]{natbib}
+  \fi
+\fi
 \RequirePackage{hyperref}
 \RequirePackage[nameinlink,noabbrev]{cleveref}
+%% TeX Live 2024/2025 firstaid defines \firstaid@cref@updatelabeldata without
+%% \expandafter before \endcsname, which breaks ctexbook's 1-arg \p@chapter and
+%% \p@section macros with "! Extra \endcsname", and omits the appendix alias
+%% for chapter counters after \appendix. Guarded so older TeX Live stays intact.
+\@ifundefined{firstaid@cref@updatelabeldata}{}{%
+  \renewcommand{\firstaid@cref@updatelabeldata}[1]{%
+    \cref@constructprefix{#1}{\cref@result}%
+    \@ifundefined{cref@#1@alias}%
+      {\def\@tempa{#1}}%
+      {\def\@tempa{\csname cref@#1@alias\endcsname}}%
+    \protected@xdef\cref@gcurrentlabel@temp{%
+      [\@tempa][\arabic{#1}][\cref@result]%
+      \csname p@#1\expandafter\endcsname\csname the#1\endcsname}%
+    \aftergroup\firstaid@cref@smugglelabel
+  }%
+}
+\@ifundefined{appendix}{}{%
+  \g@addto@macro\appendix{\crefalias{chapter}{appendix}}%
+}
 
 \definecolor{StoryBlue}{HTML}{173B57}
 \definecolor{StoryGold}{HTML}{B58A3A}
-\hypersetup{colorlinks=true,linkcolor=StoryBlue,citecolor=StoryBlue,urlcolor=StoryBlue}
+\hypersetup{pdfencoding=auto,colorlinks=true,linkcolor=StoryBlue,citecolor=StoryBlue,urlcolor=StoryBlue}
 \onehalfspacing
 \setcounter{secnumdepth}{3}
 \setcounter{tocdepth}{2}
 \raggedbottom
+
+\newcommand{\story@title}{}
+\newcommand{\story@author}{}
+\let\story@orig@title\title
+\let\story@orig@author\author
+\renewcommand{\title}[1]{\gdef\story@title{#1}\story@orig@title{#1}}
+\renewcommand{\author}[1]{\gdef\story@author{#1}\story@orig@author{#1}}
+
+\pdfstringdefDisableCommands{%
+  \def\\{ }%
+  \def\and{, }%
+  \def\newline{ }%
+  \def\thanks#1{}%
+  \def\footnote#1{}%
+}
+\AtBeginDocument{%
+  \ifx\@pdftitle\@empty
+    \ifx\story@title\@empty\else
+      \hypersetup{pdftitle={\story@title}}%
+    \fi
+  \fi
+  \ifx\@pdfauthor\@empty
+    \ifx\story@author\@empty\else
+      \hypersetup{pdfauthor={\story@author}}%
+    \fi
+  \fi
+}
 
 \ifstory@chinese
   \newcommand{\story@university}{学校名称}
@@ -172,9 +339,12 @@
     \fi
   \fi}
 
+\newcommand{\story@clearpage}{%
+  \if@openright\cleardoublepage\else\clearpage\fi}
+
 \newenvironment{storyabstract}[1][\story@language]
   {\story@textlanguage{#1}%
-   \cleardoublepage\phantomsection
+   \story@clearpage\phantomsection
    \ifstory@zhtext
      \chapter*{摘要}\addcontentsline{toc}{chapter}{摘要}%
    \else
@@ -188,12 +358,20 @@
 
 \ifstory@chinese
   \newenvironment{storyacknowledgements}
-    {\cleardoublepage\phantomsection\chapter*{致谢}\addcontentsline{toc}{chapter}{致谢}}
+    {\story@clearpage\phantomsection\chapter*{致谢}\addcontentsline{toc}{chapter}{致谢}}
     {\clearpage}
 
   \newenvironment{storydeclaration}
-    {\cleardoublepage\phantomsection\chapter*{声明}\addcontentsline{toc}{chapter}{声明}}
+    {\story@clearpage\phantomsection\chapter*{声明}\addcontentsline{toc}{chapter}{声明}}
     {\clearpage}
+
+  \newcommand{\crefpairconjunction}{和}
+  \newcommand{\crefmiddleconjunction}{、}
+  \newcommand{\creflastconjunction}{和}
+  \newcommand{\crefrangeconjunction}{至}
+  \newcommand{\crefpairgroupconjunction}{和}
+  \newcommand{\crefmiddlegroupconjunction}{、}
+  \newcommand{\creflastgroupconjunction}{和}
 
   \crefname{chapter}{章}{章}
   \crefname{section}{节}{节}
@@ -207,13 +385,67 @@
   \Crefname{table}{表}{表}
   \Crefname{equation}{式}{式}
   \Crefname{appendix}{附录}{附录}
+
+  \crefformat{chapter}{第~#2#1#3~章}
+  \Crefformat{chapter}{第~#2#1#3~章}
+  \crefrangeformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}
+  \Crefrangeformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}
+  \crefmultiformat{chapter}{第~#2#1#3~章}{和第~#2#1#3~章}{、第~#2#1#3~章}{和第~#2#1#3~章}
+  \Crefmultiformat{chapter}{第~#2#1#3~章}{和第~#2#1#3~章}{、第~#2#1#3~章}{和第~#2#1#3~章}
+  \crefrangemultiformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}{、第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}
+  \Crefrangemultiformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}{、第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}
+
+  \crefformat{section}{第~#2#1#3~节}
+  \Crefformat{section}{第~#2#1#3~节}
+  \crefrangeformat{section}{第~#3#1#4~节至第~#5#2#6~节}
+  \Crefrangeformat{section}{第~#3#1#4~节至第~#5#2#6~节}
+  \crefmultiformat{section}{第~#2#1#3~节}{和第~#2#1#3~节}{、第~#2#1#3~节}{和第~#2#1#3~节}
+  \Crefmultiformat{section}{第~#2#1#3~节}{和第~#2#1#3~节}{、第~#2#1#3~节}{和第~#2#1#3~节}
+  \crefrangemultiformat{section}{第~#3#1#4~节至第~#5#2#6~节}{和第~#3#1#4~节至第~#5#2#6~节}{、第~#3#1#4~节至第~#5#2#6~节}{和第~#3#1#4~节至第~#5#2#6~节}
+  \Crefrangemultiformat{section}{第~#3#1#4~节至第~#5#2#6~节}{和第~#3#1#4~节至第~#5#2#6~节}{、第~#3#1#4~节至第~#5#2#6~节}{和第~#3#1#4~节至第~#5#2#6~节}
+
+  \crefformat{figure}{图~#2#1#3}
+  \Crefformat{figure}{图~#2#1#3}
+  \crefrangeformat{figure}{图~#3#1#4~至图~#5#2#6}
+  \Crefrangeformat{figure}{图~#3#1#4~至图~#5#2#6}
+  \crefmultiformat{figure}{图~#2#1#3}{~和图~#2#1#3}{、图~#2#1#3}{~和图~#2#1#3}
+  \Crefmultiformat{figure}{图~#2#1#3}{~和图~#2#1#3}{、图~#2#1#3}{~和图~#2#1#3}
+  \crefrangemultiformat{figure}{图~#3#1#4~至图~#5#2#6}{~和图~#3#1#4~至图~#5#2#6}{、图~#3#1#4~至图~#5#2#6}{~和图~#3#1#4~至图~#5#2#6}
+  \Crefrangemultiformat{figure}{图~#3#1#4~至图~#5#2#6}{~和图~#3#1#4~至图~#5#2#6}{、图~#3#1#4~至图~#5#2#6}{~和图~#3#1#4~至图~#5#2#6}
+
+  \crefformat{table}{表~#2#1#3}
+  \Crefformat{table}{表~#2#1#3}
+  \crefrangeformat{table}{表~#3#1#4~至表~#5#2#6}
+  \Crefrangeformat{table}{表~#3#1#4~至表~#5#2#6}
+  \crefmultiformat{table}{表~#2#1#3}{~和表~#2#1#3}{、表~#2#1#3}{~和表~#2#1#3}
+  \Crefmultiformat{table}{表~#2#1#3}{~和表~#2#1#3}{、表~#2#1#3}{~和表~#2#1#3}
+  \crefrangemultiformat{table}{表~#3#1#4~至表~#5#2#6}{~和表~#3#1#4~至表~#5#2#6}{、表~#3#1#4~至表~#5#2#6}{~和表~#3#1#4~至表~#5#2#6}
+  \Crefrangemultiformat{table}{表~#3#1#4~至表~#5#2#6}{~和表~#3#1#4~至表~#5#2#6}{、表~#3#1#4~至表~#5#2#6}{~和表~#3#1#4~至表~#5#2#6}
+
+  \crefformat{equation}{式~(#2#1#3)}
+  \Crefformat{equation}{式~(#2#1#3)}
+  \crefrangeformat{equation}{式~(#3#1#4)~至式~(#5#2#6)}
+  \Crefrangeformat{equation}{式~(#3#1#4)~至式~(#5#2#6)}
+  \crefmultiformat{equation}{式~(#2#1#3)}{~和式~(#2#1#3)}{、式~(#2#1#3)}{~和式~(#2#1#3)}
+  \Crefmultiformat{equation}{式~(#2#1#3)}{~和式~(#2#1#3)}{、式~(#2#1#3)}{~和式~(#2#1#3)}
+  \crefrangemultiformat{equation}{式~(#3#1#4)~至式~(#5#2#6)}{~和式~(#3#1#4)~至式~(#5#2#6)}{、式~(#3#1#4)~至式~(#5#2#6)}{~和式~(#3#1#4)~至式~(#5#2#6)}
+  \Crefrangemultiformat{equation}{式~(#3#1#4)~至式~(#5#2#6)}{~和式~(#3#1#4)~至式~(#5#2#6)}{、式~(#3#1#4)~至式~(#5#2#6)}{~和式~(#3#1#4)~至式~(#5#2#6)}
+
+  \crefformat{appendix}{附录~#2#1#3}
+  \Crefformat{appendix}{附录~#2#1#3}
+  \crefrangeformat{appendix}{附录~#3#1#4~至附录~#5#2#6}
+  \Crefrangeformat{appendix}{附录~#3#1#4~至附录~#5#2#6}
+  \crefmultiformat{appendix}{附录~#2#1#3}{~和附录~#2#1#3}{、附录~#2#1#3}{~和附录~#2#1#3}
+  \Crefmultiformat{appendix}{附录~#2#1#3}{~和附录~#2#1#3}{、附录~#2#1#3}{~和附录~#2#1#3}
+  \crefrangemultiformat{appendix}{附录~#3#1#4~至附录~#5#2#6}{~和附录~#3#1#4~至附录~#5#2#6}{、附录~#3#1#4~至附录~#5#2#6}{~和附录~#3#1#4~至附录~#5#2#6}
+  \Crefrangemultiformat{appendix}{附录~#3#1#4~至附录~#5#2#6}{~和附录~#3#1#4~至附录~#5#2#6}{、附录~#3#1#4~至附录~#5#2#6}{~和附录~#3#1#4~至附录~#5#2#6}
 \else
   \newenvironment{storyacknowledgements}
-    {\cleardoublepage\phantomsection\chapter*{Acknowledgements}\addcontentsline{toc}{chapter}{Acknowledgements}}
+    {\story@clearpage\phantomsection\chapter*{Acknowledgements}\addcontentsline{toc}{chapter}{Acknowledgements}}
     {\clearpage}
 
   \newenvironment{storydeclaration}
-    {\cleardoublepage\phantomsection\chapter*{Declaration}\addcontentsline{toc}{chapter}{Declaration}}
+    {\story@clearpage\phantomsection\chapter*{Declaration}\addcontentsline{toc}{chapter}{Declaration}}
     {\clearpage}
 \fi
 

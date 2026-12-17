@@ -34,23 +34,26 @@ export default function (pi: ExtensionAPI) {
 
     const hook = (cwd: string, name: string) => join(cwd, CONFIG_DIR_NAME, "extensions", "story-hooks", name);
 
-    // A hook that prints nothing has nothing to say — an empty memory store, or a
-    // copy this project does not carry. A hook that cannot be run at all is not
-    // worth a dialog either: code -1 with no text reads as "no decision" at both
-    // call sites below.
-    const run = async (script: string, args: string[]) => {
+    const run = async (script: string, args: string[], timeoutMs = 10000) => {
         try {
-            const result = await pi.exec("bash", [script, ...args], { timeout: 10000 });
-            return { code: result.code, text: result.stdout.trim() };
-        } catch {
-            return { code: -1, text: "" };
+            const result = await pi.exec("bash", [script, ...args], { timeout: timeoutMs });
+            const killed = Boolean((result as { killed?: boolean }).killed);
+            return {
+                code: result.code,
+                text: result.stdout.trim(),
+                stderr: (result.stderr ?? "").trim(),
+                killed,
+            };
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            return { code: -1, text: "", stderr: message, killed: false };
         }
     };
 
     // The two context hooks say what they have to say on stdout and exit 0.
     const context = async (cwd: string, name: string, args: string[] = []) => {
-        const { code, text } = await run(hook(cwd, name), args);
-        return code === 0 ? text : "";
+        const { code, text, killed } = await run(hook(cwd, name), args, 10000);
+        return code === 0 && !killed ? text : "";
     };
 
     pi.on("session_start", async () => {
@@ -84,10 +87,21 @@ export default function (pi: ExtensionAPI) {
 
     pi.on("tool_call", async (event, ctx) => {
         if (!isToolCallEventType("bash", event)) return;
-        // The guard declines by printing one reason and exiting non-zero; exit 0
-        // with no output is its "no decision", and so is a copy that would not run.
-        const { code, text } = await run(hook(ctx.cwd, "story_commit_guard.sh"), [event.input.command]);
-        if (code > 0 && text) return { block: true, reason: text };
+        // Pass ctx.cwd so worktree and subdirectory commits are evaluated in
+        // the right checkout. Fail closed on timeout or execution error because
+        // Pi ships no permission prompt to fall back to.
+        const { code, text, stderr, killed } = await run(
+            hook(ctx.cwd, "story_commit_guard.sh"),
+            [event.input.command, ctx.cwd],
+            30000,
+        );
+        if (code === 0 && !killed) return;
+        if (text) return { block: true, reason: text };
+        const detail = killed ? "timed out after 30s" : (stderr || `exit code ${code}`);
+        return {
+            block: true,
+            reason: `STORY git safety: commit guard failed to complete (${detail}) — refusing to fail open; hand this command to the user to run or fix .pi/extensions/story-hooks/story_commit_guard.sh.`,
+        };
     });
 }
 

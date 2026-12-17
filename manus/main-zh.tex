@@ -4,8 +4,16 @@
 %% 配置：在 .env 中设置 STORY_MAIN=manus/main-zh.tex。
 %% 构建：bash execs/run.sh
 %% 检查：bash execs/scpts/lint.sh
+%% 如默认 Fandol 字体缺少生僻字，可通过 fontset= 切换系统字体（如 mac、windows、ubuntu、none）：
+%% \documentclass[oneside,zh,fontset=mac]{stys/story}
 \documentclass[oneside,zh]{stys/story}
 \usepackage{stys/story}
+
+%% 如需使用 biblatex + biber 按 GB/T 7714-2015 排版参考文献：
+%% 1. 将上方文档类改为 \documentclass[oneside,zh,nobib]{stys/story}（或 biblatex 选项）以跳过 natbib；
+%% 2. 取消下面两行及文末 \printbibliography 的注释（并保持 \bibliographystyle / \bibliography 注释状态）。
+% \usepackage[backend=biber,style=gb7714-2015]{biblatex}
+% \addbibresource{bibs/reference.bib}
 
 %% 学位与标题页元数据仍以 degree/profile.tex 为唯一事实源。
 %% 切换正式论文语言前，须先确认学校要求并同步 dissertation_language。
@@ -35,11 +43,14 @@
 % \input{chaps/01_introduction}
 
 \appendix
-\input{backs/a_supporting-material-zh}
+%% 附录写入实质补充材料后再取消注释；空附录无法通过归档门控 7（Deposit Gate 7）。
+% \input{backs/a_supporting-material-zh}
 
 \backmatter
-%% manus/bibs/reference.bib 至少包含一条记录后再取消注释。
+%% manus/bibs/reference.bib 至少包含一条记录且正文已有引用后再取消注释。
 % \bibliographystyle{stys/story}
 % \bibliography{bibs/reference}
+%% 若启用上方 biblatex + biber + gb7714-2015，则取消下一行注释：
+% \printbibliography
 
 \end{document}

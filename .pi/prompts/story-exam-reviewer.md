@@ -1,5 +1,5 @@
 ---
-description: Run a degree-appropriate mock examination
+description: "Run a degree-appropriate mock examination"
 argument-hint: "[MILESTONE] [DESCRIPTION] [involve=<level>]"
 ---
 

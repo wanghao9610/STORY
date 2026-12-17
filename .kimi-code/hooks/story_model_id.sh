@@ -1,58 +1,55 @@
 #!/usr/bin/env bash
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
-# STORY UserPromptSubmit hook (Kimi Code) — inject the session's model id into
-# context once per session so skills record a real model_id instead of
-# "unrecorded".
-#
-# Why UserPromptSubmit and not SessionStart: in Kimi, SessionStart is
-# observation-only (fire-and-forget) and cannot inject context. UserPromptSubmit
-# is the only context-injecting event — on exit 0 its stdout is appended to
-# context. We fire once per session by keying a marker file on the payload's
-# session_id, so it does not repeat every turn.
-#
-# The id stated here is `default_model` from config.toml — the CONFIGURED
-# default, which can differ from the active model if it was overridden with
-# `kimi -m` or `/model`. The skill copies it verbatim per the workflow
-# provenance rule (conventions section 7), so a mid-session switch can leave a
-# stale value.
-#
-# Registration: Kimi does not auto-load project config, so this hook cannot be
-# committed live the way the other harnesses' are. Add the [[hooks]] block from
-# .kimi-code/hooks.example.toml to your global config at
-# $KIMI_CODE_HOME/config.toml (default ~/.kimi-code/config.toml) to enable it.
-# It registers a relative command path, which resolves per-project because Kimi
-# runs hooks with the working directory set to the project root.
+# STORY UserPromptSubmit hook (Kimi Code) — inject the configured default model
+# id into context once per session so skills record a real model_id instead of
+# "unrecorded" (writing-workflow-conventions section 7).
+# Dedup markers are isolated by UID and project-path hash under TMPDIR.
+set -uo pipefail
 
-input=$(cat)
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)" || exit 0
+root="$(cd -- "${here}/../.." 2>/dev/null && pwd -P)" || exit 0
+source "${root}/.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
 
-sid=$(printf '%s' "$input" | story_json_field session_id 2>/dev/null)
+input="$(cat)"
 
-# Dedup only when we actually have a session id. Without one, every session
-# would share a single marker: the first would create it and every later one
-# would exit silently, which is indistinguishable from healthy dedup and leaves
-# provenance permanently "unrecorded". Injecting once per turn is noisier than
-# intended but always correct, so that is the safer failure.
+sid="$(printf '%s' "${input}" | story_json_field session_id 2>/dev/null || true)"
+
+# Dedup only when we actually have a session id, isolated per UID and project.
 if [ -n "${sid}" ]; then
-  sid="${sid//[^A-Za-z0-9._-]/_}"
-  marker="${TMPDIR:-/tmp}/story_kimi_model_id_${sid}"
-  # Already injected for this session → stay silent (exit 0, no stdout).
-  [ -e "$marker" ] && exit 0
-  : > "$marker" 2>/dev/null || true
+    sid="${sid//[^A-Za-z0-9._-]/_}"
+    uid="${UID:-$(id -u 2>/dev/null || printf 0)}"
+    proj_hash="$(printf '%s' "${root}" | cksum 2>/dev/null | awk '{print $1}' || true)"
+    [ -n "${proj_hash}" ] || proj_hash="0"
+    marker_dir="${TMPDIR:-/tmp}/story_kimi_${uid}"
+    mkdir -p -m 700 "${marker_dir}" 2>/dev/null || true
+    if [ -d "${marker_dir}" ] && [ ! -L "${marker_dir}" ] && [ -O "${marker_dir}" ]; then
+        marker="${marker_dir}/model_id_${proj_hash}_${sid}"
+        [ -e "${marker}" ] && exit 0
+        : > "${marker}" 2>/dev/null || true
+    fi
 fi
 
-# --- configured default model from config.toml (global; Kimi has no per-project config) ---
+# Configured default model from config.toml (global; Kimi has no per-project config).
 model=""
 cfg="${KIMI_CODE_HOME:-$HOME/.kimi-code}/config.toml"
-if [ -f "$cfg" ]; then
-  model=$(grep -E '^[[:space:]]*default_model[[:space:]]*=' "$cfg" | head -1 \
-            | sed -E "s/^[^=]*=[[:space:]]*[\"']?([^\"'#]*)[\"']?.*/\1/" | tr -d '\r' | sed -E 's/[[:space:]]+$//')
+if [ -f "${cfg}" ]; then
+    model="$(LC_ALL=C awk '
+        /^[[:space:]]*default_model[[:space:]]*=/ {
+            sub(/^[^=]*=[[:space:]]*/, "")
+            sub(/\r$/, "")
+            sub(/[[:space:]]*#.*$/, "")
+            sub(/[[:space:]]+$/, "")
+            if ($0 ~ /^".*"$/ || $0 ~ /^\047.*\047$/) $0 = substr($0, 2, length($0) - 2)
+            print
+            exit
+        }
+    ' "${cfg}" 2>/dev/null || true)"
 fi
 
 if [ -n "${model:-}" ]; then
-  ctx="STORY provenance: this Kimi session's configured default model id is ${model}, read from config.toml. When you write a \`model_id\` (in STORY, a \`.story/memory/\` file's frontmatter; writing-workflow-conventions section 7), copy this exact string verbatim; do not write 'unrecorded'. If the model was overridden with kimi -m or /model, this string is the configured default, not the one writing."
+    ctx="STORY provenance: this Kimi session's configured default model id is ${model}, read from config.toml. When you write a \`model_id\` (in STORY, a \`.story/memory/\` file's frontmatter; writing-workflow-conventions section 7), copy this exact string verbatim; do not write 'unrecorded'. If the model was overridden with kimi -m or /model, this string is the configured default, not the one writing."
 else
-  ctx="STORY provenance: no Kimi default model could be read from config.toml. When you write a \`model_id\` (in STORY, a \`.story/memory/\` file's frontmatter; writing-workflow-conventions section 7), copy the model id this session's own context states outright, if it states one; otherwise write 'unrecorded'. Do not guess."
+    ctx="STORY provenance: no Kimi default model could be read from config.toml. When you write a \`model_id\` (in STORY, a \`.story/memory/\` file's frontmatter; writing-workflow-conventions section 7), copy the model id this session's own context states outright, if it states one; otherwise write 'unrecorded'. Do not guess."
 fi
 
-printf '%s\n' "$ctx"
+printf '%s\n' "${ctx}"
 exit 0

@@ -1,5 +1,5 @@
 ---
-description: Audit citations and literature assertions
+description: "Audit citations and literature assertions"
 argument-hint: "[CHAPTER | full] [DESCRIPTION] [involve=<level>]"
 ---
 

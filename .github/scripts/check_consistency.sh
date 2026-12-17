@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# STORY upstream consistency checks for the shared skill source and all harnesses.
+# STORY upstream consistency checks for the shared skill source, shared scripts,
+# all nine harnesses, workflow conventions, documentation pairs, and test suites.
 set -uo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -39,6 +40,42 @@ frontmatter_has_key() {
     awk -v key="$2:" 'NR == 1 { next } /^---[[:space:]]*$/ { exit } index($0, key) == 1 { found = 1; exit } END { exit !found }' "$1"
 }
 
+# Extract sorted unique `§<n>` section numbers listed for a skill in the
+# conventions' `### Section loading map` table.
+conventions_map_sections() { # $1 = conventions path, $2 = skill name
+    awk -v skill="$2" '
+        /^### Section loading map[[:space:]]*$/ { in_map = 1; next }
+        in_map && /^## / { exit }
+        in_map && /^\|/ && index($0, "`" skill "`") > 0 {
+            n = split($0, cols, "|")
+            if (n >= 4) {
+                secs = cols[4]
+                while (match(secs, /§[0-9]+/)) {
+                    print substr(secs, RSTART, RLENGTH)
+                    secs = substr(secs, RSTART + RLENGTH)
+                }
+            }
+            exit
+        }
+    ' "$1" | sort -u
+}
+
+# Extract sorted unique `§<n>` section numbers from a SKILL.md's `Shared conventions`
+# line (before `; load §10/§11`).
+skill_pointer_sections() { # $1 = SKILL.md path
+    awk '
+        /^\*\*Shared conventions\.\*\*/ {
+            line = $0
+            sub(/;.*$/, "", line)
+            while (match(line, /§[0-9]+/)) {
+                print substr(line, RSTART, RLENGTH)
+                line = substr(line, RSTART + RLENGTH)
+            }
+            exit
+        }
+    ' "$1" | sort -u
+}
+
 section 'Seven skill trees and shared storage'
 BASE="$(list_skills "${ROOTS[0]}")"
 [[ -n "${BASE}" ]] || fail '.agents/skills contains no story-* skills'
@@ -63,46 +100,42 @@ done <<< "${BASE}"
 (( parity_errors == 0 )) && ok "$(printf '%s\n' "${BASE}" | wc -l | tr -d ' ') skills have identical inventories across seven roots"
 
 if ! bash .github/scripts/port.sh --check; then
-    fail 'harness trees do not match the .agents source or shared files stopped being links'
+    fail 'harness trees, Devin wrappers, or Cursor rule do not match .agents/skills and AGENTS.md'
 else
-    ok 'all generated harness files and symlinks match .agents/skills'
+    ok 'all generated harness files, Devin wrappers, Cursor rule, and symlinks match .agents/skills and AGENTS.md'
 fi
 
-# Every manifest opens with a Shared conventions paragraph (conventions §7): it
-# loads the conventions, reads .env once for the controls a run needs, and
-# resolves the reply language in one order. Presence of the controls is checked,
-# not the paragraph's wording. Claude-only frontmatter is pinned the way
-# argument-hint is, against the one table that owns it: claude_frontmatter() is
-# read from port.sh, so a row added there needs no second allowlist here. Only
-# .claude/skills may carry a Claude-only field (effort, model, context, or any
-# key the table renders), only the lines that table gives the skill, and every
-# one of them. The table itself must keep story-flow-status's effort: medium.
+# Every manifest opens with a compact Shared conventions pointer naming the
+# conventions path, exact § sections matching the Section loading map, and the
+# .env controls (STORY_LANG, INVOLVE, STORY_MAIN). Claude-only frontmatter is
+# read via `port.sh --print-claude-frontmatter` (no eval scraping).
+CONVENTIONS="docs/mds/story-workflow/writing-workflow-conventions.md"
 CLAUDE_ONLY_KEYS=(effort model context)
 section 'Skill frontmatter, conventions, and explicit-only policy'
 policy_errors=0
-eval "$(sed -n '/^claude_frontmatter() {/,/^}/p' .github/scripts/port.sh)"
-if ! declare -F claude_frontmatter >/dev/null; then
-    fail '.github/scripts/port.sh no longer defines claude_frontmatter(), the table of Claude-only frontmatter'
-    policy_errors=1
-    claude_frontmatter() { :; }
-elif ! grep -qx 'effort: medium' <<< "$(claude_frontmatter story-flow-status)"; then
-    fail 'port.sh claude_frontmatter no longer gives story-flow-status its Claude-only effort: medium'
+claude_fm_table="$(bash .github/scripts/port.sh --print-claude-frontmatter 2>/dev/null || true)"
+claude_status_fm="$(bash .github/scripts/port.sh --print-claude-frontmatter story-flow-status 2>/dev/null || true)"
+if ! grep -qx 'effort: medium' <<< "${claude_status_fm}"; then
+    fail 'port.sh --print-claude-frontmatter no longer gives story-flow-status its Claude-only effort: medium'
     policy_errors=1
 fi
-# A key the table renders is Claude-only too, even when the list above lacks it.
-while IFS= read -r skill; do
-    [[ -n "${skill}" ]] || continue
-    while IFS= read -r claude_line; do
-        [[ "${claude_line}" == *:* ]] || continue
-        case " ${CLAUDE_ONLY_KEYS[*]} " in
-            *" ${claude_line%%:*} "*) ;;
-            *) CLAUDE_ONLY_KEYS+=("${claude_line%%:*}") ;;
-        esac
-    done <<< "$(claude_frontmatter "${skill}")"
-done <<< "${BASE}"
+while IFS=$'\t' read -r _sk claude_line; do
+    [[ "${claude_line}" == *:* ]] || continue
+    case " ${CLAUDE_ONLY_KEYS[*]} " in
+        *" ${claude_line%%:*} "*) ;;
+        *) CLAUDE_ONLY_KEYS+=("${claude_line%%:*}") ;;
+    esac
+done <<< "${claude_fm_table}"
+
 SLASH_ONLY=""
 while IFS= read -r skill; do
     [[ -n "${skill}" ]] || continue
+    map_secs="$(conventions_map_sections "${CONVENTIONS}" "${skill}")"
+    if [[ -z "${map_secs}" ]]; then
+        fail "${CONVENTIONS}: Section loading map has no row for ${skill}"
+        policy_errors=1
+    fi
+    skill_claude_lines="$(bash .github/scripts/port.sh --print-claude-frontmatter "${skill}" 2>/dev/null || true)"
     for root in "${ROOTS[@]}"; do
         path="${root}/${skill}/SKILL.md"
         [[ -f "${path}" ]] || { fail "missing ${path}"; policy_errors=1; continue; }
@@ -111,19 +144,26 @@ while IFS= read -r skill; do
         for control in .env STORY_LANG INVOLVE STORY_MAIN; do
             grep -Fq -- "\`${control}\`" "${path}" || { fail "${path} does not name the shared control ${control}"; policy_errors=1; }
         done
+        if [[ -n "${map_secs}" ]]; then
+            ptr_secs="$(skill_pointer_sections "${path}")"
+            if [[ "${ptr_secs}" != "${map_secs}" ]]; then
+                fail "${path} Shared conventions sections [${ptr_secs//$'\n'/ }] differ from Section loading map [${map_secs//$'\n'/ }]"
+                policy_errors=1
+            fi
+        fi
         claude_lines=""
-        [[ "${root}" == .claude/skills ]] && claude_lines="$(claude_frontmatter "${skill}")"
+        [[ "${root}" == .claude/skills ]] && claude_lines="${skill_claude_lines}"
         for key in "${CLAUDE_ONLY_KEYS[@]}"; do
             frontmatter_has_key "${path}" "${key}" || continue
             if ! grep -q "^${key}:" <<< "${claude_lines}"; then
-                fail "${path} carries the Claude-only field ${key}:, which port.sh claude_frontmatter does not give ${skill} in this tree"
+                fail "${path} carries the Claude-only field ${key}:, which port.sh does not give ${skill} in this tree"
                 policy_errors=1
             fi
         done
         while IFS= read -r claude_line; do
             [[ -n "${claude_line}" ]] || continue
             if ! frontmatter_has_line "${path}" "${claude_line}"; then
-                fail "${path} lacks '${claude_line}' from port.sh claude_frontmatter"
+                fail "${path} lacks '${claude_line}' from port.sh --print-claude-frontmatter"
                 policy_errors=1
             fi
         done <<< "${claude_lines}"
@@ -173,7 +213,6 @@ roster_slash_only() {
 roster_all() {
     sed -nE 's/^\| `(story-[a-z-]+)`( †)? \|.*/\1/p' "$1" | sort
 }
-CONVENTIONS="docs/mds/story-workflow/writing-workflow-conventions.md"
 if [[ "$(roster_all "${CONVENTIONS}")" != "${BASE}" ]]; then
     fail "${CONVENTIONS}: skill roster differs from .agents/skills"
     policy_errors=1
@@ -182,9 +221,6 @@ if [[ "$(roster_slash_only "${CONVENTIONS}")" != "$(printf '%s\n' "${SLASH_ONLY}
     fail "${CONVENTIONS}: dagger set differs from the harness policy"
     policy_errors=1
 fi
-# The skills guide's table is the roster a reader meets first, and its goal-run
-# paragraph says where a story-auto run stops by the † mark, so it carries the
-# same skills and the same marks in English and in its kept Chinese edition.
 for guide in docs/mds/story-workflow/writing-workflow-skills.md docs/mds/story-workflow/writing-workflow-skills.zh-CN.md; do
     if [[ "$(roster_all "${guide}")" != "${BASE}" ]]; then
         fail "${guide}: skill table differs from .agents/skills"
@@ -215,9 +251,8 @@ else
         policy_errors=1
     fi
 fi
-# Cursor and Devin also discover .agents/skills, whose copies cannot carry the
-# frontmatter guard (Codex's validator rejects it), so their always-apply
-# skill-roots rules must name exactly the explicit-only set.
+
+# Cursor and Devin also discover .agents/skills; AGENTS.md §7 guards Antigravity.
 SKILL_ROOTS_RULE=".cursor/rules/skill-roots.mdc"
 rule_slash_only="$(grep -F 'explicit-only' "${SKILL_ROOTS_RULE}" 2>/dev/null | grep -oE '`story-[a-z-]+`' | tr -d '`' | sort -u)"
 if [[ "${rule_slash_only}" != "$(printf '%s\n' "${SLASH_ONLY}" | sort)" ]]; then
@@ -240,14 +275,15 @@ if [[ "${devin_rule_slash_only}" != "$(printf '%s\n' "${SLASH_ONLY}" | sort)" ]]
     diff <(printf '%s\n' "${SLASH_ONLY}" | sort) <(printf '%s\n' "${devin_rule_slash_only}") | sed 's/^/      /'
     policy_errors=1
 fi
-(( policy_errors == 0 )) && ok "conventions, skills guide (en/zh) and shared /story router list all $(printf '%s\n' "${BASE}" | wc -l | tr -d ' ') skills; $(printf '%s\n' "${SLASH_ONLY}" | wc -l | tr -d ' ') explicit-only skills carry their guard in Codex's manifests and every named tree's frontmatter, and Cursor's and Devin's skill-roots rules name the same set for the unguarded .agents copies; every manifest names .env, STORY_LANG, INVOLVE and STORY_MAIN; Claude-only frontmatter matches port.sh claude_frontmatter and sits in .claude/skills alone"
+agents_slash_only="$(grep -F 'Explicit-only (`†`)' AGENTS.md 2>/dev/null | grep -oE '`story-[a-z-]+`' | tr -d '`' | sort -u)"
+if [[ "${agents_slash_only}" != "$(printf '%s\n' "${SLASH_ONLY}" | sort)" ]]; then
+    fail "AGENTS.md: Explicit-only (†) skills list differs from the harness policy:"
+    diff <(printf '%s\n' "${SLASH_ONLY}" | sort) <(printf '%s\n' "${agents_slash_only}") | sed 's/^/      /'
+    policy_errors=1
+fi
+(( policy_errors == 0 )) && ok "conventions, Section loading map, skills guide (en/zh), /story router, AGENTS.md, and all seven trees agree on $(printf '%s\n' "${BASE}" | wc -l | tr -d ' ') skills and $(printf '%s\n' "${SLASH_ONLY}" | wc -l | tr -d ' ') explicit-only skills; Claude-only frontmatter matches port.sh --print-claude-frontmatter"
 
-# A plain (unquoted) YAML scalar cannot hold ': ' or end in ':', which makes a
-# strict parser reject the whole block, so a harness that parses strictly drops
-# the skill's name and routing description; ' #' starts a comment, which
-# silently truncates the value. Write an em dash for the colon, or quote the
-# value. The closing line and CRLF endings are read as frontmatter_has_line reads
-# them.
+# Validate YAML frontmatter values: no plain (unquoted) scalar with ': ', ' #', or trailing ':'.
 yaml_errors=0
 while IFS= read -r file; do
     while IFS= read -r bad; do
@@ -267,21 +303,7 @@ done < <(find .agents .agy .claude .codex .cursor .devin .dsh .kimi-code .pi .qw
     -not -path '*/node_modules/*' 2>/dev/null | sort)
 (( yaml_errors == 0 )) && ok "no plain (unquoted) skill, command, prompt, or rule frontmatter value holds ': ' or ' #' or ends in ':'"
 
-# Skills and hooks cite the conventions by section number (every provenance hook
-# cites "section 7", every memory hook "section 10"), so the numbered headings
-# are pinned: renumbering one means re-auditing each §n and "section n" citation
-# first. §11 (harness adapters) is the only section allowed to name a harness, a
-# hook event, or a harness-private key, and it opens by saying so; everything
-# before it is the shared contract each harness implements. HARNESS_WORDS bans,
-# before §11, the harness names, every hook event §11 names, the skill-policy
-# keys (`allow_implicit_invocation`, `disable-model-invocation`, `openai.yaml`),
-# the `hooks.json` and `settings.json` registration files, and the harness-only
-# skill spellings `$story-<name>` and `/skill:story-<name>`; other harness-private
-# paths and config keys are caught only through the harness name beside them.
-# It deliberately leaves out `argument-hint`: §7 names that field as the skill's
-# shared usage hint, not as one harness's key. The prose skills cite §5's
-# human-writing contract, which absorbed the retired writing guide.
-section 'Workflow conventions: sections, adapter boundary, human-writing contract'
+section 'Workflow conventions: sections, loading map, adapter boundary, human-writing contract'
 conv_errors=0
 CONV_HEADINGS=(
     '1. Sources of truth'
@@ -302,6 +324,10 @@ if [[ "${actual_headings}" != "$(printf '%s\n' "${CONV_HEADINGS[@]}")" ]]; then
     diff <(printf '%s\n' "${CONV_HEADINGS[@]}") <(printf '%s\n' "${actual_headings}") | sed 's/^/      /'
     conv_errors=1
 fi
+grep -qxF '### Section loading map' "${CONVENTIONS}" || {
+    fail "${CONVENTIONS}: missing '### Section loading map' header"
+    conv_errors=1
+}
 for pinned in '5|Human-writing contract' '8|Completion handoff' '8|Goal runs' '11|Invocation and tags' '11|Hooks and model provenance'; do
     if ! awk -v want="${pinned}" '
         /^## [0-9]+\. / { n = $2; sub(/\.$/, "", n) }
@@ -334,7 +360,7 @@ for root in "${ROOTS[@]}"; do
         }
     done
 done
-(( conv_errors == 0 )) && ok "conventions keep their ${#CONV_HEADINGS[@]} numbered sections; only §11 names a harness; ${#HUMAN_WRITING_SKILLS[@]} prose skills cite the §5 human-writing contract in every tree"
+(( conv_errors == 0 )) && ok "conventions keep their ${#CONV_HEADINGS[@]} numbered sections + Section loading map; only §11 names a harness; ${#HUMAN_WRITING_SKILLS[@]} prose skills cite §5 in every tree"
 
 section 'Completion handoff contract'
 handoff_errors=0
@@ -365,15 +391,6 @@ if ! grep -qF 'recommendation, not authorization' docs/mds/story-workflow/writin
 fi
 (( handoff_errors == 0 )) && ok 'every workflow step reports one localized next action without expanding authorization'
 
-# /story-auto is the one standing authorization for a multi-step run, and STORY
-# bounds it more tightly than STAR's /star-auto does: it starts only unmarked
-# skills, so the six † skills keep their author-typed-only rule; it never
-# writes evidence, degree facts, or received feedback, never declares a deposit
-# ready, never commits, and never waits on green lint. The procedure has to say
-# so, name every † skill the roster marks, and stay free of the STAR grant
-# machinery (a subagent that runs a † skill, stop= lines, the unattended Git
-# flow, launch markers, model tiers), so a later STAR sync cannot bring it back
-# unnoticed. The conventions, AGENTS.md and both router halves carry the grant.
 section 'Goal run grant (/story-auto)'
 auto_errors=0
 AUTO_PROCEDURE=".agents/commands/story-auto.md"
@@ -409,9 +426,6 @@ else
             auto_errors=1
         fi
     done
-    # The never-list names the † skills on one line; it must name exactly the
-    # roster's explicit-only set, so a skill that gains or loses its † changes
-    # what a goal run may start only through a visible edit here.
     never_line="$(grep -m1 '^- start a skill marked †:' "${AUTO_PROCEDURE}")"
     never_named="$(grep -oE '`story-[a-z-]+`' <<< "${never_line}" | tr -d '`' | sort)"
     if [[ "${never_named}" != "$(printf '%s\n' "${SLASH_ONLY}" | sort)" ]]; then
@@ -422,8 +436,6 @@ else
 fi
 for path in "${AUTO_ENTRIES[@]}"; do
     [[ -f "${path}" ]] || continue
-    # The words are matched in any case; the model-tier keys only exactly, so
-    # STORY's own story_model_id provenance hook is never read as a tier key.
     leaks="$( { grep -niE 'subagent|stop=|auto=unattended|\.await|squash|worktree|tier=' "${path}"; \
                 grep -nE '(STAR|STORY)_[A-Z]+_MODEL' "${path}"; } | sort -t: -k1,1n -u)"
     if [[ -n "${leaks}" ]]; then
@@ -440,19 +452,13 @@ if ! grep -qF '(../../../.agents/commands/story-auto.md)' "${CONVENTIONS}"; then
     fail "${CONVENTIONS}: §8 Goal runs does not link the procedure"
     auto_errors=1
 fi
-# AGENTS.md is read by every harness, so it names the goal run without any
-# one harness's spelling (`/story-auto` as a slash command, `$story-auto` in Codex); the shared
-# router is a front door whose wrappers respell its slash form.
 if ! grep -qF '`story-auto <goal>`' AGENTS.md || grep -qF '/story-auto' AGENTS.md; then
     fail 'AGENTS.md must name `story-auto <goal>`, harness-neutrally, as the one standing authorization'
     auto_errors=1
 fi
-grep -qF '`/story-auto <goal>`' .agents/commands/story.md || { fail '.agents/commands/story.md does not name /story-auto as the one standing authorization'; auto_errors=1; }
+grep -qF 'story-auto <goal>' .agents/commands/story.md || { fail '.agents/commands/story.md does not name story-auto as the one standing authorization'; auto_errors=1; }
 (( auto_errors == 0 )) && ok "/story-auto is bounded: it never starts the $(printf '%s\n' "${SLASH_ONLY}" | wc -l | tr -d ' ') explicit-only skills, keeps evidence, degree facts, feedback, deposit and git out of reach, and carries no STAR grant machinery"
 
-# Codex gets the generic router through one plugin owned entirely by .codex.
-# .agents exposes only the marketplace file the host discovers; linking the
-# directory would leak every Codex-private plugin into a shared namespace.
 section 'Codex STORY plugin layout'
 plugin_errors=0
 MARKETPLACE=".codex/plugins/marketplace.json"
@@ -475,8 +481,9 @@ fi
 skill_file="${PLUGIN_ROOT}/skills/story/SKILL.md"
 if [[ ! -f "${skill_file}" ]] || \
    ! frontmatter_has_line "${skill_file}" "name: story" || \
-   ! grep -qF '.agents/commands/story.md' "${skill_file}"; then
-    fail "${skill_file} is not a wrapper around the shared router"
+   ! grep -qF '.agents/commands/story.md' "${skill_file}" || \
+   ! grep -qF 'STORY_LANG' "${skill_file}"; then
+    fail "${skill_file} is not a wrapper around the shared router (or lacks STORY_LANG guidance)"
     plugin_errors=1
 fi
 if [[ ! -s "${PLUGIN_ROOT}/assets/icon.png" ]] || \
@@ -484,8 +491,6 @@ if [[ ! -s "${PLUGIN_ROOT}/assets/icon.png" ]] || \
     fail "${PLUGIN_ROOT} lacks its icon or explicit-only invocation policy"
     plugin_errors=1
 fi
-# $story-auto rides the same plugin: an explicit-only skill wrapping the shared
-# .agents/commands/story-auto.md procedure. It is English only, like the router.
 AUTO_SKILL="${PLUGIN_ROOT}/skills/story-auto/SKILL.md"
 if [[ ! -f "${AUTO_SKILL}" ]] || \
    ! frontmatter_has_line "${AUTO_SKILL}" 'name: story-auto' || \
@@ -513,8 +518,9 @@ skill_file="${KIMI_PLUGIN_ROOT}/skills/story/SKILL.md"
 if [[ ! -f "${skill_file}" ]] || \
    ! frontmatter_has_line "${skill_file}" 'name: story' || \
    ! frontmatter_has_line "${skill_file}" 'disableModelInvocation: true' || \
-   ! grep -qF '.agents/commands/story.md' "${skill_file}"; then
-    fail "${skill_file} is not an explicit-only wrapper around the shared router"
+   ! grep -qF '.agents/commands/story.md' "${skill_file}" || \
+   ! grep -qF 'STORY_LANG' "${skill_file}"; then
+    fail "${skill_file} is not an explicit-only wrapper around the shared router (or lacks STORY_LANG guidance)"
     router_entry_errors=1
 fi
 
@@ -529,6 +535,9 @@ if [[ ! -f "${DSH_COMMAND_ROOT}/lib/index.js" ]] || \
    ! grep -qF 'story-flow-status' "${DSH_COMMAND_ROOT}/lib/index.js"; then
     fail 'DSH /story command does not delegate to the shared router'
     router_entry_errors=1
+fi
+if command -v node >/dev/null 2>&1; then
+    node --check "${DSH_COMMAND_ROOT}/lib/index.js" || { fail "node --check failed on ${DSH_COMMAND_ROOT}/lib/index.js"; router_entry_errors=1; }
 fi
 if [[ ! -f "${DSH_COMMAND_ROOT}/cordis.patch.yml" ]] || \
    ! grep -qE '^[[:space:]]*- id: story[[:space:]]*$' "${DSH_COMMAND_ROOT}/cordis.patch.yml" || \
@@ -556,10 +565,6 @@ if ! grep -qF 'name: "story-auto",' "${DSH_COMMAND_ROOT}/lib/index.js" || \
     fail "${DSH_COMMAND_ROOT} does not also register /story-auto forwarding to the shared goal-run procedure (or drops its † rule)"
     router_entry_errors=1
 fi
-# The shared files print `/story-<name>`, which is no DSH command: every DSH
-# follow-up respells it as `/skill:story-<name>`, as the Kimi and Codex wrappers do,
-# except `/story-auto`, which this package registers as a command and no DSH skill
-# backs, so respelling it would print a command DSH does not have.
 if [[ "$(grep -cF '${spelling}' "${DSH_COMMAND_ROOT}/lib/index.js")" != 4 ]] || \
    ! grep -qF "a skill's command is \`/skill:story-<name> <argument>\` wherever the shared file writes \`/story-<name> <argument>\`, except \`/story-auto <goal>\`, which DSH registers as a command" "${DSH_COMMAND_ROOT}/lib/index.js"; then
     fail "${DSH_COMMAND_ROOT}/lib/index.js: each of its four follow-ups must respell /story-<name> as /skill:story-<name>, leaving the registered /story-auto command as written"
@@ -567,7 +572,7 @@ if [[ "$(grep -cF '${spelling}' "${DSH_COMMAND_ROOT}/lib/index.js")" != 4 ]] || 
 fi
 (( router_entry_errors == 0 )) && ok 'Kimi and DSH expose explicit /story and /story-auto front doors backed by the shared router and goal-run procedure'
 
-section 'Router deployment and documentation'
+section 'Router deployment, documentation, and CHANGELOG.md'
 deployment_errors=0
 for router_tree in ".codex/plugins" ".dsh/commands" ".kimi-code/plugins" ".agy/skills" ".devin/skills" ".devin/rules"; do
     if [[ "$(grep -Fxc "        \"${router_tree}\"" execs/update.sh)" -ne 2 ]]; then
@@ -585,7 +590,15 @@ if ! grep -qF 'if is_optional_path "${tree}"; then' execs/update.sh; then
     fail "execs/update.sh --adopt does not skip router packages absent from an older ref"
     deployment_errors=1
 fi
+if [[ ! -f CHANGELOG.md ]] || ! grep -Eq '[0-9]{4}-[0-9]{2}-[0-9]{2}' CHANGELOG.md; then
+    fail 'CHANGELOG.md is missing or carries no dated release entries'
+    deployment_errors=1
+fi
 for readme in README.md README.zh-CN.md; do
+    if ! grep -qF 'CHANGELOG.md' "${readme}"; then
+        fail "${readme} does not link to CHANGELOG.md"
+        deployment_errors=1
+    fi
     for command in \
         'codex plugin marketplace add .' \
         'codex plugin add story@story' \
@@ -617,26 +630,9 @@ for readme in README.md README.zh-CN.md; do
         fi
     done
 done
-# The change log ships in both READMEs, entry for entry: a dated entry in one
-# and not the other is a pair that drifted.
-changelog_dates() { # $1 = README, $2 = its change-log heading
-    # Bytewise: macOS awk compares strings by locale collation, under which
-    # every CJK heading can compare equal to '## 更新日志'.
-    LC_ALL=C awk -v heading="$2" '
-        $0 == heading { inside = 1; next }
-        inside && /^## / { exit }
-        inside && /^- \*\*/ && match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) { print substr($0, RSTART, RLENGTH) }
-    ' "$1"
-}
-changelog_en="$(changelog_dates README.md '## Change log')"
-changelog_zh="$(changelog_dates README.zh-CN.md '## 更新日志')"
-if [[ -z "${changelog_en}" || "${changelog_en}" != "${changelog_zh}" ]]; then
-    fail "README.md and README.zh-CN.md do not carry the same dated change-log entries: en [${changelog_en//$'\n'/ }], zh [${changelog_zh//$'\n'/ }]"
-    deployment_errors=1
-fi
-(( deployment_errors == 0 )) && ok 'all router packages update by harness, tolerate older refs, and share one setup template; both READMEs carry the same change log'
+(( deployment_errors == 0 )) && ok 'all router packages update by harness, tolerate older refs, and share one setup template; CHANGELOG.md carries dated entries and is linked from both READMEs'
 
-section 'Harness entry points, hooks, and configuration'
+section 'Harness entry points, shared hook cores, and all-9-harness configurations'
 harness_errors=0
 for path in \
     .agents/commands/story.md \
@@ -666,9 +662,6 @@ for wrapper in \
         harness_errors=1
     fi
 done
-# /story-auto ships the same way: four wrappers over the shared goal-run
-# procedure, each repeating that a † skill is never started. The Claude one is
-# user-only, so the model cannot grant itself a multi-step run by invoking it.
 for wrapper in \
     .claude/commands/story-auto.md \
     .cursor/commands/story-auto.md \
@@ -686,6 +679,9 @@ if [[ -f .claude/commands/story-auto.md ]] && \
     fail '.claude/commands/story-auto.md must stay user-only (disable-model-invocation: true)'
     harness_errors=1
 fi
+for qcmd in .qwen/commands/story.md .qwen/commands/story-auto.md; do
+    frontmatter_has_key "${qcmd}" 'argument-hint' || { fail "${qcmd} lacks argument-hint"; harness_errors=1; }
+done
 while IFS= read -r skill; do
     prompt=".pi/prompts/${skill}.md"
     if [[ ! -f "${prompt}" ]]; then
@@ -702,6 +698,12 @@ for cfg in .claude/settings.json .codex/hooks.json .cursor/hooks.json .dsh/hooks
     python3 -m json.tool "${cfg}" >/dev/null 2>&1 || { fail "invalid JSON: ${cfg}"; harness_errors=1; }
 done
 
+# Shared hook cores and cross-skill scripts under .agents/scripts/.
+for core in json.awk json.sh commit_guard.sh memory_index.sh involve_common.sh bash_gate.sh rekey.sh refs.sh; do
+    [[ -f ".agents/scripts/${core}" ]] || { fail "missing shared script: .agents/scripts/${core}"; harness_errors=1; }
+done
+
+# Verify all hook executables exist and source their shared cores.
 for root in .claude/hooks .codex/hooks .qwen/hooks .agy/hooks .devin/hooks; do
     for hook in story_commit_guard.sh story_involve_gate.sh story_memory.sh story_model_id.sh; do
         [[ -x "${root}/${hook}" ]] || { fail "missing or non-executable ${root}/${hook}"; harness_errors=1; }
@@ -715,102 +717,181 @@ done
 for hook in story_commit_guard.sh story_memory.sh story_model_id.sh; do
     [[ -x ".pi/extensions/story-hooks/${hook}" ]] || { fail "missing or non-executable .pi/extensions/story-hooks/${hook}"; harness_errors=1; }
 done
-[[ -f .pi/extensions/story-hooks/index.ts ]] || { fail 'missing Pi session-context extension'; harness_errors=1; }
-# Pi has no registration file: its extension is the registration, and it must
-# hand the bash tool's command to the guard, or the guard never runs there.
-if ! grep -qF '"tool_call"' .pi/extensions/story-hooks/index.ts || \
-   ! grep -qF 'story_commit_guard.sh' .pi/extensions/story-hooks/index.ts; then
-    fail 'the Pi extension does not wire story_commit_guard.sh to its tool_call event'
-    harness_errors=1
-fi
-[[ -x .dsh/hooks/install.sh && -x .kimi-code/hooks/install.sh ]] || { fail 'DSH or Kimi global hook installer is not executable'; harness_errors=1; }
-[[ -f .dsh/cordis.patch.yml ]] || { fail 'missing DSH composition patch'; harness_errors=1; }
-
-# The commit guard's rule core is hand-synced across the nine harness copies;
-# existence checks alone let a rule added to one tree drift out of the others,
-# so the marker-delimited core must stay byte-identical to the .claude copy.
-GUARD_MARKER='^# ==== STORY shared guard core'
-GUARD_REF="$(awk "/${GUARD_MARKER}/{p=1} p" .claude/hooks/story_commit_guard.sh)"
-if [[ -z "${GUARD_REF}" ]]; then
-    fail '.claude/hooks/story_commit_guard.sh lacks the shared-guard-core marker'
-    harness_errors=1
-else
-    for root in .codex/hooks .cursor/hooks .dsh/hooks .kimi-code/hooks .pi/extensions/story-hooks .qwen/hooks \
-                .agy/hooks .devin/hooks; do
-        if [[ "$(awk "/${GUARD_MARKER}/{p=1} p" "${root}/story_commit_guard.sh" 2>/dev/null)" != "${GUARD_REF}" ]]; then
-            fail "${root}/story_commit_guard.sh shared guard core differs from the .claude copy"
-            harness_errors=1
-        fi
-    done
-fi
-
-# Every involve gate must refuse to auto-allow a path with a `..` component:
-# the root-prefix containment check is textual, and this hardening once lived
-# only in the Codex port.
-for gate in .claude/hooks/story_involve_gate.sh .codex/hooks/story_involve_gate.sh .qwen/hooks/story_involve_gate.sh \
-            .agy/hooks/story_involve_gate.sh .devin/hooks/story_involve_gate.sh; do
-    if ! grep -Eq 'path_ok|\*/\.\.' "${gate}"; then
-        fail "${gate} lacks the dot-dot traversal rejection"
-        harness_errors=1
-    fi
+for root in .agy/hooks .claude/hooks .codex/hooks .cursor/hooks .devin/hooks .dsh/hooks .kimi-code/hooks .pi/extensions/story-hooks .qwen/hooks; do
+    grep -qF 'commit_guard.sh' "${root}/story_commit_guard.sh" || { fail "${root}/story_commit_guard.sh does not source .agents/scripts/commit_guard.sh"; harness_errors=1; }
+    grep -qF 'memory_index.sh' "${root}/story_memory.sh" || { fail "${root}/story_memory.sh does not source .agents/scripts/memory_index.sh"; harness_errors=1; }
 done
-
-# Claude Code (and Devin below) answer their shell prompt at low (story_bash_gate.sh);
-# Claude's two gates take the level from the shared resolver, which reads the involve=
-# token of the session's latest STORY command. The settings ship allow rules for the
-# read-only model-id resolver the provenance line hands a skill — its injected
-# path is relative so a committed rule can match it — and for story-flow-status's
-# read-only collector.
-for hook in story_bash_gate.sh story_involve_level.sh; do
-    [[ -x ".claude/hooks/${hook}" ]] || { fail "missing or non-executable .claude/hooks/${hook}"; harness_errors=1; }
+for gate in .claude/hooks/story_bash_gate.sh .devin/hooks/story_bash_gate.sh; do
+    [[ -x "${gate}" ]] || { fail "missing or non-executable ${gate}"; harness_errors=1; }
+    grep -qF 'bash_gate.sh' "${gate}" || { fail "${gate} does not source .agents/scripts/bash_gate.sh"; harness_errors=1; }
 done
-grep -qF '.claude/hooks/story_bash_gate.sh' .claude/settings.json || \
-    { fail '.claude/settings.json does not register story_bash_gate.sh'; harness_errors=1; }
+for gate in .agy/hooks/story_involve_gate.sh .claude/hooks/story_involve_gate.sh .codex/hooks/story_involve_gate.sh .devin/hooks/story_involve_gate.sh .qwen/hooks/story_involve_gate.sh; do
+    grep -qF 'involve_common.sh' "${gate}" || { fail "${gate} does not source .agents/scripts/involve_common.sh"; harness_errors=1; }
+    grep -qF 'story_involve_path_ok' "${gate}" || { fail "${gate} does not validate paths via story_involve_path_ok"; harness_errors=1; }
+done
+[[ -x .claude/hooks/story_involve_level.sh ]] || { fail 'missing or non-executable .claude/hooks/story_involve_level.sh'; harness_errors=1; }
+grep -qF 'involve_common.sh' .claude/hooks/story_involve_level.sh || { fail '.claude/hooks/story_involve_level.sh does not source .agents/scripts/involve_common.sh'; harness_errors=1; }
 for gate in .claude/hooks/story_bash_gate.sh .claude/hooks/story_involve_gate.sh; do
     grep -qF 'story_involve_level.sh' "${gate}" || { fail "${gate} does not take its level from story_involve_level.sh"; harness_errors=1; }
 done
-for rule in \
-    'Bash(bash .claude/hooks/story_model_id.sh --resolve:*)' \
-    'Bash(bash .claude/skills/story-flow-status/scripts/scan.sh)' \
-    'Bash(bash .claude/skills/story-flow-status/scripts/scan.sh:*)'; do
-    python3 -c 'import json, sys; sys.exit(sys.argv[2] not in json.load(open(sys.argv[1])).get("permissions", {}).get("allow", []))' \
-        .claude/settings.json "${rule}" || { fail ".claude/settings.json does not allow ${rule}"; harness_errors=1; }
-done
-grep -qF 'self=".claude/hooks/story_model_id.sh"' .claude/hooks/story_model_id.sh || \
-    { fail '.claude/hooks/story_model_id.sh injects a path its allow rule cannot match'; harness_errors=1; }
-# Who is asked, and which model is recorded, are behavior a grep cannot pin, so
-# the gates and resolvers run against fixtures.
-if ! bash .github/scripts/test_hooks.sh; then
-    fail 'a gate or provenance hook no longer behaves as its fixtures require'
-    harness_errors=1
-fi
-# The same hooks across all nine harnesses, Antigravity and Devin included, with
-# jq and Python blocked: payloads go through .agents/scripts/json.sh alone.
-if ! bash .github/scripts/test_harness_hooks.sh >/dev/null; then
-    fail 'a harness hook needs jq or Python, or decides differently from the others'
+grep -qF 'self=".claude/hooks/story_model_id.sh"' .claude/hooks/story_model_id.sh || { fail '.claude/hooks/story_model_id.sh injects a path its allow rule cannot match'; harness_errors=1; }
+[[ -x .dsh/hooks/install.sh && -x .kimi-code/hooks/install.sh ]] || { fail 'DSH or Kimi global hook installer is not executable'; harness_errors=1; }
+
+# Deep structural validation of ALL 9 harness registrations & settings.
+if ! python3 - <<'PYCHECK'
+import json, sys
+
+errs = []
+def req(cond, msg):
+    if not cond:
+        errs.append(msg)
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+# 1. Antigravity (.agents/hooks.json + .agents/skills.json)
+agy = load(".agents/hooks.json")
+ss_cmds = [h.get("command", "") for h in agy.get("story-session-init", {}).get("SessionStart", [])]
+req(any("../.agy/hooks/story_model_id.sh" in c for c in ss_cmds), ".agents/hooks.json missing story_model_id.sh in SessionStart")
+req(any("../.agy/hooks/story_memory.sh" in c for c in ss_cmds), ".agents/hooks.json missing story_memory.sh in SessionStart")
+cg_groups = agy.get("story-commit-guard", {}).get("PreToolUse", [])
+req(any(g.get("matcher") == "run_command" and any("../.agy/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cg_groups),
+    ".agents/hooks.json missing run_command matcher for story_commit_guard.sh")
+ig_groups = agy.get("story-involve-gate", {}).get("PreToolUse", [])
+req(any(g.get("matcher") == "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content"
+        and any("../.agy/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in ig_groups),
+    ".agents/hooks.json missing CLI+IDE file matcher for story_involve_gate.sh")
+agy_skills = load(".agents/skills.json")
+req(any(".agy/skills" in str(v) for v in (agy_skills if isinstance(agy_skills, list) else agy_skills.values())),
+    ".agents/skills.json does not register .agy/skills")
+
+# 2. Claude Code (.claude/settings.json)
+cl = load(".claude/settings.json")
+cl_allow = cl.get("permissions", {}).get("allow", [])
+for rule in [
+    "Bash(bash .claude/hooks/story_model_id.sh --resolve:*)",
+    "Bash(bash .claude/skills/story-flow-status/scripts/scan.sh)",
+    "Bash(bash .claude/skills/story-flow-status/scripts/scan.sh:*)",
+]:
+    req(rule in cl_allow, f".claude/settings.json permissions.allow missing: {rule}")
+cl_pre = cl.get("hooks", {}).get("PreToolUse", [])
+cl_ss = cl.get("hooks", {}).get("SessionStart", [])
+req(any(g.get("matcher") == "Edit|Write|NotebookEdit" and any(".claude/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cl_pre),
+    ".claude/settings.json missing story_involve_gate.sh")
+req(any(g.get("matcher") == "Bash" and any(".claude/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cl_pre),
+    ".claude/settings.json missing story_commit_guard.sh")
+req(any(g.get("matcher") == "Bash" and any(".claude/hooks/story_bash_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cl_pre),
+    ".claude/settings.json missing story_bash_gate.sh")
+cl_ss_cmds = [h.get("command", "") for g in cl_ss for h in g.get("hooks", [])]
+req(any(".claude/hooks/story_model_id.sh" in c for c in cl_ss_cmds), ".claude/settings.json missing story_model_id.sh")
+req(any(".claude/hooks/story_memory.sh" in c for c in cl_ss_cmds), ".claude/settings.json missing story_memory.sh")
+
+# 3. Codex (.codex/hooks.json) — both SessionStart hooks must be in un-matched group(s) so /clear fires both
+cx = load(".codex/hooks.json").get("hooks", {})
+req(any(g.get("matcher") == "Bash" and any(".codex/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cx.get("PreToolUse", [])),
+    ".codex/hooks.json missing Bash story_commit_guard.sh")
+req(any(g.get("matcher") == "apply_patch" and any(".codex/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cx.get("PermissionRequest", [])),
+    ".codex/hooks.json missing apply_patch story_involve_gate.sh")
+cx_unmatched_ss = [h.get("command", "") for g in cx.get("SessionStart", []) if not g.get("matcher") for h in g.get("hooks", [])]
+req(any(".codex/hooks/story_model_id.sh" in c for c in cx_unmatched_ss), ".codex/hooks.json must register story_model_id.sh in an un-matched SessionStart group")
+req(any(".codex/hooks/story_memory.sh" in c for c in cx_unmatched_ss), ".codex/hooks.json must register story_memory.sh in an un-matched SessionStart group")
+
+# 4. Cursor (.cursor/hooks.json)
+cu = load(".cursor/hooks.json").get("hooks", {})
+req(any("story_commit_guard.sh" in h.get("command", "") for h in cu.get("beforeShellExecution", [])), ".cursor/hooks.json missing story_commit_guard.sh")
+req(any("story_model_id.sh" in h.get("command", "") for h in cu.get("sessionStart", [])), ".cursor/hooks.json missing story_model_id.sh")
+req(any("story_memory.sh" in h.get("command", "") for h in cu.get("sessionStart", [])), ".cursor/hooks.json missing story_memory.sh")
+
+# 5. Devin (.devin/hooks.v1.json + .devin/config.json)
+dv = load(".devin/hooks.v1.json")
+dv_pre = dv.get("PreToolUse", [])
+dv_ss_cmds = [h.get("command", "") for g in dv.get("SessionStart", []) for h in g.get("hooks", [])]
+req(any(g.get("matcher") == "^exec$" and any(".devin/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
+    ".devin/hooks.v1.json missing ^exec$ story_commit_guard.sh")
+req(any(g.get("matcher") == "^exec$" and any(".devin/hooks/story_bash_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
+    ".devin/hooks.v1.json missing ^exec$ story_bash_gate.sh")
+req(any(g.get("matcher") == "^(edit|write|notebook_edit)$" and any(".devin/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
+    ".devin/hooks.v1.json missing anchored edit matcher for story_involve_gate.sh")
+req(any(".devin/hooks/story_model_id.sh" in c for c in dv_ss_cmds), ".devin/hooks.v1.json missing story_model_id.sh")
+req(any(".devin/hooks/story_memory.sh" in c for c in dv_ss_cmds), ".devin/hooks.v1.json missing story_memory.sh")
+dv_cfg = load(".devin/config.json")
+for k in ("claude", "codex", "cursor"):
+    req(dv_cfg.get("imports", dv_cfg).get(k) is False or any(isinstance(v, dict) and v.get(k) is False for v in dv_cfg.values()),
+        f".devin/config.json does not disable {k} import")
+
+# 6. DSH (.dsh/hooks.json)
+dsh = load(".dsh/hooks.json").get("hooks", {})
+dsh_ss_cmds = [h.get("command", "") for g in dsh.get("SessionStart", []) for h in g.get("hooks", [])]
+req(any(".dsh/hooks/story_model_id.sh" in c for c in dsh_ss_cmds), ".dsh/hooks.json missing story_model_id.sh")
+req(any(".dsh/hooks/story_memory.sh" in c for c in dsh_ss_cmds), ".dsh/hooks.json missing story_memory.sh")
+req(any(g.get("matcher") == "bash" and any(".dsh/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dsh.get("PreToolUse", [])),
+    ".dsh/hooks.json missing bash story_commit_guard.sh")
+
+# 7. Pi (.pi/settings.json)
+pi = load(".pi/settings.json")
+req("!**/.agents/skills/**" in pi.get("skills", []), ".pi/settings.json missing !**/.agents/skills/**")
+req(pi.get("enableSkillCommands") is False, ".pi/settings.json must set enableSkillCommands: false")
+
+# 8. Qwen Code (.qwen/settings.json)
+qw = load(".qwen/settings.json")
+qw_allow = qw.get("permissions", {}).get("allow", [])
+for rule in [
+    "Bash(bash .qwen/hooks/story_model_id.sh --resolve *)",
+    "Bash(bash .qwen/skills/story-flow-status/scripts/scan.sh)",
+    "Bash(bash .qwen/skills/story-flow-status/scripts/scan.sh *)",
+]:
+    req(rule in qw_allow, f".qwen/settings.json permissions.allow missing: {rule}")
+qw_pre = qw.get("hooks", {}).get("PreToolUse", [])
+qw_ss_cmds = [h.get("command", "") for g in qw.get("hooks", {}).get("SessionStart", []) for h in g.get("hooks", [])]
+req(any(g.get("matcher") == "edit|write_file|notebook_edit" and any(".qwen/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
+    ".qwen/settings.json missing story_involve_gate.sh")
+req(any(g.get("matcher") == "run_shell_command" and any(".qwen/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
+    ".qwen/settings.json missing story_commit_guard.sh")
+req(any(".qwen/hooks/story_model_id.sh" in c for c in qw_ss_cmds), ".qwen/settings.json missing story_model_id.sh")
+req(any(".qwen/hooks/story_memory.sh" in c for c in qw_ss_cmds), ".qwen/settings.json missing story_memory.sh")
+
+# 9. Kimi Code (.kimi-code/hooks.example.toml)
+try:
+    import tomllib
+    with open(".kimi-code/hooks.example.toml", "rb") as f:
+        km = tomllib.load(f)
+    km_hooks = km.get("hooks", [])
+    req(any(h.get("event") == "UserPromptSubmit" and h.get("command") == ".kimi-code/hooks/story_model_id.sh" for h in km_hooks),
+        ".kimi-code/hooks.example.toml missing UserPromptSubmit story_model_id.sh")
+    req(any(h.get("event") == "UserPromptSubmit" and h.get("command") == ".kimi-code/hooks/story_memory.sh" for h in km_hooks),
+        ".kimi-code/hooks.example.toml missing UserPromptSubmit story_memory.sh")
+    req(any(h.get("event") == "PreToolUse" and h.get("matcher") == "Bash" and h.get("command") == ".kimi-code/hooks/story_commit_guard.sh" and h.get("timeout", 0) >= 30 for h in km_hooks),
+        ".kimi-code/hooks.example.toml missing PreToolUse/Bash story_commit_guard.sh with timeout >= 30")
+except ImportError:
+    with open(".kimi-code/hooks.example.toml", encoding="utf-8") as f:
+        txt = f.read()
+    for needle in ("story_model_id.sh", "story_memory.sh", "story_commit_guard.sh", 'matcher = "Bash"'):
+        req(needle in txt, f".kimi-code/hooks.example.toml missing {needle}")
+
+if errs:
+    for e in errs:
+        print(e)
+    sys.exit(1)
+PYCHECK
+then
+    fail 'one or more harness registration configs failed structural validation'
     harness_errors=1
 fi
 
-# Antigravity and Devin read .agents/skills natively and carry no skill tree of
-# their own: their registrations, the two wrapper skills each, Devin's import
-# switches, and Devin's user-only wrapper for every slash-only skill — the set
-# the Codex manifests' allow_implicit_invocation: false marks — in both directions.
-for f in .agy/hooks/story_involve_gate.sh .devin/hooks/story_involve_gate.sh .devin/hooks/story_bash_gate.sh; do
-    [[ -x "${f}" ]] || { fail "missing or non-executable ${f}"; harness_errors=1; }
+# DSH composition patch + Pi TypeScript extension wiring.
+[[ -f .dsh/cordis.patch.yml ]] || { fail 'missing DSH composition patch'; harness_errors=1; }
+grep -qF '@deepseek-ai/dsh-hooks-claude-code' .dsh/cordis.patch.yml || { fail '.dsh/cordis.patch.yml lacks @deepseek-ai/dsh-hooks-claude-code'; harness_errors=1; }
+grep -qF './.dsh/hooks.json' .dsh/cordis.patch.yml || { fail '.dsh/cordis.patch.yml lacks ./.dsh/hooks.json'; harness_errors=1; }
+[[ -f .pi/extensions/story-hooks/index.ts ]] || { fail 'missing Pi session-context extension'; harness_errors=1; }
+for needle in '"tool_call"' 'story_commit_guard.sh' 'story_memory.sh' 'story_model_id.sh' 'ctx.cwd'; do
+    grep -qF "${needle}" .pi/extensions/story-hooks/index.ts || {
+        fail ".pi/extensions/story-hooks/index.ts missing ${needle}"
+        harness_errors=1
+    }
 done
-for hook in story_commit_guard.sh story_involve_gate.sh story_memory.sh story_model_id.sh; do
-    grep -qF "../.agy/hooks/${hook}" .agents/hooks.json || { fail ".agents/hooks.json does not register ${hook} from .agents/"; harness_errors=1; }
-    grep -qF ".devin/hooks/${hook}" .devin/hooks.v1.json || { fail ".devin/hooks.v1.json does not register ${hook}"; harness_errors=1; }
-done
-grep -qF '"matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content"' .agents/hooks.json || \
-    { fail '.agents/hooks.json does not register both CLI and IDE file tools'; harness_errors=1; }
-grep -qF '.devin/hooks/story_bash_gate.sh' .devin/hooks.v1.json || { fail '.devin/hooks.v1.json does not register story_bash_gate.sh'; harness_errors=1; }
-grep -qF '"matcher": "^exec$"' .devin/hooks.v1.json && grep -qF '"matcher": "^(edit|write|notebook_edit)$"' .devin/hooks.v1.json || \
-    { fail '.devin/hooks.v1.json matchers are not anchored'; harness_errors=1; }
-grep -qF '.agy/skills' .agents/skills.json || { fail '.agents/skills.json does not register the /story wrapper folder'; harness_errors=1; }
-for key in claude codex cursor; do
-    grep -q "\"${key}\"[[:space:]]*:[[:space:]]*false" .devin/config.json || { fail ".devin/config.json does not turn off Devin's ${key} import"; harness_errors=1; }
-done
+
+# Antigravity and Devin router wrappers + Devin explicit-only wrappers.
 devin_user_only() {
     awk '
         NR == 1 { next }
@@ -889,24 +970,17 @@ while IFS= read -r skill; do
         fi
     fi
 done <<< "${BASE}"
-(( harness_errors == 0 )) && ok 'all nine harnesses have valid entry points, registrations, and runtime hooks; every harness exposes the shared /story router and /story-auto goal run'
 
-# The nine memory hooks are hand-synced copies, one per runtime, and each builds
-# the index from the memory files' frontmatter itself. The literals they share
-# with conventions §10 are grepped: the field separator (space, middle dot, space) and
-# the aging rule (both date spellings of the 180-day cutoff, gated on the type
-# `env`). What the awk does is shown, not read: every copy runs at its own depth
-# against one fixture store (an aged `env`, an `insight` of the same date, a
-# newer `deadend`, an `env` verified today whose date is quoted, which has to
-# lead the shared block unmarked, a git-ignored legacy file with no `summary:`,
-# and a hand-kept MEMORY.md from an earlier release, which no hook reads) and has
-# to print the same index as the .claude copy, five lines with one stale mark,
-# newest first. Each copy then runs as its runtime calls it, against the
-# versioned store alone, and has to exit 0 with the index in the
-# shape its runtime reads: hookSpecificOutput.additionalContext for Claude Code,
-# Codex, Devin, DSH and Qwen Code, additional_context for Cursor,
-# injectSteps.0.systemMessage.systemMessage for Antigravity, and plain text for
-# Kimi Code and Pi, whose extension also discards the output of a non-zero exit.
+if ! bash .github/scripts/test_hooks.sh; then
+    fail 'a gate, commit-guard, or provenance hook no longer behaves as its fixtures require'
+    harness_errors=1
+fi
+if ! bash .github/scripts/test_harness_hooks.sh >/dev/null; then
+    fail 'a harness hook needs jq or Python, or decides differently from the others'
+    harness_errors=1
+fi
+(( harness_errors == 0 )) && ok 'all nine harnesses have valid entry points, registrations, shared hook cores, and passing hook suites'
+
 section 'Project memory hooks'
 memory_errors=0
 MEMORY_HOOKS=(
@@ -920,27 +994,27 @@ MEMORY_HOOKS=(
     .agy/hooks/story_memory.sh
     .devin/hooks/story_memory.sh
 )
-for f in "${MEMORY_HOOKS[@]}" "${CONVENTIONS}"; do
+for f in .agents/scripts/memory_index.sh "${CONVENTIONS}"; do
     grep -qF ' · ' "${f}" 2>/dev/null || \
         { fail "${f} no longer carries the memory index separator ' · '"; memory_errors=1; }
 done
-for f in "${MEMORY_HOOKS[@]}"; do
-    { grep -qF -- '-v-180d' "${f}" && grep -qF '180 days ago' "${f}"; } || \
-        { fail "${f} lost a spelling of the 180-day cutoff (-v-180d / '180 days ago')"; memory_errors=1; }
-    grep -qF 'f["type"] == "env"' "${f}" || \
-        { fail "${f} no longer gates the stale mark on the literal type env"; memory_errors=1; }
-done
+{ grep -qF -- '-v-180d' .agents/scripts/memory_index.sh && grep -qF '180 days ago' .agents/scripts/memory_index.sh; } || \
+    { fail '.agents/scripts/memory_index.sh lost a spelling of the 180-day cutoff (-v-180d / 180 days ago)'; memory_errors=1; }
+grep -qF 'f["type"] == "env"' .agents/scripts/memory_index.sh || \
+    { fail '.agents/scripts/memory_index.sh no longer gates the stale mark on the literal type env'; memory_errors=1; }
 grep -qF '180 days' "${CONVENTIONS}" || \
     { fail 'conventions §10 no longer states the 180-day aging window'; memory_errors=1; }
+
 memory_fixture="$(mktemp -d)"
 CLEANUP_DIRS+=("${memory_fixture}")
-mkdir -p "${memory_fixture}/.story/memory/local"
-# The hooks source the shared JSON helpers, as a real project has them.
+mkdir -p "${memory_fixture}/.story/memory/local" "${memory_fixture}/.story/memory/00_dir.md"
+ln -s /nonexistent/broken-target "${memory_fixture}/.story/memory/01_broken.md"
 mkdir -p "${memory_fixture}/.agents" && cp -R .agents/scripts "${memory_fixture}/.agents/"
 printf -- '---\ntype: env\nscope: machine:box\nsummary: biber is missing here\nverified: 2025-01-01\n---\nbody\n' > "${memory_fixture}/.story/memory/old-biber.md"
 printf -- '---\ntype: insight\nscope: milestone:proposal\nsummary: table IDs outlast row numbers\nverified: 2025-01-01\n---\nbody\n' > "${memory_fixture}/.story/memory/table-ids.md"
 printf -- '---\ntype: deadend\nscope: global\nsummary: a per-paper chapter order failed the mock examination\nverified: 2026-03-01\n---\nbody\n' > "${memory_fixture}/.story/memory/paper-order.md"
 printf -- '---\ntype: env\nscope: global\nsummary: latexmk runs xelatex here\nverified: "%s"\n---\nbody\n' "$(date +%Y-%m-%d)" > "${memory_fixture}/.story/memory/quoted-date.md"
+printf -- '---\r\ntype: insight\r\nscope: global\r\nsummary: crlf stays unlisted\r\nverified: 2026-04-01\r\n---\r\nbody\r\n' > "${memory_fixture}/.story/memory/crlf-entry.md"
 printf -- '---\ntype: pref\nscope: global\nverified: 2026-09-01\n---\n\nThe first body line stands in.\n' > "${memory_fixture}/.story/memory/local/legacy.md"
 printf -- '# Project Memory — index\n\n---\ntype: env\nscope: global\nsummary: a hand-kept line\n---\n\n- env · global · 2020-01-01 · [gone](gone.md) — a hand-kept line\n' > "${memory_fixture}/.story/memory/MEMORY.md"
 memory_reference=""
@@ -951,8 +1025,9 @@ for f in "${MEMORY_HOOKS[@]}"; do
     newest="$(sed -n '/^Shared (\.story\/memory\/):$/{n;p;q;}' <<< "${listed}")"
     if [[ "$(grep -c '^- ' <<< "${listed}")" != 5 || "$(grep -c '\[stale:' <<< "${listed}")" != 1 || \
           "${newest}" != *"[quoted-date](quoted-date.md)"* || "${newest}" == *"[stale:"* || \
-          "${listed}" != *"— The first body line stands in."* || "${listed}" == *"a hand-kept line"* ]]; then
-        fail "${f} --list does not index the fixture store (5 lines, 1 stale mark, newest shared first with a quoted date read as a date, legacy summary from the body, no MEMORY.md line):"
+          "${listed}" != *"— The first body line stands in."* || "${listed}" == *"a hand-kept line"* || \
+          "${listed}" == *"crlf stays unlisted"* ]]; then
+        fail "${f} --list does not index the fixture store (5 lines, 1 stale mark, newest shared first, legacy summary fallback, dir/broken-symlink tolerated, CRLF & MEMORY.md ignored):"
         printf '%s\n' "${listed:-<nothing>}" | sed 's/^/      /'
         memory_errors=1
     elif [[ -z "${memory_reference}" ]]; then
@@ -989,24 +1064,12 @@ sys.exit(0 if "table IDs outlast row numbers" in value else 1)' "${shape}" <<< "
     fi
 done
 rm -rf "${memory_fixture}"
-(( memory_errors == 0 )) && ok "all ${#MEMORY_HOOKS[@]} memory hooks build the same index from the files' frontmatter, newest first, mark an aged env stale, and exit 0 with it in the shape their runtime reads"
+(( memory_errors == 0 )) && ok "all ${#MEMORY_HOOKS[@]} memory hooks build the same index from .agents/scripts/memory_index.sh (tolerating dirs/broken symlinks, ignoring CRLF, marking aged env stale)"
 
-# STORY is the template every thesis starts from: a clone or the GitHub template
-# copies .story/memory/ as it stands, so a memory about developing STORY would
-# arrive in every thesis as a fact about that thesis. Upstream's own memories
-# live under the git-ignored .story/memory/local/ whatever their scope
-# (CONTRIBUTING), and this holds what would ship there to the .gitkeep the
-# template tracks: tracked or new files, less what is deleted or ignored, as the
-# update fixture computes its upstream. A thesis that kept .github/ versions its
-# own memories, so the check runs only where the repository is upstream: the
-# GitHub Actions repository (a pull request from a fork runs as its base), else
-# the origin remote.
+# Upstream template memory cleanliness check (applies in the STORY template repo
+# and forks alike, detected via .github/scripts/port.sh).
 section 'Upstream memory store ships as its template'
-upstream_id="${GITHUB_REPOSITORY:-$(git config --get remote.origin.url 2>/dev/null || true)}"
-if [[ "${upstream_id}" =~ (^|[/:])wanghao9610/STORY(\.git)?/?$ ]]; then
-    # NUL-delimited, as the update fixture reads it: without -z, git quotes a
-    # name outside printable ASCII (a Chinese slug, say), the existence test
-    # then misses the quoted string, and the file slips past the check.
+if [[ -f .github/scripts/port.sh ]]; then
     shipped_memory="$(git ls-files -z --cached --others --exclude-standard -- .story/memory | while IFS= read -r -d '' rel; do
         [[ -e "${rel}" || -L "${rel}" ]] && printf '%s\n' "${rel}"
     done)"
@@ -1017,12 +1080,9 @@ if [[ "${upstream_id}" =~ (^|[/:])wanghao9610/STORY(\.git)?/?$ ]]; then
         diff <(printf '%s\n' '.story/memory/.gitkeep') <(printf '%s\n' "${shipped_memory}") | sed 's/^/      /'
     fi
 else
-    ok "skipped outside the upstream repository (${upstream_id:-no origin remote}): a thesis versions its own memories"
+    ok 'skipped outside the STORY template repository: a thesis versions its own memories'
 fi
 
-# Cursor reads AGENTS.md only through its rule file, which repeats the AGENTS.md
-# body under four lines of rule frontmatter and a blank line; any other
-# difference is drift. A new frontmatter key there moves the tail -n +6 offset.
 section 'Cursor rule mirrors AGENTS.md'
 CURSOR_RULE=".cursor/rules/agent-instructions.mdc"
 if diff AGENTS.md <(tail -n +6 "${CURSOR_RULE}") >/dev/null; then
@@ -1032,14 +1092,6 @@ else
     diff AGENTS.md <(tail -n +6 "${CURSOR_RULE}") | sed 's/^/      /'
 fi
 
-# Instructions and the workflow conventions are English only: a run in Chinese follows
-# them and replies in Chinese. A Chinese edition ships only where a person or a
-# run reads it, and each one is listed here with its English original. Anything
-# else in Chinese is a twin STORY dropped, and it must not come back. The walk
-# prunes what a thesis owns rather than STORY (notes, miles, tasks, the
-# evidence store, and the memory store, versioned and machine-local alike),
-# where a thesis may keep twins of its own from an earlier release. Upstream's
-# own store is held to its .gitkeep above.
 section 'Chinese editions'
 markdown_errors=0
 ZH_PAIRS=(
@@ -1062,17 +1114,12 @@ while IFS= read -r path; do
     fi
 done < <(find . \( -path './.git' -o -path './wkdrs' -o -path './notes' -o -path './miles' -o -path './tasks' -o -path './mates' -o -path './.story/memory' \) -prune \
     -o \( -type f -o -type l \) \( -name '*.zh-CN.md' -o -name '*_zh.md' \) -print | sort)
-# By name and with no -type test, so a dangling link left by a hand-deleted
-# target is caught too: SKILL.md is the only manifest in every tree and plugin.
 while IFS= read -r path; do
     fail "${path}: SKILL.md has no Chinese edition; a Chinese run reads SKILL.md and replies in Chinese"
     markdown_errors=1
 done < <(find "${ROOTS[@]}" .agy/skills .codex/skills .codex/plugins .devin/skills .kimi-code/plugins -name SKILL_zh.md | sort)
-(( markdown_errors == 0 )) && ok "${#ZH_PAIRS[@]} en/zh pairs ship; no other Chinese edition or SKILL_zh.md is present"
-# The three specs folded into the conventions (§5, §7 with §11, §10) stay
-# folded: none ships again, by name and with no -type test so a dangling link
-# is caught too, and no shipped file may point at one by path. This script
-# names them to reject them; a thesis's own records are skipped.
+(( markdown_errors == 0 )) && ok "${#ZH_PAIRS[@]} en/zh pairs ship; no other Chinese edition or SKILL_zh.md is present (CHANGELOG.md is English-only)"
+
 spec_errors=0
 for spec in human-writing-guide memory_spec model_id_spec; do
     spec_path="docs/mds/story-workflow/${spec}.md"
@@ -1092,13 +1139,12 @@ if [[ -n "${spec_links}" ]]; then
 else
     ok 'no file points at the retired human-writing guide, memory spec, or model-id spec'
 fi
-# What an update installs and keeps is behavior, not text a grep can pin, so
-# the updater is run against a fixture thesis.
+
 if ! bash .github/scripts/test_update.sh; then
     fail 'execs/update.sh no longer installs what upstream ships or keeps the thesis'"'"'s own files'
 fi
 
-section 'Scripts and repository layout'
+section 'Scripts, runtime suites, and repository layout'
 script_errors=0
 while IFS= read -r script; do
     bash -n "${script}" || { fail "bash syntax: ${script}"; script_errors=1; }
@@ -1107,10 +1153,17 @@ bash -n .github/hooks/pre-push || { fail 'bash syntax: .github/hooks/pre-push'; 
 for script in execs/run.sh execs/update.sh execs/scpts/import.sh execs/scpts/lint.sh execs/scpts/fmt.sh .github/scripts/port.sh .github/hooks/pre-push; do
     [[ -x "${script}" ]] || { fail "non-executable entrypoint: ${script}"; script_errors=1; }
 done
-(( script_errors == 0 )) && ok 'shell scripts parse and managed entrypoints are executable'
+scpts_actual="$(find execs/scpts -mindepth 1 -maxdepth 1 -type f -exec basename {} \; | sort | tr '\n' ' ')"
+if [[ "${scpts_actual}" != "fmt.sh import.sh inputs.sh lint.sh " ]]; then
+    fail "execs/scpts/ must contain strictly the 4 scripts (fmt.sh import.sh inputs.sh lint.sh), found: ${scpts_actual}"
+    script_errors=1
+fi
+grep -qF 'inputs.sh' execs/scpts/lint.sh || { fail 'execs/scpts/lint.sh does not source execs/scpts/inputs.sh'; script_errors=1; }
+grep -qF 'execs/scpts/inputs.sh' .agents/skills/story-flow-status/scripts/scan.sh || { fail 'scan.sh does not source execs/scpts/inputs.sh'; script_errors=1; }
+(( script_errors == 0 )) && ok 'shell scripts parse, managed entrypoints are executable, execs/scpts/ holds strictly 4 scripts, and lint.sh/scan.sh share inputs.sh'
 
 if ! bash .github/scripts/test_degree_levels.sh; then
-    fail 'degree-level lint cases failed'
+    fail 'degree-level and deposit lint cases failed'
 fi
 if ! bash .github/scripts/test_inputs.sh; then
     fail 'active entry and build input cases failed'
@@ -1118,13 +1171,14 @@ fi
 if ! bash .github/scripts/test_import.sh; then
     fail 'evidence import provenance cases failed'
 fi
-# Whether fmt.sh leaves the typeset text unchanged is behavior, so it runs
-# against fixture sources.
 if ! bash .github/scripts/test_fmt.sh; then
     fail 'fmt.sh no longer keeps the typeset text unchanged'
 fi
-# The status scan's ledger counts are behavior too: a GFM-escaped \| in a free
-# text cell must not shift the counted Status column.
+if ! bash .github/scripts/test_rekey_refs.sh; then
+    fail 'rekey.sh / refs.sh helper cases failed'
+fi
+
+# Status scan ledger counts and visible \todo parity with inputs.sh.
 scan_fixture="$(mktemp -d)"
 CLEANUP_DIRS+=("${scan_fixture}")
 mkdir -p "${scan_fixture}/degree" "${scan_fixture}/notes" "${scan_fixture}/manus"
@@ -1144,19 +1198,7 @@ if [[ "${scan_counts}" == 'notes/claims.md [Ledger] Status: verified=1 drafted=1
 else
     fail "the status scan miscounts a ledger with an escaped \\| in a cell: ${scan_counts:-no Status line}"
 fi
-# The status scan counts visible \todo markers with lint's own awk text, so
-# the two never report different counts: the copies must stay identical, and
-# the count must follow lint's rules (a % after \\ is a comment, a marker whose
-# argument opens after a comment or on the next line counts, a lone-CR file is
-# read line by line, a byte that is not UTF-8 stops nothing, and a file lint
-# cannot read is named, not counted as none).
-for block in TEX_AWK TODO_AWK; do
-    lint_block="$(sed -n "/^${block}='\$/,/^'\$/p" execs/scpts/lint.sh)"
-    scan_block="$(sed -n "/^${block}='\$/,/^'\$/p" .agents/skills/story-flow-status/scripts/scan.sh)"
-    if [[ -z "${lint_block}" || "${lint_block}" != "${scan_block}" ]]; then
-        fail "the status scan's ${block} differs from lint.sh's, so their todo counts can disagree"
-    fi
-done
+
 scan_fixture="$(mktemp -d)"
 CLEANUP_DIRS+=("${scan_fixture}")
 mkdir -p "${scan_fixture}/degree" "${scan_fixture}/notes" "${scan_fixture}/manus/chaps"
@@ -1171,7 +1213,7 @@ printf '\\chapter{E}\r%% a note\r\\todo{after a lone CR}\r' > "${scan_fixture}/m
 scan_utf8="$(locale -a 2>/dev/null | grep -Eix 'c\.utf-?8|en_us\.utf-?8' | head -n 1 || true)"
 scan_todos="$(cd "${scan_fixture}" && LC_ALL="${scan_utf8}" bash "${ROOT_DIR}/.agents/skills/story-flow-status/scripts/scan.sh" 2>/dev/null | grep -F 'todo markers:')"
 if [[ "${scan_todos}" == 'todo markers: 5' ]]; then
-    ok "the status scan counts visible \\todo markers by lint's rules"
+    ok "the status scan counts visible \\todo markers by inputs.sh/lint.sh rules"
 else
     fail "the status scan's todo count departs from lint's rules: ${scan_todos:-no todo line} (expected 5)"
 fi
@@ -1198,14 +1240,8 @@ done
 [[ "$(readlink docs/index.html 2>/dev/null)" == htmls/story.html ]] || fail 'docs/index.html link is wrong'
 [[ "$(readlink docs/index_zh.html 2>/dev/null)" == htmls/story_zh.html ]] || fail 'docs/index_zh.html link is wrong'
 
-# Both walks below skip wkdrs/, as the Chinese-edition walk does: builds and
-# scratch copies there are regenerable, and an old copy is not what ships. They
-# skip the memory store too, whose files are the thesis's (or, upstream, a
-# maintainer's git-ignored local/), not STORY's.
 stale_paths="$(find . \( -path './.git' -o -path './wkdrs' -o -path './.story/memory' \) -prune -o \( -iname 'stage-*' -o -iname 'stage_*' -o -iname '.stage' \) -print)"
 [[ -z "${stale_paths}" ]] || fail "stale STAGE-owned paths remain: ${stale_paths}"
-# A blanket star->story or stage->story rename corrupts the words that contain
-# it (started, restart, startswith, before_agent_start, staged), in any case.
 bad_words="$(grep -RIniE --exclude-dir=.git --exclude-dir=wkdrs --exclude='*.bst' --exclude='check_consistency.sh' '\bstoryd\b|\bstorys\b|\bstoryt(ed|s|up|swith)?\b|[a-z_]storyt' . 2>/dev/null | grep -v '^\./\.story/memory/' || true)"
 [[ -z "${bad_words}" ]] || { fail 'mechanical rename artifacts remain:'; printf '%s\n' "${bad_words}" | sed 's/^/      /'; }
 

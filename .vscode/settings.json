@@ -4,9 +4,11 @@
         "**/.git/objects/**": true,
         "**/.git/subtree-cache/**": true,
         "**/node_modules/*/**": true,
-        ".*/**": true
+        "**/.build/**": true,
+        "wkdrs/builds/**": true
     },
-    // Exclude files from being indexed by the search engine
+    // Exclude files from being indexed by the search engine (keep .story/memory/,
+    // .github/, .vscode/, and harness folders visible)
     "files.exclude": {
         "**/.git": true,
         "**/.svn": true,
@@ -15,8 +17,9 @@
         "**/.DS_Store": true,
         "**/Thumbs.db": true,
         "**/__pycache__/**": true,
-        "**/.*/**": true,
-        "**/*.pyc": true
+        "**/*.pyc": true,
+        "**/.build": true,
+        "**/.texpadtmp": true
     },
     // Exclude files from being searched by the search engine
     "search.exclude": {
@@ -44,25 +47,23 @@
         "boldsymbol"
     ],
     "latex-workshop.intellisense.package.enabled": true,
-    // Relative to the root file's directory (manus/), which is also the cwd
-    // LaTeX Workshop spawns latexmk in — so this lands in wkdrs/builds however
-    // the window was opened. %WORKSPACE_FOLDER% would not: it expands to
-    // workspaceFolders[0], which is the wrong folder in a multi-root workspace
-    // and an empty string with no folder open (outDir would become /wkdrs).
-    "latex-workshop.latex.outDir": "../wkdrs/builds",
-    // Build through execs/run.sh so the editor and the command line share one
-    // engine choice and TEXINPUTS. A % !TeX program line otherwise outranks
-    // % !LW recipe and spawns a bare engine without the tools' env, and a class
-    // in stys/ that loads a sibling by bare name, as a vendored institutional
-    // template does, then fails. The cwd of an external build is
-    // workspaceFolders[0], so the script and the root file are passed as
-    // absolute paths, which assumes the root file sits in manus/. The recipes
-    // below stay as the fallback when this command is removed.
+    // Workspace-rooted output directory so both manus/main*.tex and external
+    // entry points (e.g., miles/*/materials/deck.tex) build out-of-tree into the
+    // gitignored wkdrs/builds/ rather than creating nested ../wkdrs directories.
+    // LaTeX Workshop expands %WORKSPACE_FOLDER% to the VS Code workspace root
+    // (analogous to ${workspaceFolder}).
+    "latex-workshop.latex.outDir": "%WORKSPACE_FOLDER%/wkdrs/builds",
+    // Build through execs/run.sh from the workspace root so editor and CLI share
+    // one engine choice and recursive TEXINPUTS/BSTINPUTS across manus/ and
+    // external entry points. The recipes below stay as the fallback when this
+    // command is removed.
     "latex-workshop.latex.external.build.command": "bash",
     "latex-workshop.latex.external.build.args": [
-        "%DIR%/../execs/run.sh",
+        "%WORKSPACE_FOLDER%/execs/run.sh",
         "--main",
         "%DOC_EXT%",
+        "--outdir",
+        "%OUTDIR%",
         "-synctex=1",
         "-file-line-error"
     ],
@@ -155,8 +156,8 @@
                 "%DOC%"
             ],
             "env": {
-                "TEXINPUTS": "%DIR%/stys:",
-                "BSTINPUTS": "%DIR%/stys:"
+                "TEXINPUTS": "%DIR%/stys//:%WORKSPACE_FOLDER%/manus/stys//:",
+                "BSTINPUTS": "%DIR%/stys//:%WORKSPACE_FOLDER%/manus/stys//:"
             }
         },
         {
@@ -172,8 +173,8 @@
                 "%DOC%"
             ],
             "env": {
-                "TEXINPUTS": "%DIR%/stys:",
-                "BSTINPUTS": "%DIR%/stys:"
+                "TEXINPUTS": "%DIR%/stys//:%WORKSPACE_FOLDER%/manus/stys//:",
+                "BSTINPUTS": "%DIR%/stys//:%WORKSPACE_FOLDER%/manus/stys//:"
             }
         },
         {
@@ -189,8 +190,8 @@
                 "%DOC%"
             ],
             "env": {
-                "TEXINPUTS": "%DIR%/stys:",
-                "BSTINPUTS": "%DIR%/stys:"
+                "TEXINPUTS": "%DIR%/stys//:%WORKSPACE_FOLDER%/manus/stys//:",
+                "BSTINPUTS": "%DIR%/stys//:%WORKSPACE_FOLDER%/manus/stys//:"
             }
         }
     ]

@@ -1,6 +1,7 @@
 {
   "permissions": {
     "allow": [
+      "Bash(bash .qwen/hooks/story_model_id.sh --resolve *)",
       "Bash(bash .qwen/skills/story-flow-status/scripts/scan.sh)",
       "Bash(bash .qwen/skills/story-flow-status/scripts/scan.sh *)"
     ]
@@ -23,7 +24,7 @@
           {
             "type": "command",
             "command": "\"$QWEN_PROJECT_DIR\"/.qwen/hooks/story_commit_guard.sh",
-            "timeout": 10000
+            "timeout": 60000
           }
         ]
       }

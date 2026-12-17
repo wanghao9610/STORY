@@ -1,5 +1,5 @@
 ---
-description: Build one evidence-backed thesis table
+description: "Build one evidence-backed thesis table"
 argument-hint: "[TABLE | new] [DESCRIPTION] [involve=low]"
 ---
 

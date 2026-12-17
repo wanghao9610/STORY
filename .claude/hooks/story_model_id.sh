@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -uo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
 # STORY SessionStart hook — inject the runtime-reported model id into session
 # context so skills record a real model_id instead of "unrecorded".
@@ -62,7 +63,7 @@ if [ "${1:-}" = "--resolve" ]; then
         case "${transcript}" in
             */subagents/agent-*.jsonl)
                 found=$(find "$(dirname "${transcript}")" -type f \
-                    -name "$(basename "${transcript}")" 2>/dev/null | head -1)
+                    -name "$(basename "${transcript}")" 2>/dev/null | awk '{print; exit}' || true)
                 [ -n "${found}" ] && transcript="${found}" ;;
         esac
     fi
@@ -71,7 +72,7 @@ if [ "${1:-}" = "--resolve" ]; then
         *) delegate=false ;;
     esac
     if [ -n "${transcript}" ] && [ -r "${transcript}" ]; then
-        resolved=$(story_json_models claude "${delegate}" < "${transcript}" 2>/dev/null)
+        resolved=$(story_json_models claude "${delegate}" < "${transcript}" 2>/dev/null || true)
     fi
 
     if [ -z "${resolved}" ]; then
@@ -88,17 +89,13 @@ fi
 
 input=$(cat)
 
-# Read one top-level string field from the payload.
-payload_field() { printf '%s' "$input" | story_json_field "$1" 2>/dev/null; }
-
 # ctx embeds a filesystem path and the backslashes that quote a command's
 # arguments for the shell, so encode it as JSON rather than assuming it is
 # quote-free; stripping quotes or backslashes instead would undo the quoting the
 # injected command relies on.
 emit_context() { story_json_context hook SessionStart "$1"; } # $1 = the context text
 
-model=$(payload_field model)
-transcript=$(payload_field transcript_path)
+story_json_read "$input" model 'model' transcript 'transcript_path'
 # The path the injected command carries is relative to the project root, not
 # absolute: `permissions.allow` in .claude/settings.json matches a command by
 # its literal prefix, and an absolute path is machine-specific, so no committed

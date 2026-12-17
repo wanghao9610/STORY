@@ -4,7 +4,7 @@
 set -euo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 WORK_DIR="$(mktemp -d)"
-trap 'chmod -R u+rwx "${WORK_DIR}"; rm -rf "${WORK_DIR}"' EXIT
+trap 'chmod -R u+rwx "${WORK_DIR}" 2>/dev/null || true; rm -rf "${WORK_DIR}"' EXIT
 CASE="${WORK_DIR}/thesis with spaces"
 mkdir -p "${CASE}/execs/scpts" "${CASE}/manus/chaps" "${CASE}/degree" \
     "${CASE}/notes" "${CASE}/mates" "${CASE}/miles" "${CASE}/tasks" \
@@ -48,6 +48,44 @@ scan_case
 expect scan 'build: current'
 expect scan 'todo markers: 0'
 
+# Unwired files (such as an unused manus/main-zh.tex or an unwired chapter)
+# newer than the PDF must NOT wedge build: stale when .fls is valid.
+printf '%% unwired Chinese starter\n' > "${CASE}/manus/main-zh.tex"
+printf 'Unwired draft text.\n' > "${CASE}/manus/chaps/01_unwired.tex"
+touch -t 202001050000 "${CASE}/manus/main-zh.tex" "${CASE}/manus/chaps/01_unwired.tex"
+lint_case
+[[ "${RC}" == 0 ]] || fail 'unwired manus/ files newer than PDF failed lint'
+scan_case
+expect scan 'build: current'
+rm -f "${CASE}/manus/main-zh.tex" "${CASE}/manus/chaps/01_unwired.tex"
+
+# Unwired retired chapters (Status == retired in notes/outline.md) are excluded
+# from STORY_TEX_PATHS so their stale \todo markers do not block Gate 1.
+printf 'Old draft with \\todo{retired gap}.\n' > "${CASE}/manus/chaps/09_old.tex"
+cat > "${CASE}/notes/outline.md" <<'MD'
+## Chapters
+| Chapter | File | Purpose | Contributions | Claims | Status |
+| --- | --- | --- | --- | --- | --- |
+| 9 | `manus/chaps/09_old.tex` | Retired draft | none | none | retired |
+MD
+old_sources
+lint_case
+[[ "${RC}" == 0 ]] || fail 'unwired retired chapter \todo blocked lint'
+scan_case
+expect scan 'todo markers: 0'
+rm -f "${CASE}/manus/chaps/09_old.tex" "${CASE}/notes/outline.md"
+
+# Broken symlink under manus/ is recorded in STORY_BROKEN_SYMLINKS and caught
+# by both lint.sh and scan.sh (not silently dropped).
+ln -s /nonexistent/broken.tex "${CASE}/manus/chaps/08_broken.tex"
+old_sources
+lint_case
+[[ "${RC}" != 0 ]] || fail 'broken symlink under manus/ passed lint'
+expect lint 'manus/chaps/08_broken.tex is a broken symlink'
+scan_case
+expect scan 'manus/chaps/08_broken.tex'
+rm -f "${CASE}/manus/chaps/08_broken.tex"
+
 # Both the entry point and an input outside its directory must be counted once.
 printf '\\todo{entry gap}\n' >> "${CASE}/draft/main.tex"
 printf '\\todo{dependency gap}\n' > "${CASE}/shared/chapter.tex"
@@ -57,8 +95,8 @@ lint_case
 expect lint '2 visible \todo marker(s)'
 scan_case
 expect scan 'todo markers: 2'
-ln -s chapter.tex "${CASE}/shared/alias.tex"
-printf 'INPUT ../shared/alias.tex\n' >> "${CASE}/draft/.build/main.fls"
+ln -s chapter.tex "${CASE}/shared/z_alias.tex"
+printf 'INPUT ../shared/z_alias.tex\n' >> "${CASE}/draft/.build/main.fls"
 lint_case
 expect lint '2 visible \todo marker(s)'
 scan_case
@@ -81,6 +119,7 @@ for changed in draft/main.tex shared/chapter.tex shared/plot.png shared/refs.bib
     touch -t 202001030000 "${CASE}/${changed}"
     lint_case
     expect lint 'newer than the PDF'
+    expect lint "${changed}"
     scan_case
     expect scan 'build: stale'
 done
@@ -89,6 +128,7 @@ old_sources
 rm "${CASE}/shared/plot.png"
 lint_case
 expect lint 'missing or unreadable'
+expect lint 'shared/plot.png'
 scan_case
 expect scan 'build: stale'
 printf 'image fixture\n' > "${CASE}/shared/plot.png"
@@ -116,5 +156,58 @@ for record in absent truncated; do
     expect scan 'build: unknown'
 done
 
+# Direct unit tests for shared helpers in execs/scpts/inputs.sh.
+# shellcheck source=execs/scpts/inputs.sh
+source "${ROOT_DIR}/execs/scpts/inputs.sh"
+
+# story_env_value: BOM, non-UTF-8 comment, spaces after =, inline #, matched quotes.
+printf '\357\273\277# Th\350se\nexport STORY_MAIN=  "manus/main-zh.tex"  # inline comment\nFOO= bar # baz\nQUOTED="a # b" # tail\nURL=https://example.org/p#sec # note\n' > "${WORK_DIR}/u.env"
+[[ "$(story_env_value STORY_MAIN "${WORK_DIR}/u.env")" == "manus/main-zh.tex" ]] || fail 'story_env_value quoted + inline comment'
+[[ "$(story_env_value FOO "${WORK_DIR}/u.env")" == "bar" ]] || fail 'story_env_value space after = + comment'
+[[ "$(story_env_value QUOTED "${WORK_DIR}/u.env")" == "a # b" ]] || fail 'story_env_value hash inside quotes'
+[[ "$(story_env_value URL "${WORK_DIR}/u.env")" == "https://example.org/p#sec" ]] || fail 'story_env_value URL fragment hash'
+
+# story_profile_value: BOM, full-width space U+3000, multi-word/commented invalid vs unset.
+printf '\357\273\277%% degree_level: master\343\200\200\n%% dissertation_language: en # comment\n%% thesis_type:\n' > "${WORK_DIR}/u_profile.tex"
+[[ "$(story_profile_value degree_level "${WORK_DIR}/u_profile.tex")" == "master" ]] || fail 'story_profile_value UTF-8 BOM + full-width space'
+[[ "$(story_profile_value dissertation_language "${WORK_DIR}/u_profile.tex")" == "en # comment" ]] || fail 'story_profile_value preserves commented invalid value'
+[[ "$(story_profile_value thesis_type "${WORK_DIR}/u_profile.tex")" == "" ]] || fail 'story_profile_value unset returns empty'
+
+# story_yml_value: stops at closing --- in Markdown frontmatter; reads full pure YAML; BOM & leading ws.
+cat > "${WORK_DIR}/u_story.md" <<'MD'
+---
+status: discovery
+updated: 2026-01-01
+---
+
+# Story body
+
+Once ready, flip to:
+status: finalized
+MD
+[[ "$(story_yml_value "${WORK_DIR}/u_story.md" status C)" == "discovery" ]] || fail 'story_yml_value let Markdown prose hijack frontmatter'
+printf '\357\273\277  kind: defense # active\n  requirements_source: "https://uni.edu/rules#p2" # note\n' > "${WORK_DIR}/u_mile.yml"
+[[ "$(story_yml_value "${WORK_DIR}/u_mile.yml" kind C)" == "defense" ]] || fail 'story_yml_value BOM + leading whitespace'
+[[ "$(story_yml_value "${WORK_DIR}/u_mile.yml" requirements_source C)" == "https://uni.edu/rules#p2" ]] || fail 'story_yml_value quoted URL hash'
+
+# STORY_TODO_AWK: optional args, \\todo{} non-match, verbatim/lstlisting/minted skip, \url{%20} preservation.
+cat > "${WORK_DIR}/u_todos.tex" <<'TEX'
+Line break \\todo{not a todo}
+Real \todo{one} and \todo[inline]{two} and \todo[opt={a [b] c}]{three}
+See \url{https://example.com/a%20b} and \todo{four}
+\begin{verbatim}
+\todo{in verbatim}
+\end{verbatim}
+\begin{lstlisting}
+\todo{in lstlisting}
+\end{lstlisting}
+\begin{minted}{python}
+\todo{in minted}
+\end{minted}
+\todo[inline]%
+{five}
+TEX
+[[ "$(LC_ALL=C awk "${STORY_TEX_AWK}${STORY_TODO_AWK}" "${WORK_DIR}/u_todos.tex")" == "5" ]] || fail 'STORY_TODO_AWK optional args / verbatim / \\todo / \\url edge cases'
+
 (( FAILURES == 0 )) || exit 1
-printf 'ok    external entry and recorded TeX inputs share TODO checks; entry, input, image and bibliography changes invalidate builds; aliases, missing inputs and recorders cannot look current\n'
+printf 'ok    external entry, unwired non-staleness, retired exclusion, broken symlinks, recorder freshness, shared env/profile/yml helpers, and TODO_AWK edge cases all verified\n'

@@ -78,25 +78,6 @@ function equal(x,y,    i,key) {
     return 1
 }
 function contains(id,value,    i) { for(i=0;i<size(id);i++) if(equal(get(id,i),value)) return 1; return 0 }
-function less(x,y,fields,    f,n,i,left,right) {
-    n=split(fields,f,",")
-    if(fields=="") {left=type(x)=="string" ? val(x) : json(x); right=type(y)=="string" ? val(y) : json(y); return ("x" left)<("x" right)}
-    for(i=1;i<=n;i++) {left=field(x,f[i]); right=field(y,f[i]); if((left "x")!=(right "x")) return ("x" left)<("x" right)}
-    return 0
-}
-function sorted(id,fields,unique,    result,list,n,i,j,tmp) {
-    n=size(id); for(i=1;i<=n;i++) list[i]=get(id,i-1)
-    for(i=2;i<=n;i++) {tmp=list[i]; j=i-1; while(j>0 && less(tmp,list[j],fields)) {list[j+1]=list[j]; j--}; list[j+1]=tmp}
-    result=array()
-    for(i=1;i<=n;i++) if(!unique || i==1 || !equal(list[i],list[i-1])) add(result,list[i])
-    return result
-}
-function merge(x,y,    result,i,key) {
-    result=object()
-    for(i=1;i<=size(x);i++) {key=keys[x,i]; put(result,key,get(x,key))}
-    for(i=1;i<=size(y);i++) {key=keys[y,i]; put(result,key,get(y,key))}
-    return result
-}
 function whitespace() { while(substr(source,pos,1) ~ /[ \t\r\n]/ && pos<=srclen) pos++ }
 function hex4(    text,i,c,n) {
     text=substr(source,pos,4); if(length(text)!=4 || text ~ /[^0-9a-fA-F]/) return parse_error("invalid Unicode escape")
@@ -173,5 +154,4 @@ function readvalue(depth,    c,id,key,value,token) {
 # parser asks once per character.
 function tryparse(text,    id) { parse_failure=""; source=text; srclen=length(source); pos=1; id=readvalue(0); if(!id) return 0; whitespace(); if(pos<=srclen) return parse_error("extra JSON data"); return id }
 function parse(text,    id) { id=tryparse(text); if(!id) die(parse_failure); return id }
-function stream(text,    result,value) { parse_failure=""; source=text; srclen=length(source); pos=1; result=array(); whitespace(); while(pos<=srclen) {value=readvalue(0); if(!value) die(parse_failure); add(result,value); whitespace()}; return result }
 function document() { return parse(input) }

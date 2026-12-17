@@ -1,5 +1,5 @@
 ---
-description: Draft one evidence-bound thesis chapter
+description: "Draft one evidence-bound thesis chapter"
 argument-hint: "(CHAPTER | FILE | trace CHAPTER) [DESCRIPTION] [involve=low]"
 ---
 

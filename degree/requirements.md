@@ -13,9 +13,12 @@ Record each item from an official, author-confirmed source, and keep the source 
 - Canonical row form: `- [ ] Requirement — applicability: — source: — notes:`.
 
 - [ ] Degree level and official degree name confirmed — applicability: — source: — notes:
+- [ ] Required milestones and defense rules confirmed — applicability: — source: — notes:
+- [ ] Official LaTeX or Word template requirements confirmed — applicability: — source: — notes:
 - [ ] Title-page wording confirmed — applicability: — source: — notes:
 - [ ] Required front matter and order confirmed — applicability: — source: — notes:
 - [ ] Page size, margins, fonts, and spacing confirmed — applicability: — source: — notes:
+- [ ] Page or word limit and counting rule confirmed — applicability: — source: — notes:
 - [ ] Abstract and keyword limits confirmed — applicability: — source: — notes:
 - [ ] Citation and bibliography rules confirmed — applicability: — source: — notes:
 - [ ] Published-work reuse and permission rules confirmed — applicability: — source: — notes:

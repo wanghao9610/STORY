@@ -12,10 +12,11 @@ Invocation shape: `story-auto GOAL [involve=<level>]`.
 
 ## Before the loop
 
-Read `STORY_LANG`, `INVOLVE` and `STORY_MAIN` from `.env` once (conventions §7), and reply in the language §7 resolves. Then turn the goal into a check this run can verify on disk, such as:
+Read `STORY_LANG`, `INVOLVE`, and `STORY_MAIN` from `.env` once (conventions §7), load the shared conventions core (`§1, §3, §6, §7, §8, §9`) once for the goal run — loading extra skill-specific sections (`§2`, `§4`, `§5`) only when a started skill needs them, rather than re-reading the whole conventions file on every step — and reply in the language §7 resolves. Then turn the goal into a check this run can verify on disk, such as:
 
 - a row status in `notes/outline.md`: a chapter, figure, or table reaching `in-progress` or `ready`;
 - claim statuses in `notes/claims.md`: the chapter's claim IDs audited during this invocation, none left `drafted`;
+- a clean chapter-scoped or targeted audit pass: `story-clms-auditor` or `story-cite-auditor` running in this invocation with zero failures and recording its pass note in `tasks/audits.md` (conventions §6);
 - a file this invocation writes, such as `miles/<slug>/simulations/SIM_EXAM_<date>.md`, `wkdrs/reports/SIM_EXAM_<date>.md` when no milestone applies, or an audit report under `wkdrs/reports/`, each created or rewritten during this invocation; a file left by an earlier session, even one dated today, proves nothing;
 - `bash execs/run.sh` building the manuscript.
 
@@ -29,10 +30,16 @@ Open with one line stating the check and the resolved level, and repeat it as th
 
 ## The loop
 
-1. Run `story-flow-status` through the harness's native skill mechanism and take its one `Next action:`. Every next action, from status or from a run, passes the goal filter first. An action that does not advance the goal's check is not taken: say so in one line, list it in the final reply, and take the goal's own next step instead. That step is the skill that owns the goal's target, provided the prerequisites that target needs exist. Every target needs a valid `degree_level` in `degree/profile.tex`. A chapter, table, or figure also needs a `finalized` `notes/story.md`, or a provisional outline the author chose (recorded at the top of `notes/outline.md` by `story-outl-planner`, conventions §3); a chapter then needs its brief in `notes/outline.md`, and a table or figure needs `notes/outline.md` and `notes/notation.md`, a `new` one adding its own `planned` row. An appendix needs the brief of the chapter that references it. Any other target, such as the abstract or other front matter, a milestone simulation, an audit, or a reference, needs only the inputs its owning skill names. If one is missing, the step is the owner of the first missing prerequisite in the gate order of conventions §8 (Completion handoff).
+1. Run `story-flow-status` through the harness's native skill mechanism and take its one `Next action:`. Every next action, from status or from a run, passes the goal filter first. An action that does not advance the goal's check is not taken: say so in one line, list it in the final reply, and take the goal's own next step instead. That step is the skill that owns the goal's target, provided the prerequisites that target needs exist:
+   - A `story-chap-drafter trace` goal needs only `notes/claims.md` and `mates/MANIFEST.md`, without waiting for a `finalized` `notes/story.md` or `notes/outline.md`.
+   - Every other target needs a valid `degree_level` in `degree/profile.tex`.
+   - A chapter, table, or figure needs a `finalized` `notes/story.md`, **or** a provisional outline (`provisional: true` in `notes/outline.md` frontmatter, conventions §3), **or** — when `notes/story.md` has temporarily returned to `discovery` for a localized revision listing affected IDs — an explicit goal targeting an unaffected chapter whose brief already exists in `notes/outline.md` (note the `discovery` state in the final reply). A chapter then needs its brief in `notes/outline.md`, and a table or figure needs `notes/outline.md`, `notes/notation.md`, and `notes/claims.md` (a `new` one adding its own `planned` row).
+   - An appendix needs the brief of the chapter that references it.
+   - Any other target (abstract or other front matter, milestone simulation, audit, or reference) needs only the inputs its owning skill names.
+   - If a required prerequisite is missing, the step is the owner of the first missing prerequisite in the gate order of conventions §8 (Completion handoff).
 2. Take what the action names:
    - **An unmarked skill.** Announce one line (what matched, which target), then start it through the harness's native skill mechanism with this run's resolved level appended as an `involve=<level>` token, or with the level the handoff line spelled out when that one asks more. One unit of work per start: one chapter or front/back-matter file per `story-chap-drafter` run, one table, one figure. `story-evid-curator` starts only in its read-only `check` mode; `import` and `register` are actions outside the grant and stop the run.
-   - **A skill marked †.** The run never starts one, and dispatches nothing else to run it. Stop, and print its exact `/story-<name> <argument>` command as this run's `Next action:`, with `involve=<level>` spelled out when the level differs from the one `.env` resolves to (conventions §8).
+   - **A skill marked †.** The run never starts one, and dispatches nothing else to run it. Stop, and print its exact `story-<name> <argument>` command (in the active harness's invocation spelling per conventions §11) as this run's `Next action:`, with `involve=<level>` spelled out when the level differs from the one `.env` resolves to (conventions §8).
    - **An author action**, such as confirming `degree_level` in `degree/profile.tex` or recording an institutional requirement: stop, and name that action, with the file or fact to confirm, as the `Next action:`.
    - **An action outside the grant** (below): stop, and name it as the `Next action:`, the command the author would type or the author action, without taking it.
 3. Questions. An unsettled target names its candidates and waits. A confirmation point (conventions §7) and an `AGENTS.md` §1 ask-first choice are asked and waited on at every involve level, whichever run raises them. The loop never answers one itself. Where nobody can answer, as in a headless run, it stops there and reports. A judgment call a started run hands back is answered at `low` with its recommended safe option and listed in the final reply; at `medium` and `high` it goes to the author. Once a question is answered, start the same skill again on the same target, with the question and its answer passed along; a skill that resumes from disk picks up where it stopped.
@@ -60,7 +67,7 @@ Report and stop at the first of:
 - the goal's check passes;
 - the next action that bears on the goal is a skill marked †, an author action, or an action outside the grant;
 - a mandatory question has nobody to answer it;
-- a full pass made no progress. A pass is one `story-flow-status` run and every action it led to, a restart after an answered question included. It made no progress when it wrote no durable file under `manus/`, `notes/`, `tasks/`, or `miles/*/simulations/` and moved no status field (conventions §3) or `tasks/` checkbox. A build, or a report regenerated under `wkdrs/`, is not progress;
+- a full pass made no progress. A pass is one `story-flow-status` run and every action it led to, a restart after an answered question included. It made no progress when it wrote no durable file under `manus/`, `notes/`, `tasks/`, or `miles/*/simulations/`, moved no status field (conventions §3) or `tasks/` checkbox, and neither satisfied the goal's check nor logged a clean chapter-scoped audit pass in `tasks/audits.md` (conventions §6). A standalone build, or an unchanged report regenerated under `wkdrs/`, is not progress;
 - step 5 runs out of moves.
 
 The final reply lists:

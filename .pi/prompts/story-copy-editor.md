@@ -1,5 +1,5 @@
 ---
-description: Polish thesis prose without changing facts
+description: "Polish thesis prose without changing facts"
 argument-hint: "[CHAPTER | FILE | full | style] [DESCRIPTION] [involve=low]"
 ---
 

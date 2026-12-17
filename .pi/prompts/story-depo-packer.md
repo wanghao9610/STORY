@@ -1,5 +1,5 @@
 ---
-description: Preflight and freeze a thesis deposit
+description: "Preflight and freeze a thesis deposit"
 argument-hint: "MILESTONE [DESCRIPTION] [involve=high]"
 ---
 

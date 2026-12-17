@@ -1,5 +1,5 @@
 ---
-description: Report thesis state and one next action
+description: "Report thesis state and one next action"
 argument-hint: "[DESCRIPTION] [involve=<level>]"
 ---
 

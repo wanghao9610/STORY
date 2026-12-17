@@ -543,6 +543,13 @@
     color: var(--gold);
   }
   .legend-row span { font-size: 0.86rem; color: var(--text-dim); }
+  .legend-row span code {
+    font-size: 0.82em;
+    color: var(--text);
+    background: rgba(148, 163, 216, 0.12);
+    padding: 0.05em 0.32em;
+    border-radius: 4px;
+  }
 
   /* ---------- workflow constellation ---------- */
   .phases { margin-top: 3.2rem; display: flex; flex-direction: column; gap: 0; }
@@ -607,6 +614,20 @@
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--phase-c, var(--gold));
+  }
+  .explicit-badge {
+    display: inline-block;
+    margin-left: 0.38rem;
+    padding: 0.02rem 0.42rem;
+    border: 1px solid color-mix(in srgb, var(--phase-c, var(--gold)) 45%, transparent);
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.35;
+    vertical-align: middle;
+    color: var(--phase-c, var(--gold));
+    background: color-mix(in srgb, var(--phase-c, var(--gold)) 11%, transparent);
   }
   .skill p { margin-top: 0.3rem; font-size: 0.82rem; color: var(--text-dim); line-height: 1.5; }
   .skill p code {
@@ -826,7 +847,8 @@
   [data-theme="light"] .family-step,
   [data-theme="light"] .family-links a:hover,
   [data-theme="light"] .card-icon { color: color-mix(in srgb, var(--card-c, var(--gold)) 68%, #1b2240); }
-  [data-theme="light"] .skill > code { color: color-mix(in srgb, var(--phase-c, var(--gold)) 75%, #1b2240); }
+  [data-theme="light"] .skill > code,
+  [data-theme="light"] .explicit-badge { color: color-mix(in srgb, var(--phase-c, var(--gold)) 75%, #1b2240); }
   /* the pale "read across" phase would vanish on a light sky; inline styles need !important */
   [data-theme="light"] .phase[style*="#c8d2f2"] { --phase-c: #8590b4 !important; --phase-glow: rgba(133, 144, 180, 0.4) !important; }
   [data-theme="light"] .tree-window,
@@ -1059,8 +1081,8 @@
         <div class="legend-row"><code>miles/</code><span><strong>里程碑</strong> — 每次评审事件一个目录</span></div>
         <div class="legend-row"><code>tasks/</code><span><strong>待办</strong> — 持久化未决事项与反馈承诺</span></div>
         <div class="legend-row"><code>wkdrs/</code><span><strong>工作目录</strong> — 构建产物与临时报告，绝不提交</span></div>
+        <div class="legend-row"><code>execs/</code><span><strong>执行入口</strong> — <code>run.sh</code>、<code>update.sh</code> 与 <code>scpts/</code> 工具脚本</span></div>
         <div class="legend-row"><code>.story/memory/</code><span><strong>项目记忆</strong> — 会话积累的经验，由 hook 建立索引；绝不作为证据</span></div>
-        <div class="legend-row"><code>scpts/</code><span><strong>脚本</strong> — 证据导入与确定性检查</span></div>
       </div>
     </div>
   </div>
@@ -1083,7 +1105,7 @@
           <h3>搭建<small>接好仓库，引入带指纹的证据。</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-proj-adopt</code><p>接入已有的硕士或博士学位论文而不做改动——勘察、记录，学校事实一律经作者确认。</p></div>
+          <div class="skill"><code>story-proj-adopt</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>接入已有的硕士或博士学位论文而不做改动——勘察、记录，学校事实一律经作者确认。</p></div>
           <div class="skill"><code>story-evid-curator</code><p>从 STAR 或 STAGE 仓库导入证据、登记人工材料、刷新指纹，并完整性检查 <code>mates/</code>。</p></div>
         </div>
       </div>
@@ -1094,8 +1116,8 @@
           <h3>规划<small>确立论文主线与章节架构。</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-syns-coach</code><p>按照已确认的硕士或博士层级，确立研究主线和学位贡献。</p></div>
-          <div class="skill"><code>story-outl-planner</code><p>把主线展开为连贯的章节架构，每章服务于全文论证。</p></div>
+          <div class="skill"><code>story-syns-coach</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>按照已确认的硕士或博士层级，确立研究主线和学位贡献。</p></div>
+          <div class="skill"><code>story-outl-planner</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>把主线展开为连贯的章节架构，每章服务于全文论证。</p></div>
           <div class="skill"><code>story-refs-curator</code><p>为每条文献断言备好可核验的文献记录与阅读笔记。</p></div>
         </div>
       </div>
@@ -1108,7 +1130,7 @@
         <div class="skills">
           <div class="skill"><code>story-chap-drafter</code><p>每次运行针对一章或一份前置/后置部分文件，依据确认的章节简报、论文主线与映射好的证据——缺失的数字写成 <code>\todo{}</code>。</p></div>
           <div class="skill"><code>story-tabs-builder</code><p>表格只取自 <code>mates/</code> 证据——每个含数字或比较的行一条 <code>% src:</code> 指纹锚点。</p></div>
-          <div class="skill"><code>story-figs-designer</code><p>每张图端到端完成：用途、可编辑源文件、渲染 PDF、映射到证据的图注。</p></div>
+          <div class="skill"><code>story-figs-designer</code><p>每张图端到端完成：图文件 <code>manus/figs/&lt;owner&gt;_&lt;slug&gt;.tex</code>、<code>figs/srcs/</code> 下的可编辑源文件与渲染 PDF，以及证据映射。</p></div>
         </div>
       </div>
 
@@ -1131,9 +1153,9 @@
         </div>
         <div class="skills">
           <div class="skill"><code>story-exam-reviewer</code><p>对构建好的论文做与学位层级相称的模拟评审——贡献范围、连贯性、证据与答辩准备度。</p></div>
-          <div class="skill"><code>story-revs-resolver</code><p>逐点跟踪并处理委员会反馈——收到的意见绝不就地修改。</p></div>
-          <div class="skill"><code>story-defn-builder</code><p>在适用时准备答辩演示文稿，并对照其呈现的论文逐一检查。</p></div>
-          <div class="skill"><code>story-depo-packer</code><p>对照 <code>degree/</code> 要求预检归档包，并冻结最终记录。</p></div>
+          <div class="skill"><code>story-revs-resolver</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>逐点跟踪并处理委员会反馈——收到的意见绝不就地修改。</p></div>
+          <div class="skill"><code>story-defn-builder</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>在适用时准备答辩演示文稿，并对照其呈现的论文逐一检查。</p></div>
+          <div class="skill"><code>story-depo-packer</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>对照 <code>degree/</code> 要求预检归档包，并冻结最终记录。</p></div>
         </div>
       </div>
 
@@ -1162,7 +1184,8 @@
       每个 skill 都同时供给 <code>Antigravity</code>、<code>Codex</code>、<code>Claude Code</code>、<code>Cursor</code>、
       <code>Devin</code>、<code>DeepSeek Harness</code>、<code>Kimi Code</code>、<code>Pi</code> 和 <code>Qwen Code</code>，
       出自 <code>.agents/skills/</code> 下的同一份共享源，可用中文或英文回复并撰写文档。
-      调用 skill 用 <code>/story-&lt;name&gt;</code>（Codex 中为 <code>$story-&lt;name&gt;</code>，DeepSeek Harness 和 Kimi Code 中为 <code>/skill:story-&lt;name&gt;</code>），目标推进用 <code>/story-auto</code>（Codex 中为 <code>$story-auto</code>）。
+      调用 skill 用 <code>/story-&lt;name&gt;</code>（Codex 中为 <code>$story-&lt;name&gt;</code>，DeepSeek Harness 和 Kimi Code 中为 <code>/skill:story-&lt;name&gt;</code>），目标推进用 <code>/story-auto</code>（Codex 中为 <code>$story-auto</code>，Kimi Code 中为 <code>/skill:story-auto</code>）。
+      标有 <code>†</code> 的 skill 仅限显式调用，只在作者亲自输入时运行。
     </p>
 
     <figure class="workflow-map reveal">
@@ -1188,7 +1211,7 @@
       </div>
       <div class="term-body"><span class="c"># 1 · 从 STORY 模板创建论文仓库——一部学位论文，一个仓库</span>
 <span class="p">❯</span> <span class="cmd">git clone https://github.com/wanghao9610/STORY my-thesis <span class="flag">&amp;&amp;</span> cd my-thesis</span>
-<span class="p">❯</span> <span class="cmd">rm <span class="flag">-rf</span> .git <span class="flag">&amp;&amp;</span> git init</span>   <span class="c"># 去掉 STORY 的历史</span>
+<span class="p">❯</span> <span class="cmd">rm <span class="flag">-rf</span> .git .github <span class="flag">&amp;&amp;</span> git init <span class="flag">&amp;&amp;</span> git add . <span class="flag">&amp;&amp;</span> git commit <span class="flag">-m</span> <span class="str">"First commit."</span></span>   <span class="c"># 脱离 STORY 历史与上游 CI</span>
 
 <span class="c"># 2 · 在持久学位档案中确认硕士或博士层级</span>
 <span class="p">❯</span> <span class="cmd"><span class="str">$EDITOR</span> degree/profile.tex</span>   <span class="c"># degree_level: master | doctoral</span>
@@ -1204,7 +1227,7 @@
 <span class="p">❯</span> <span class="cmd">bash execs/scpts/lint.sh</span>
 
 <span class="c"># 6 · 接入工作流——它会告诉你唯一的下一步</span>
-<span class="p">❯</span> <span class="cmd">/story-flow-status</span>   <span class="c"># 在 agent 中输入；Codex 中为 $story-flow-status</span>
+<span class="p">❯</span> <span class="cmd">/story-flow-status</span>   <span class="c"># 在 agent 中输入；Codex 中为 $story-flow-status，DSH 与 Kimi Code 中为 /skill:story-flow-status</span>
 <span class="p">❯</span> <span class="cursor-blink"></span></div>
     </div>
   </div>

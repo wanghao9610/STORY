@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -uo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
 # STORY SessionStart hook (DeepSeek Harness) — inject the runtime-reported model
 # id into session context so skills record a real model_id instead of "unrecorded".
@@ -49,7 +50,7 @@ if [ "${1:-}" = "--resolve" ]; then
             decode() { cat -- "${transcript}" 2>/dev/null; } ;;
     esac
 
-    resolved=$(decode | story_json_models dsh 2>/dev/null)
+    resolved=$(decode | story_json_models dsh 2>/dev/null || true)
 
     [ -n "${resolved}" ] && printf '%s\n' "${resolved}"
     exit 0
@@ -57,10 +58,7 @@ fi
 
 input=$(cat)
 
-# Read one top-level string field from the payload.
-payload_field() { printf '%s' "$input" | story_json_field "$1" 2>/dev/null; }
-
-transcript=$(payload_field transcript_path)
+transcript=$(printf '%s' "$input" | story_json_field transcript_path 2>/dev/null || true)
 # The path the injected command carries is relative to the project root, not
 # the bridge's CLAUDE_PROJECT_DIR: dsh takes the invoking directory as the
 # workspace, every STORY skill runs its commands from that root (`bash

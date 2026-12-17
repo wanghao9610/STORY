@@ -37,10 +37,31 @@ done
 mkdir -p "${home}"
 [ -f "${patch}" ] || : > "${patch}"
 
-if awk -v b="${bridge}" '{ line=$0; sub(/#.*/, "", line); if (index(line, b)) found=1 } END { exit !found }' "${patch}" 2>/dev/null; then
-  echo "The hook bridge is already registered in ${patch} — left alone."
+if awk -v b="${bridge}" '
+  {
+    line = $0
+    sub(/#.*/, "", line)
+    sub(/\r$/, "", line)
+    if (line ~ /^[[:space:]]*-[[:space:]]+(insert|id|name):/) {
+      if (has_bridge && has_story_cfg) found = 1
+      has_bridge = 0
+      has_story_cfg = 0
+    }
+    if (index(line, b)) has_bridge = 1
+    if (line ~ /^[[:space:]]*configPath:[[:space:]]*["\047]?(\.\/)?\.dsh\/hooks\.json["\047]?[[:space:]]*$/) has_story_cfg = 1
+  }
+  END {
+    if (has_bridge && has_story_cfg) found = 1
+    exit !found
+  }
+' "${patch}" 2>/dev/null; then
+  echo "STORY's ./.dsh/hooks.json bridge entry is already registered in ${patch} — left alone."
 else
-  cp "${patch}" "${patch}.story-bak"
+  wrote_backup=false
+  if [ ! -e "${patch}.story-bak" ]; then
+    cp "${patch}" "${patch}.story-bak"
+    wrote_backup=true
+  fi
   {
     printf '\n# --- STORY hooks (added by .dsh/hooks/install.sh) ---\n'
     printf '# configPath is relative on purpose: it resolves against the directory dsh was\n'
@@ -53,7 +74,11 @@ else
     printf '        configPath: ./.dsh/hooks.json\n'
   } >> "${patch}"
   echo "Registered the STORY hook bridge in ${patch}"
-  echo "  backup written to ${patch}.story-bak"
+  if [ "${wrote_backup}" = true ]; then
+    echo "  backup written to ${patch}.story-bak"
+  else
+    echo "  existing backup preserved at ${patch}.story-bak"
+  fi
   echo "  it now applies in every STORY project you launch dsh from — no per-project setup."
 fi
 
