@@ -1,6 +1,7 @@
 ---
 name: story-defn-builder
 disable-model-invocation: true
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(bash execs/run.sh:*), Bash(execs/run.sh:*), Bash(bash execs/scpts/import.sh --diff:*), Bash(execs/scpts/import.sh --diff:*), Bash(bash execs/scpts/import.sh --check:*), Bash(execs/scpts/import.sh --check:*), Bash(pdfinfo:*), Bash(pdftotext:*), Bash(pdftoppm:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*)
 description: Use for an applicable pre-defense or final defense. Plans, builds, and checks the thesis defense narrative, an editable slide deck, and a question bank from verified thesis claims, registered evidence, and confirmed timing and rules. For a mock examination report, use story-exam-reviewer.
 argument-hint: "[MILESTONE] [DESCRIPTION] [involve=high]"
 ---

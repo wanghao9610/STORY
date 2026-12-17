@@ -1,5 +1,6 @@
 ---
 name: story-refs-curator
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(bash .agents/scripts/refs.sh:*), Bash(.agents/scripts/refs.sh:*), Bash(bash execs/run.sh:*), Bash(execs/run.sh:*), Bash(bash execs/scpts/lint.sh:*), Bash(execs/scpts/lint.sh:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, WebSearch, WebFetch, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*)
 description: Use when a thesis needs a trustworthy source record — add, verify, deduplicate, or re-check bibliography entries, write reading notes, or find candidates for a chapter's unsupported literature assertions, verifying only from records fetched in the run. For auditing what the manuscript already cites, use story-cite-auditor.
 argument-hint: "[PAPER... | CHAPTER | reconcile] [DESCRIPTION] [involve=low]"
 ---

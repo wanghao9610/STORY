@@ -1,7 +1,6 @@
 ---
 name: story-defn-builder
-description: >-
-  Use for an applicable pre-defense or final defense. Plans, builds, and checks the thesis defense narrative, an editable slide deck, and a question bank from verified thesis claims, registered evidence, and confirmed timing and rules. For a mock examination report, use story-exam-reviewer.
+description: Use for an applicable pre-defense or final defense. Plans, builds, and checks the thesis defense narrative, an editable slide deck, and a question bank from verified thesis claims, registered evidence, and confirmed timing and rules. For a mock examination report, use story-exam-reviewer.
 triggers:
   - user
 ---

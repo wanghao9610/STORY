@@ -1,6 +1,7 @@
 ---
 name: story-revs-resolver
 disable-model-invocation: true
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(wc:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*)
 description: Use after thesis feedback or an official outcome arrives from supervisors, coauthors, committees, examiners, defenses, corrections, or deposits. Converts it into an immutable-source point ledger, reasoned dispositions, tracked promises, and outcome records, without rewriting chapters. For a simulated review, use story-exam-reviewer.
 argument-hint: "[MILESTONE] [DESCRIPTION] [involve=high]"
 ---

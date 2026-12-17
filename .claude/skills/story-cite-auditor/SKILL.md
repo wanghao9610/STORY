@@ -1,5 +1,6 @@
 ---
 name: story-cite-auditor
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(bash .agents/scripts/refs.sh:*), Bash(.agents/scripts/refs.sh:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git rev-parse:*), Bash(git add:*), Bash(git commit:*)
 description: Use to audit what a thesis already cites — citation keys, bibliography hygiene, literature assertions, missing citations, and cross-chapter consistency, checked against verified records and reading notes. Reports failures and never repairs prose. For adding or verifying a source record, use story-refs-curator.
 argument-hint: "[CHAPTER | full] [DESCRIPTION] [involve=<level>]"
 ---

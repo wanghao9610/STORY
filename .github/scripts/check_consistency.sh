@@ -115,8 +115,14 @@ section 'Skill frontmatter, conventions, and explicit-only policy'
 policy_errors=0
 claude_fm_table="$(bash .github/scripts/port.sh --print-claude-frontmatter 2>/dev/null || true)"
 claude_status_fm="$(bash .github/scripts/port.sh --print-claude-frontmatter story-flow-status 2>/dev/null || true)"
-if ! grep -qx 'effort: medium' <<< "${claude_status_fm}"; then
-    fail 'port.sh --print-claude-frontmatter no longer gives story-flow-status its Claude-only effort: medium'
+for status_line in 'model: sonnet' 'effort: medium' 'context: fork' 'background: false'; do
+    if ! grep -qxF "${status_line}" <<< "${claude_status_fm}"; then
+        fail "port.sh --print-claude-frontmatter no longer gives story-flow-status '${status_line}'"
+        policy_errors=1
+    fi
+done
+if grep -qE '^allowed-tools:.*\b(Write|Edit)\b' <<< "${claude_status_fm}"; then
+    fail 'story-flow-status allowed-tools must stay strictly read-only (no Write/Edit)'
     policy_errors=1
 fi
 while IFS=$'\t' read -r _sk claude_line; do
@@ -136,6 +142,10 @@ while IFS= read -r skill; do
         policy_errors=1
     fi
     skill_claude_lines="$(bash .github/scripts/port.sh --print-claude-frontmatter "${skill}" 2>/dev/null || true)"
+    if ! grep -q '^allowed-tools:' <<< "${skill_claude_lines}"; then
+        fail "port.sh --print-claude-frontmatter missing allowed-tools for ${skill}"
+        policy_errors=1
+    fi
     for root in "${ROOTS[@]}"; do
         path="${root}/${skill}/SKILL.md"
         [[ -f "${path}" ]] || { fail "missing ${path}"; policy_errors=1; continue; }
@@ -1206,7 +1216,12 @@ while IFS= read -r script; do
     bash -n "${script}" || { fail "bash syntax: ${script}"; script_errors=1; }
 done < <(find -L execs .agents/scripts .agents/skills .agy/hooks .claude/hooks .codex/hooks .cursor/hooks .devin/hooks .dsh/hooks .kimi-code/hooks .pi/extensions/story-hooks .qwen/hooks .github/scripts -type f -name '*.sh' | sort)
 bash -n .github/hooks/pre-push || { fail 'bash syntax: .github/hooks/pre-push'; script_errors=1; }
-for script in execs/run.sh execs/update.sh execs/scpts/import.sh execs/scpts/lint.sh execs/scpts/fmt.sh .github/scripts/port.sh .github/hooks/pre-push; do
+perl -c .github/scripts/port/port.pl >/dev/null 2>&1 || { fail 'perl syntax: .github/scripts/port/port.pl'; script_errors=1; }
+[[ -f .github/scripts/port/port.conf ]] || { fail 'missing .github/scripts/port/port.conf'; script_errors=1; }
+for tree in claude cursor dsh kimi-code pi qwen; do
+    [[ -f ".github/scripts/port/${tree}.rules" ]] || { fail "missing .github/scripts/port/${tree}.rules"; script_errors=1; }
+done
+for script in execs/run.sh execs/update.sh execs/scpts/import.sh execs/scpts/lint.sh execs/scpts/fmt.sh .github/scripts/port.sh .github/scripts/port/port.pl .github/hooks/pre-push; do
     [[ -x "${script}" ]] || { fail "non-executable entrypoint: ${script}"; script_errors=1; }
 done
 scpts_actual="$(find execs/scpts -mindepth 1 -maxdepth 1 -type f -exec basename {} \; | sort | tr '\n' ' ')"
@@ -1218,6 +1233,9 @@ grep -qF 'inputs.sh' execs/scpts/lint.sh || { fail 'execs/scpts/lint.sh does not
 grep -qF 'execs/scpts/inputs.sh' .agents/skills/story-flow-status/scripts/scan.sh || { fail 'scan.sh does not source execs/scpts/inputs.sh'; script_errors=1; }
 (( script_errors == 0 )) && ok 'shell scripts parse, managed entrypoints are executable, execs/scpts/ holds strictly 4 scripts, and lint.sh/scan.sh share inputs.sh'
 
+if ! bash .github/scripts/test_port_helpers.sh; then
+    fail 'port.sh / port.pl helper regression cases failed'
+fi
 if ! bash .github/scripts/test_degree_levels.sh; then
     fail 'degree-level and deposit lint cases failed'
 fi

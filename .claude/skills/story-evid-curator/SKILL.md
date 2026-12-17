@@ -1,5 +1,6 @@
 ---
 name: story-evid-curator
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(bash execs/scpts/import.sh:*), Bash(execs/scpts/import.sh:*), Bash(shasum -a 256:*), Bash(sha256sum:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git check-ignore:*)
 description: Use when thesis evidence under mates/ must be imported, registered, refreshed, or integrity-checked with provenance and fingerprints, from STAR/STAGE/STORY sources or manual research artifacts. Never edits evidence in place and never writes the claim ledger.
 argument-hint: "[check | import source=<path> [slug=<name>] | register path=<file>...] [DESCRIPTION] [involve=low]"
 ---

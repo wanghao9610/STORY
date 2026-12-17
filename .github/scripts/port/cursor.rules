@@ -1,0 +1,5 @@
+# Cursor: the terminal is Shell, sub-agents are Task, questions are AskQuestion.
+AskUserQuestion	AskQuestion
+`Agent`	`Task`
+\bBash\b	Shell
+ \(`subagent_type: general-purpose`\)	 with no `subagent_type` set (Cursor publishes no built-in type that writes files)

@@ -1,6 +1,10 @@
 ---
 name: story-flow-status
+model: sonnet
 effort: medium
+context: fork
+background: false
+allowed-tools: Read, Grep, Glob, Bash(bash .agents/skills/story-flow-status/scripts/scan.sh), Bash(bash .agents/skills/story-flow-status/scripts/scan.sh:*), Bash(bash .claude/skills/story-flow-status/scripts/scan.sh), Bash(bash .claude/skills/story-flow-status/scripts/scan.sh:*), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan.sh), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/scan.sh:*), Bash(bash execs/scpts/import.sh --diff:*), Bash(execs/scpts/import.sh --diff:*), Bash(bash execs/scpts/import.sh --check:*), Bash(execs/scpts/import.sh --check:*), Bash(bash execs/scpts/lint.sh --no-build:*), Bash(execs/scpts/lint.sh --no-build:*), Bash(bash .agents/scripts/refs.sh --scan:*), Bash(.agents/scripts/refs.sh --scan:*), Bash(grep:*), Bash(sed -n:*), Bash(awk:*), Agent, Bash(git status:*), Bash(git log:*), Bash(git tag -l:*)
 description: Use when the thesis state is unclear or the author asks for status or the next step. Reads the whole STORY repository and reports degree-level validity, evidence health, chapter/claim/contribution coverage, applicable milestone gates, build and lint state, and exactly one recommended next action. Strictly read-only; writes no files.
 argument-hint: "[DESCRIPTION] [involve=<level>]"
 ---

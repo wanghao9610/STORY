@@ -1,0 +1,5 @@
+# Pi: questions use story_questionnaire, sub-agents use story_subagent, shell is bash.
+AskUserQuestion	`story_questionnaire`
+`Agent` subagents \(`subagent_type: general-purpose`\)	`story_subagent` dispatches (`agent: "story-implementer"`)
+`Agent`	`story_subagent`
+\bBash\b	`bash`

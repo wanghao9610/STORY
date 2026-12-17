@@ -1,5 +1,6 @@
 ---
 name: story-chap-drafter
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(bash execs/run.sh:*), Bash(execs/run.sh:*), Bash(bash execs/scpts/lint.sh:*), Bash(execs/scpts/lint.sh:*), Bash(bash execs/scpts/fmt.sh:*), Bash(execs/scpts/fmt.sh:*), Bash(bash execs/scpts/import.sh --diff:*), Bash(execs/scpts/import.sh --diff:*), Bash(bash execs/scpts/import.sh --check:*), Bash(execs/scpts/import.sh --check:*), Bash(bash .agents/scripts/rekey.sh:*), Bash(.agents/scripts/rekey.sh:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*)
 description: Use to draft or revise what one thesis chapter or one front- or back-matter file (abstract, appendix) says — argument, claims, evidence, citations in prose — from its brief, the thesis story, ledgers, reading notes, fingerprinted evidence, and authorial style, or to trace an existing chapter's source anchors without changing its text. For wording-only polish that keeps every claim, use story-copy-editor.
 argument-hint: "(CHAPTER | FILE | trace CHAPTER) [DESCRIPTION] [involve=low]"
 ---
