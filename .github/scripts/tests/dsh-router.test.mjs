@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { apply, inject, name } from "../../.dsh/commands/story/lib/index.js";
+import { apply, inject, name } from "../../../.dsh/commands/story/lib/index.js";
 
 function setupRouter() {
 	const registered = new Map();

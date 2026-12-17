@@ -4,7 +4,7 @@
 # .agents/scripts/json.sh alone. Payload text is data and is never executed.
 set -eu
 p=story
-repo=$(cd "$(dirname "$0")/../.." && pwd -P)
+repo=$(cd "$(dirname "$0")/../../.." && pwd -P)
 source "$repo/.agents/scripts/json.sh"
 sandbox=$(mktemp -d "${TMPDIR:-/tmp}/${p}-hook-tests.XXXXXX")
 sandbox=$(cd "$sandbox" && pwd -P)

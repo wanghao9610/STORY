@@ -16,7 +16,7 @@ registerHooks({
 	},
 });
 
-const { default: registerStoryHooks } = await import("../../.pi/extensions/story-hooks/index.ts");
+const { default: registerStoryHooks } = await import("../../../.pi/extensions/story-hooks/index.ts");
 
 function makeHarness(execImpl) {
 	const handlers = new Map();

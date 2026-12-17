@@ -12,7 +12,7 @@
 # check_consistency.sh runs it, so pre-push and CI both do.
 set -uo pipefail
 
-ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 
 if ! command -v latexindent >/dev/null 2>&1; then
     printf 'skip  fmt: latexindent is not installed, so the reformat guard is not exercised\n'

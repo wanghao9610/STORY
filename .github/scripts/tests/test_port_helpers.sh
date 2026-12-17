@@ -4,7 +4,7 @@
 # symlink promotion/demotion, --regen, all 5 target classes, --print-claude-frontmatter,
 # and prune_stale().
 set -euo pipefail
-ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 fixture="$(mktemp -d)"
 trap 'rm -rf -- "$fixture"' EXIT
 trees=(claude cursor dsh kimi-code pi qwen)

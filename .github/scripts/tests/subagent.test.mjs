@@ -4,7 +4,7 @@ import { EventEmitter, getEventListeners, once } from "node:events";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { waitForChildProcess } from "../../.pi/extensions/story-subagent/process-lifecycle.ts";
+import { waitForChildProcess } from "../../../.pi/extensions/story-subagent/process-lifecycle.ts";
 
 function spawnNode(source) {
 	return spawn(process.execPath, ["-e", source], { stdio: ["ignore", "pipe", "pipe"] });

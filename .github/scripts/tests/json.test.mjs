@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const helper = fileURLToPath(new URL("../../.agents/scripts/json.sh", import.meta.url));
+const helper = fileURLToPath(new URL("../../../.agents/scripts/json.sh", import.meta.url));
 function run(input, program = "print json(r)", executable = "bash") {
     return spawnSync(executable, ["-c", 'source "$1"; story_json_eval "$2"', "json-test", helper, program], {
         input, encoding: "utf8",

@@ -5,7 +5,7 @@
 # dependency). check_consistency.sh runs it, so pre-push and CI both do.
 set -uo pipefail
 
-ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 cd "${ROOT_DIR}" || exit 1
 source "${ROOT_DIR}/.agents/scripts/json.sh" || { printf 'FAIL  hooks: cannot load .agents/scripts/json.sh\n'; exit 1; }
 

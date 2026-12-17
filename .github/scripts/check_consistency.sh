@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # STORY upstream consistency checks for the shared skill source, shared scripts,
-# all nine harnesses, workflow conventions, documentation pairs, and test suites.
+# all nine harnesses, workflow conventions, documentation pairs, and repository layout.
+# Run `bash .github/scripts/check_all.sh` to execute the full parallel offline suite.
 set -uo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 cd "${ROOT_DIR}" || exit 1
+
+# shellcheck source=../../.agents/scripts/json.sh
+source "${ROOT_DIR}/.agents/scripts/json.sh"
 
 ROOTS=(.agents/skills .claude/skills .cursor/skills .dsh/skills .kimi-code/skills .pi/skills .qwen/skills)
 NAMED_ROOTS=(.claude/skills .cursor/skills .dsh/skills .kimi-code/skills .pi/skills .qwen/skills)
@@ -98,12 +102,6 @@ while IFS= read -r skill; do
     done
 done <<< "${BASE}"
 (( parity_errors == 0 )) && ok "$(printf '%s\n' "${BASE}" | wc -l | tr -d ' ') skills have identical inventories across seven roots"
-
-if ! bash .github/scripts/port.sh --check; then
-    fail 'harness trees, Devin wrappers, or Cursor rule do not match .agents/skills and AGENTS.md'
-else
-    ok 'all generated harness files, Devin wrappers, Cursor rule, and symlinks match .agents/skills and AGENTS.md'
-fi
 
 # Every manifest opens with a compact Shared conventions pointer naming the
 # conventions path, exact § sections matching the Section loading map, and the
@@ -484,7 +482,18 @@ elif ! cmp -s "${DISCOVERY}" "${MARKETPLACE}"; then
     fail "${DISCOVERY} does not resolve to ${MARKETPLACE}"
     plugin_errors=1
 fi
-if ! python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); p=json.load(open(sys.argv[2])); e=m["plugins"]; assert m["name"] == "story" and m["interface"]["displayName"] == "STORY" and len(e) == 1 and e[0]["name"] == "story" and e[0]["source"] == {"source": "local", "path": "./.codex/plugins/story"}; assert e[0]["policy"] == {"installation": "AVAILABLE", "authentication": "ON_INSTALL"} and e[0]["category"] == "Productivity"; assert p["name"] == "story" and p["skills"] == "./skills/" and p["interface"]["composerIcon"] == "./assets/icon.png" and p["interface"]["logo"] == "./assets/icon.png"' "${MARKETPLACE}" "${PLUGIN_ROOT}/.codex-plugin/plugin.json"; then
+if ! cat "${MARKETPLACE}" "${PLUGIN_ROOT}/.codex-plugin/plugin.json" | story_json_awk 'END {
+    r = stream(input); m = get(r, 0); p = get(r, 1); e = get(m, "plugins")
+    e0 = get(e, 0); src = get(e0, "source"); pol = get(e0, "policy")
+    mi = get(m, "interface"); pi = get(p, "interface")
+    if (size(r) != 2 || field(m, "name") != "story" || field(mi, "displayName") != "STORY" ||
+        size(e) != 1 || field(e0, "name") != "story" ||
+        size(src) != 2 || field(src, "source") != "local" || field(src, "path") != "./.codex/plugins/story" ||
+        size(pol) != 2 || field(pol, "installation") != "AVAILABLE" || field(pol, "authentication") != "ON_INSTALL" ||
+        field(e0, "category") != "Productivity" ||
+        field(p, "name") != "story" || field(p, "skills") != "./skills/" ||
+        field(pi, "composerIcon") != "./assets/icon.png" || field(pi, "logo") != "./assets/icon.png") exit 1
+}' >/dev/null 2>&1; then
     fail "Codex STORY plugin or marketplace metadata is invalid"
     plugin_errors=1
 fi
@@ -520,7 +529,14 @@ section 'Kimi and DSH STORY router layouts'
 router_entry_errors=0
 KIMI_MARKETPLACE=".kimi-code/plugins/marketplace.json"
 KIMI_PLUGIN_ROOT=".kimi-code/plugins/story"
-if ! python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); p=json.load(open(sys.argv[2])); e=m["plugins"]; assert m["version"] == "2" and len(e) == 1 and e[0] == {"id": "story", "displayName": "STORY", "source": "./.kimi-code/plugins/story"}; assert p["name"] == "story" and p["skills"] == "./skills/" and p["interface"]["displayName"] == "STORY"' "${KIMI_MARKETPLACE}" "${KIMI_PLUGIN_ROOT}/.kimi-plugin/plugin.json"; then
+if ! cat "${KIMI_MARKETPLACE}" "${KIMI_PLUGIN_ROOT}/.kimi-plugin/plugin.json" | story_json_awk 'END {
+    r = stream(input); m = get(r, 0); p = get(r, 1); e = get(m, "plugins")
+    e0 = get(e, 0); pi = get(p, "interface")
+    if (size(r) != 2 || type(get(m, "version")) != "string" || field(m, "version") != "2" ||
+        size(e) != 1 || size(e0) != 3 ||
+        field(e0, "id") != "story" || field(e0, "displayName") != "STORY" || field(e0, "source") != "./.kimi-code/plugins/story" ||
+        field(p, "name") != "story" || field(p, "skills") != "./skills/" || field(pi, "displayName") != "STORY") exit 1
+}' >/dev/null 2>&1; then
     fail 'Kimi STORY plugin or marketplace metadata is invalid'
     router_entry_errors=1
 fi
@@ -535,7 +551,12 @@ if [[ ! -f "${skill_file}" ]] || \
 fi
 
 DSH_COMMAND_ROOT=".dsh/commands/story"
-if ! python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["name"] == "story" and p["private"] is True and p["type"] == "module" and p["main"] == "lib/index.js" and p["dsh"]["bundle"]["patch"] == "./cordis.patch.yml"' "${DSH_COMMAND_ROOT}/package.json"; then
+if ! story_json_eval '
+    if (field(r, "name") != "story" ||
+        type(get(r, "private")) != "boolean" || field(r, "private") != "true" ||
+        field(r, "type") != "module" || field(r, "main") != "lib/index.js" ||
+        val(at(r, "dsh.bundle.patch")) != "./cordis.patch.yml") exit 1
+' < "${DSH_COMMAND_ROOT}/package.json" >/dev/null 2>&1; then
     fail 'DSH STORY command package metadata is invalid'
     router_entry_errors=1
 fi
@@ -705,7 +726,7 @@ done <<< "${BASE}"
 
 for cfg in .claude/settings.json .codex/hooks.json .cursor/hooks.json .dsh/hooks.json .pi/settings.json .qwen/settings.json \
            .agents/hooks.json .agents/skills.json .devin/hooks.v1.json .devin/config.json; do
-    python3 -m json.tool "${cfg}" >/dev/null 2>&1 || { fail "invalid JSON: ${cfg}"; harness_errors=1; }
+    story_json_eval '' < "${cfg}" >/dev/null 2>&1 || { fail "invalid JSON: ${cfg}"; harness_errors=1; }
 done
 
 # Shared hook cores and cross-skill scripts under .agents/scripts/ (canonical 8-core + rekey/refs).
@@ -750,148 +771,199 @@ done
 grep -qF 'self=".claude/hooks/story_model_id.sh"' .agents/scripts/model_id.sh || { fail '.agents/scripts/model_id.sh injects a Claude path its allow rule cannot match'; harness_errors=1; }
 [[ -x .dsh/hooks/install.sh && -x .kimi-code/hooks/install.sh ]] || { fail 'DSH or Kimi global hook installer is not executable'; harness_errors=1; }
 
-# Deep structural validation of ALL 9 harness registrations & settings.
-if ! python3 - <<'PYCHECK'
-import json, sys
+# Deep structural validation of ALL 9 harness registrations & settings (core Perl 5, zero Python).
+if ! perl -MJSON::PP -e '
+use strict;
+use warnings;
+use JSON::PP qw(decode_json);
 
-errs = []
-def req(cond, msg):
-    if not cond:
-        errs.append(msg)
-
-def load(path):
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+my @errs;
+sub req { my ($cond, $msg) = @_; push @errs, $msg unless $cond; }
+sub slurp {
+    my ($path) = @_;
+    open my $fh, "<:raw", $path or die "cannot read $path: $!\n";
+    local $/;
+    my $data = <$fh>;
+    close $fh;
+    return $data;
+}
+sub load_json { return decode_json(slurp($_[0])); }
+sub has_match {
+    my ($groups, $matcher, $needle) = @_;
+    for my $g (@{ $groups || [] }) {
+        next unless ref($g) eq "HASH" && ($g->{matcher} // "") eq $matcher;
+        for my $h (@{ $g->{hooks} || [] }) {
+            return 1 if ref($h) eq "HASH" && index(($h->{command} // ""), $needle) >= 0;
+        }
+    }
+    return 0;
+}
+sub collect_cmds {
+    my ($groups) = @_;
+    my @out;
+    for my $g (@{ $groups || [] }) {
+        next unless ref($g) eq "HASH";
+        for my $h (@{ $g->{hooks} || [] }) {
+            push @out, ($h->{command} // "") if ref($h) eq "HASH";
+        }
+    }
+    return @out;
+}
+sub any_in {
+    my ($needle, @list) = @_;
+    for my $item (@list) { return 1 if index($item, $needle) >= 0; }
+    return 0;
+}
+sub contains_exact {
+    my ($want, $arr) = @_;
+    for my $item (@{ $arr || [] }) { return 1 if defined($item) && !ref($item) && $item eq $want; }
+    return 0;
+}
+sub is_json_false {
+    my ($v) = @_;
+    return defined($v) && JSON::PP::is_bool($v) && !$v;
+}
 
 # 1. Antigravity (.agents/hooks.json + .agents/skills.json)
-agy = load(".agents/hooks.json")
-ss_cmds = [h.get("command", "") for h in agy.get("story-session-init", {}).get("SessionStart", [])]
-req(any("../.agy/hooks/story_model_id.sh" in c for c in ss_cmds), ".agents/hooks.json missing story_model_id.sh in SessionStart")
-req(any("../.agy/hooks/story_memory.sh" in c for c in ss_cmds), ".agents/hooks.json missing story_memory.sh in SessionStart")
-cg_groups = agy.get("story-commit-guard", {}).get("PreToolUse", [])
-req(any(g.get("matcher") == "run_command" and any("../.agy/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cg_groups),
-    ".agents/hooks.json missing run_command matcher for story_commit_guard.sh")
-ig_groups = agy.get("story-involve-gate", {}).get("PreToolUse", [])
-req(any(g.get("matcher") == "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content"
-        and any("../.agy/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in ig_groups),
-    ".agents/hooks.json missing CLI+IDE file matcher for story_involve_gate.sh")
-agy_skills = load(".agents/skills.json")
-req(any(".agy/skills" in str(v) for v in (agy_skills if isinstance(agy_skills, list) else agy_skills.values())),
-    ".agents/skills.json does not register .agy/skills")
+my $agy = load_json(".agents/hooks.json");
+my @ss_cmds = map { $_->{command} // "" } @{ $agy->{"story-session-init"}{SessionStart} || [] };
+req(any_in("../.agy/hooks/story_model_id.sh", @ss_cmds), ".agents/hooks.json missing story_model_id.sh in SessionStart");
+req(any_in("../.agy/hooks/story_memory.sh", @ss_cmds), ".agents/hooks.json missing story_memory.sh in SessionStart");
+req(has_match($agy->{"story-commit-guard"}{PreToolUse}, "run_command", "../.agy/hooks/story_commit_guard.sh"),
+    ".agents/hooks.json missing run_command matcher for story_commit_guard.sh");
+req(has_match($agy->{"story-involve-gate"}{PreToolUse}, "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content", "../.agy/hooks/story_involve_gate.sh"),
+    ".agents/hooks.json missing CLI+IDE file matcher for story_involve_gate.sh");
+my $agy_skills_raw = slurp(".agents/skills.json");
+req(index($agy_skills_raw, ".agy/skills") >= 0, ".agents/skills.json does not register .agy/skills");
 
 # 2. Claude Code (.claude/settings.json)
-cl = load(".claude/settings.json")
-cl_allow = cl.get("permissions", {}).get("allow", [])
-for rule in [
+my $cl = load_json(".claude/settings.json");
+my $cl_allow = $cl->{permissions}{allow} || [];
+for my $rule (
     "Bash(bash .claude/hooks/story_model_id.sh --resolve:*)",
     "Bash(bash .claude/skills/story-flow-status/scripts/scan.sh)",
     "Bash(bash .claude/skills/story-flow-status/scripts/scan.sh:*)",
-]:
-    req(rule in cl_allow, f".claude/settings.json permissions.allow missing: {rule}")
-cl_pre = cl.get("hooks", {}).get("PreToolUse", [])
-cl_ss = cl.get("hooks", {}).get("SessionStart", [])
-req(any(g.get("matcher") == "Edit|Write|NotebookEdit" and any(".claude/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cl_pre),
-    ".claude/settings.json missing story_involve_gate.sh")
-req(any(g.get("matcher") == "Bash" and any(".claude/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cl_pre),
-    ".claude/settings.json missing story_commit_guard.sh")
-req(any(g.get("matcher") == "Bash" and any(".claude/hooks/story_bash_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cl_pre),
-    ".claude/settings.json missing story_bash_gate.sh")
-cl_ss_cmds = [h.get("command", "") for g in cl_ss for h in g.get("hooks", [])]
-req(any(".claude/hooks/story_model_id.sh" in c for c in cl_ss_cmds), ".claude/settings.json missing story_model_id.sh")
-req(any(".claude/hooks/story_memory.sh" in c for c in cl_ss_cmds), ".claude/settings.json missing story_memory.sh")
-cl_sub_cmds = [h.get("command", "") for g in cl.get("hooks", {}).get("SubagentStart", []) for h in g.get("hooks", [])]
-req(any(".claude/hooks/story_model_id.sh --subagent" in c for c in cl_sub_cmds), ".claude/settings.json missing SubagentStart story_model_id.sh --subagent")
-req(any(".claude/hooks/story_memory.sh --subagent" in c for c in cl_sub_cmds), ".claude/settings.json missing SubagentStart story_memory.sh --subagent")
+) {
+    req(contains_exact($rule, $cl_allow), ".claude/settings.json permissions.allow missing: $rule");
+}
+my $cl_pre = $cl->{hooks}{PreToolUse} || [];
+my @cl_ss_cmds = collect_cmds($cl->{hooks}{SessionStart});
+my @cl_sub_cmds = collect_cmds($cl->{hooks}{SubagentStart});
+req(has_match($cl_pre, "Edit|Write|NotebookEdit", ".claude/hooks/story_involve_gate.sh"), ".claude/settings.json missing story_involve_gate.sh");
+req(has_match($cl_pre, "Bash", ".claude/hooks/story_commit_guard.sh"), ".claude/settings.json missing story_commit_guard.sh");
+req(has_match($cl_pre, "Bash", ".claude/hooks/story_bash_gate.sh"), ".claude/settings.json missing story_bash_gate.sh");
+req(any_in(".claude/hooks/story_model_id.sh", @cl_ss_cmds), ".claude/settings.json missing story_model_id.sh");
+req(any_in(".claude/hooks/story_memory.sh", @cl_ss_cmds), ".claude/settings.json missing story_memory.sh");
+req(any_in(".claude/hooks/story_model_id.sh --subagent", @cl_sub_cmds), ".claude/settings.json missing SubagentStart story_model_id.sh --subagent");
+req(any_in(".claude/hooks/story_memory.sh --subagent", @cl_sub_cmds), ".claude/settings.json missing SubagentStart story_memory.sh --subagent");
 
 # 3. Codex (.codex/hooks.json) — both SessionStart hooks must be in un-matched group(s) so /clear fires both
-cx = load(".codex/hooks.json").get("hooks", {})
-req(any(g.get("matcher") == "Bash" and any(".codex/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cx.get("PreToolUse", [])),
-    ".codex/hooks.json missing Bash story_commit_guard.sh")
-req(any(g.get("matcher") == "apply_patch" and any(".codex/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in cx.get("PermissionRequest", [])),
-    ".codex/hooks.json missing apply_patch story_involve_gate.sh")
-cx_unmatched_ss = [h.get("command", "") for g in cx.get("SessionStart", []) if not g.get("matcher") for h in g.get("hooks", [])]
-req(any(".codex/hooks/story_model_id.sh" in c for c in cx_unmatched_ss), ".codex/hooks.json must register story_model_id.sh in an un-matched SessionStart group")
-req(any(".codex/hooks/story_memory.sh" in c for c in cx_unmatched_ss), ".codex/hooks.json must register story_memory.sh in an un-matched SessionStart group")
+my $cx = load_json(".codex/hooks.json")->{hooks} || {};
+req(has_match($cx->{PreToolUse}, "Bash", ".codex/hooks/story_commit_guard.sh"), ".codex/hooks.json missing Bash story_commit_guard.sh");
+req(has_match($cx->{PermissionRequest}, "apply_patch", ".codex/hooks/story_involve_gate.sh"), ".codex/hooks.json missing apply_patch story_involve_gate.sh");
+my @cx_unmatched_ss;
+for my $g (@{ $cx->{SessionStart} || [] }) {
+    next unless ref($g) eq "HASH" && !($g->{matcher} // "");
+    for my $h (@{ $g->{hooks} || [] }) {
+        push @cx_unmatched_ss, ($h->{command} // "") if ref($h) eq "HASH";
+    }
+}
+req(any_in(".codex/hooks/story_model_id.sh", @cx_unmatched_ss), ".codex/hooks.json must register story_model_id.sh in an un-matched SessionStart group");
+req(any_in(".codex/hooks/story_memory.sh", @cx_unmatched_ss), ".codex/hooks.json must register story_memory.sh in an un-matched SessionStart group");
 
 # 4. Cursor (.cursor/hooks.json)
-cu = load(".cursor/hooks.json").get("hooks", {})
-req(any("story_commit_guard.sh" in h.get("command", "") for h in cu.get("beforeShellExecution", [])), ".cursor/hooks.json missing story_commit_guard.sh")
-req(any("story_model_id.sh" in h.get("command", "") for h in cu.get("sessionStart", [])), ".cursor/hooks.json missing story_model_id.sh")
-req(any("story_memory.sh" in h.get("command", "") for h in cu.get("sessionStart", [])), ".cursor/hooks.json missing story_memory.sh")
+my $cu = load_json(".cursor/hooks.json")->{hooks} || {};
+my @cu_bse = map { $_->{command} // "" } @{ $cu->{beforeShellExecution} || [] };
+my @cu_ss = map { $_->{command} // "" } @{ $cu->{sessionStart} || [] };
+req(any_in("story_commit_guard.sh", @cu_bse), ".cursor/hooks.json missing story_commit_guard.sh");
+req(any_in("story_model_id.sh", @cu_ss), ".cursor/hooks.json missing story_model_id.sh");
+req(any_in("story_memory.sh", @cu_ss), ".cursor/hooks.json missing story_memory.sh");
 
 # 5. Devin (.devin/hooks.v1.json + .devin/config.json)
-dv = load(".devin/hooks.v1.json")
-dv_pre = dv.get("PreToolUse", [])
-dv_ss_cmds = [h.get("command", "") for g in dv.get("SessionStart", []) for h in g.get("hooks", [])]
-dv_ups_cmds = [h.get("command", "") for g in dv.get("UserPromptSubmit", []) for h in g.get("hooks", [])]
-req(any(g.get("matcher") == "^exec$" and any(".devin/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
-    ".devin/hooks.v1.json missing ^exec$ story_commit_guard.sh")
-req(any(g.get("matcher") == "^exec$" and any(".devin/hooks/story_bash_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
-    ".devin/hooks.v1.json missing ^exec$ story_bash_gate.sh")
-req(any(g.get("matcher") == "^(edit|write|notebook_edit)$" and any(".devin/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
-    ".devin/hooks.v1.json missing anchored edit matcher for story_involve_gate.sh")
-req(any(".devin/hooks/story_involve_record.sh" in c for c in dv_ups_cmds), ".devin/hooks.v1.json missing UserPromptSubmit story_involve_record.sh")
-req(any(".devin/hooks/story_model_id.sh" in c for c in dv_ss_cmds), ".devin/hooks.v1.json missing story_model_id.sh")
-req(any(".devin/hooks/story_memory.sh" in c for c in dv_ss_cmds), ".devin/hooks.v1.json missing story_memory.sh")
-dv_cfg = load(".devin/config.json")
-for k in ("claude", "codex", "cursor"):
-    req(dv_cfg.get("imports", dv_cfg).get(k) is False or any(isinstance(v, dict) and v.get(k) is False for v in dv_cfg.values()),
-        f".devin/config.json does not disable {k} import")
+my $dv = load_json(".devin/hooks.v1.json");
+my $dv_pre = $dv->{PreToolUse} || [];
+my @dv_ss_cmds = collect_cmds($dv->{SessionStart});
+my @dv_ups_cmds = collect_cmds($dv->{UserPromptSubmit});
+req(has_match($dv_pre, "^exec\$", ".devin/hooks/story_commit_guard.sh"), ".devin/hooks.v1.json missing ^exec\$ story_commit_guard.sh");
+req(has_match($dv_pre, "^exec\$", ".devin/hooks/story_bash_gate.sh"), ".devin/hooks.v1.json missing ^exec\$ story_bash_gate.sh");
+req(has_match($dv_pre, "^(edit|write|notebook_edit)\$", ".devin/hooks/story_involve_gate.sh"), ".devin/hooks.v1.json missing anchored edit matcher for story_involve_gate.sh");
+req(any_in(".devin/hooks/story_involve_record.sh", @dv_ups_cmds), ".devin/hooks.v1.json missing UserPromptSubmit story_involve_record.sh");
+req(any_in(".devin/hooks/story_model_id.sh", @dv_ss_cmds), ".devin/hooks.v1.json missing story_model_id.sh");
+req(any_in(".devin/hooks/story_memory.sh", @dv_ss_cmds), ".devin/hooks.v1.json missing story_memory.sh");
+my $dv_cfg = load_json(".devin/config.json");
+for my $k ("claude", "codex", "cursor") {
+    my $disabled = 0;
+    if (ref($dv_cfg->{imports}) eq "HASH" && is_json_false($dv_cfg->{imports}{$k})) {
+        $disabled = 1;
+    } elsif (is_json_false($dv_cfg->{$k})) {
+        $disabled = 1;
+    } else {
+        for my $v (values %$dv_cfg) {
+            if (ref($v) eq "HASH" && is_json_false($v->{$k})) { $disabled = 1; last; }
+        }
+    }
+    req($disabled, ".devin/config.json does not disable $k import");
+}
 
 # 6. DSH (.dsh/hooks.json)
-dsh = load(".dsh/hooks.json").get("hooks", {})
-dsh_ss_cmds = [h.get("command", "") for g in dsh.get("SessionStart", []) for h in g.get("hooks", [])]
-req(any(".dsh/hooks/story_model_id.sh" in c for c in dsh_ss_cmds), ".dsh/hooks.json missing story_model_id.sh")
-req(any(".dsh/hooks/story_memory.sh" in c for c in dsh_ss_cmds), ".dsh/hooks.json missing story_memory.sh")
-req(any(g.get("matcher") == "bash" and any(".dsh/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dsh.get("PreToolUse", [])),
-    ".dsh/hooks.json missing bash story_commit_guard.sh")
+my $dsh = load_json(".dsh/hooks.json")->{hooks} || {};
+my @dsh_ss_cmds = collect_cmds($dsh->{SessionStart});
+req(any_in(".dsh/hooks/story_model_id.sh", @dsh_ss_cmds), ".dsh/hooks.json missing story_model_id.sh");
+req(any_in(".dsh/hooks/story_memory.sh", @dsh_ss_cmds), ".dsh/hooks.json missing story_memory.sh");
+req(has_match($dsh->{PreToolUse}, "bash", ".dsh/hooks/story_commit_guard.sh"), ".dsh/hooks.json missing bash story_commit_guard.sh");
 
 # 7. Pi (.pi/settings.json)
-pi = load(".pi/settings.json")
-req("!**/.agents/skills/**" in pi.get("skills", []), ".pi/settings.json missing !**/.agents/skills/**")
-req(pi.get("enableSkillCommands") is False, ".pi/settings.json must set enableSkillCommands: false")
+my $pi = load_json(".pi/settings.json");
+req(contains_exact("!**/.agents/skills/**", $pi->{skills}), ".pi/settings.json missing !**/.agents/skills/**");
+req(is_json_false($pi->{enableSkillCommands}), ".pi/settings.json must set enableSkillCommands: false");
 
 # 8. Qwen Code (.qwen/settings.json)
-qw = load(".qwen/settings.json")
-qw_allow = qw.get("permissions", {}).get("allow", [])
-for rule in [
+my $qw = load_json(".qwen/settings.json");
+my $qw_allow = $qw->{permissions}{allow} || [];
+for my $rule (
     "Bash(bash .qwen/hooks/story_model_id.sh --resolve *)",
     "Bash(bash .qwen/skills/story-flow-status/scripts/scan.sh)",
     "Bash(bash .qwen/skills/story-flow-status/scripts/scan.sh *)",
-]:
-    req(rule in qw_allow, f".qwen/settings.json permissions.allow missing: {rule}")
-qw_pre = qw.get("hooks", {}).get("PreToolUse", [])
-qw_ss_cmds = [h.get("command", "") for g in qw.get("hooks", {}).get("SessionStart", []) for h in g.get("hooks", [])]
-req(any(g.get("matcher") == "^(edit|write_file|notebook_edit)$" and any(".qwen/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
-    ".qwen/settings.json missing anchored edit matcher for story_involve_gate.sh")
-req(any(g.get("matcher") == "^run_shell_command$" and any(".qwen/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
-    ".qwen/settings.json missing anchored run_shell_command matcher for story_commit_guard.sh")
-req(any(".qwen/hooks/story_model_id.sh" in c for c in qw_ss_cmds), ".qwen/settings.json missing story_model_id.sh")
-req(any(".qwen/hooks/story_memory.sh" in c for c in qw_ss_cmds), ".qwen/settings.json missing story_memory.sh")
+) {
+    req(contains_exact($rule, $qw_allow), ".qwen/settings.json permissions.allow missing: $rule");
+}
+my $qw_pre = $qw->{hooks}{PreToolUse} || [];
+my @qw_ss_cmds = collect_cmds($qw->{hooks}{SessionStart});
+req(has_match($qw_pre, "^(edit|write_file|notebook_edit)\$", ".qwen/hooks/story_involve_gate.sh"), ".qwen/settings.json missing anchored edit matcher for story_involve_gate.sh");
+req(has_match($qw_pre, "^run_shell_command\$", ".qwen/hooks/story_commit_guard.sh"), ".qwen/settings.json missing anchored run_shell_command matcher for story_commit_guard.sh");
+req(any_in(".qwen/hooks/story_model_id.sh", @qw_ss_cmds), ".qwen/settings.json missing story_model_id.sh");
+req(any_in(".qwen/hooks/story_memory.sh", @qw_ss_cmds), ".qwen/settings.json missing story_memory.sh");
 
-# 9. Kimi Code (.kimi-code/hooks.example.toml)
-try:
-    import tomllib
-    with open(".kimi-code/hooks.example.toml", "rb") as f:
-        km = tomllib.load(f)
-    km_hooks = km.get("hooks", [])
-    req(any(h.get("event") == "UserPromptSubmit" and h.get("command") == ".kimi-code/hooks/story_model_id.sh" for h in km_hooks),
-        ".kimi-code/hooks.example.toml missing UserPromptSubmit story_model_id.sh")
-    req(any(h.get("event") == "UserPromptSubmit" and h.get("command") == ".kimi-code/hooks/story_memory.sh" for h in km_hooks),
-        ".kimi-code/hooks.example.toml missing UserPromptSubmit story_memory.sh")
-    req(any(h.get("event") == "PreToolUse" and h.get("matcher") == "Bash" and h.get("command") == ".kimi-code/hooks/story_commit_guard.sh" and h.get("timeout", 0) >= 30 for h in km_hooks),
-        ".kimi-code/hooks.example.toml missing PreToolUse/Bash story_commit_guard.sh with timeout >= 30")
-except ImportError:
-    with open(".kimi-code/hooks.example.toml", encoding="utf-8") as f:
-        txt = f.read()
-    for needle in ("story_model_id.sh", "story_memory.sh", "story_commit_guard.sh", 'matcher = "Bash"'):
-        req(needle in txt, f".kimi-code/hooks.example.toml missing {needle}")
+# 9. Kimi Code (.kimi-code/hooks.example.toml) — parse [[hooks]] blocks without Python
+my @km_hooks;
+my $cur;
+for my $line (split /\r?\n/, slurp(".kimi-code/hooks.example.toml")) {
+    $line =~ s/^\s+|\s+$//g;
+    next if $line eq "" || $line =~ /^#/;
+    if ($line eq "[[hooks]]") {
+        $cur = {};
+        push @km_hooks, $cur;
+        next;
+    }
+    next unless $cur;
+    if ($line =~ /^([A-Za-z0-9_]+)\s*=\s*"([^"]*)"/) {
+        $cur->{$1} = $2;
+    } elsif ($line =~ /^([A-Za-z0-9_]+)\s*=\s*([0-9]+)/) {
+        $cur->{$1} = $2 + 0;
+    }
+}
+req((grep { ($_->{event} // "") eq "UserPromptSubmit" && ($_->{command} // "") eq ".kimi-code/hooks/story_model_id.sh" } @km_hooks),
+    ".kimi-code/hooks.example.toml missing UserPromptSubmit story_model_id.sh");
+req((grep { ($_->{event} // "") eq "UserPromptSubmit" && ($_->{command} // "") eq ".kimi-code/hooks/story_memory.sh" } @km_hooks),
+    ".kimi-code/hooks.example.toml missing UserPromptSubmit story_memory.sh");
+req((grep { ($_->{event} // "") eq "PreToolUse" && ($_->{matcher} // "") eq "Bash" && ($_->{command} // "") eq ".kimi-code/hooks/story_commit_guard.sh" && ($_->{timeout} // 0) >= 30 } @km_hooks),
+    ".kimi-code/hooks.example.toml missing PreToolUse/Bash story_commit_guard.sh with timeout >= 30");
 
-if errs:
-    for e in errs:
-        print(e)
-    sys.exit(1)
-PYCHECK
+if (@errs) {
+    print "$_\n" for @errs;
+    exit 1;
+}
+'
 then
     fail 'one or more harness registration configs failed structural validation'
     harness_errors=1
@@ -1037,15 +1109,7 @@ while IFS= read -r skill; do
     fi
 done <<< "${BASE}"
 
-if ! bash .github/scripts/test_hooks.sh; then
-    fail 'a gate, commit-guard, or provenance hook no longer behaves as its fixtures require'
-    harness_errors=1
-fi
-if ! bash .github/scripts/test_harness_hooks.sh >/dev/null; then
-    fail 'a harness hook needs jq or Python, or decides differently from the others'
-    harness_errors=1
-fi
-(( harness_errors == 0 )) && ok 'all nine harnesses have valid entry points, registrations, shared hook cores, and passing hook suites'
+(( harness_errors == 0 )) && ok 'all nine harnesses have valid entry points, registrations, and shared hook cores'
 
 section 'Project memory hooks'
 memory_errors=0
@@ -1120,11 +1184,7 @@ for f in "${MEMORY_HOOKS[@]}"; do
     elif [[ "${shape}" == text ]]; then
         [[ "${out}" == "STORY project memory"* && "${out}" == *"table IDs outlast row numbers"* ]] || \
             { fail "${f} does not print the index as plain text starting 'STORY project memory'"; memory_errors=1; }
-    elif ! python3 -c 'import json, sys
-value = json.loads(sys.stdin.read())
-for key in sys.argv[1].split("."):
-    value = value[int(key)] if isinstance(value, list) else value[key]
-sys.exit(0 if "table IDs outlast row numbers" in value else 1)' "${shape}" <<< "${out}" 2>/dev/null; then
+    elif ! story_json_eval 'v = at(r, a(1)); if (type(v) != "string" || index(val(v), "table IDs outlast row numbers") == 0) exit 1' "${shape}" <<< "${out}" >/dev/null 2>&1; then
         fail "${f} does not print JSON carrying the index in ${shape}"
         memory_errors=1
     fi
@@ -1206,11 +1266,7 @@ else
     ok 'no file points at the retired human-writing guide, memory spec, or model-id spec'
 fi
 
-if ! bash .github/scripts/test_update.sh; then
-    fail 'execs/update.sh no longer installs what upstream ships or keeps the thesis'"'"'s own files'
-fi
-
-section 'Scripts, runtime suites, and repository layout'
+section 'Scripts, tests layout, and repository layout'
 script_errors=0
 while IFS= read -r script; do
     bash -n "${script}" || { fail "bash syntax: ${script}"; script_errors=1; }
@@ -1221,8 +1277,17 @@ perl -c .github/scripts/port/port.pl >/dev/null 2>&1 || { fail 'perl syntax: .gi
 for tree in claude cursor dsh kimi-code pi qwen; do
     [[ -f ".github/scripts/port/${tree}.rules" ]] || { fail "missing .github/scripts/port/${tree}.rules"; script_errors=1; }
 done
-for script in execs/run.sh execs/update.sh execs/scpts/import.sh execs/scpts/lint.sh execs/scpts/fmt.sh .github/scripts/port.sh .github/scripts/port/port.pl .github/hooks/pre-push; do
+for script in execs/run.sh execs/update.sh execs/scpts/import.sh execs/scpts/lint.sh execs/scpts/fmt.sh .github/scripts/check_all.sh .github/scripts/check_consistency.sh .github/scripts/port.sh .github/scripts/port/port.pl .github/hooks/pre-push; do
     [[ -x "${script}" ]] || { fail "non-executable entrypoint: ${script}"; script_errors=1; }
+done
+for test_sh in .github/scripts/tests/test_*.sh; do
+    [[ -x "${test_sh}" ]] || { fail "non-executable test suite: ${test_sh}"; script_errors=1; }
+done
+for mjs in dsh-router json plan-mode story-hooks subagent; do
+    [[ -f ".github/scripts/tests/${mjs}.test.mjs" ]] || { fail "missing Node test suite: .github/scripts/tests/${mjs}.test.mjs"; script_errors=1; }
+done
+for stray in .github/scripts/test_*.sh .github/scripts/*.test.mjs; do
+    [[ -e "${stray}" ]] && { fail "test file belongs under .github/scripts/tests/: ${stray}"; script_errors=1; }
 done
 scpts_actual="$(find execs/scpts -mindepth 1 -maxdepth 1 -type f -exec basename {} \; | sort | tr '\n' ' ')"
 if [[ "${scpts_actual}" != "fmt.sh import.sh inputs.sh lint.sh " ]]; then
@@ -1231,33 +1296,7 @@ if [[ "${scpts_actual}" != "fmt.sh import.sh inputs.sh lint.sh " ]]; then
 fi
 grep -qF 'inputs.sh' execs/scpts/lint.sh || { fail 'execs/scpts/lint.sh does not source execs/scpts/inputs.sh'; script_errors=1; }
 grep -qF 'execs/scpts/inputs.sh' .agents/skills/story-flow-status/scripts/scan.sh || { fail 'scan.sh does not source execs/scpts/inputs.sh'; script_errors=1; }
-(( script_errors == 0 )) && ok 'shell scripts parse, managed entrypoints are executable, execs/scpts/ holds strictly 4 scripts, and lint.sh/scan.sh share inputs.sh'
-
-if ! bash .github/scripts/test_port_helpers.sh; then
-    fail 'port.sh / port.pl helper regression cases failed'
-fi
-if ! bash .github/scripts/test_degree_levels.sh; then
-    fail 'degree-level and deposit lint cases failed'
-fi
-if ! bash .github/scripts/test_inputs.sh; then
-    fail 'active entry and build input cases failed'
-fi
-if ! bash .github/scripts/test_import.sh; then
-    fail 'evidence import provenance cases failed'
-fi
-if ! bash .github/scripts/test_fmt.sh; then
-    fail 'fmt.sh no longer keeps the typeset text unchanged'
-fi
-if ! bash .github/scripts/test_rekey_refs.sh; then
-    fail 'rekey.sh / refs.sh helper cases failed'
-fi
-if command -v node >/dev/null 2>&1 && node -e 'const [maj, min] = process.versions.node.split(".").map(Number); process.exit(maj > 22 || (maj === 22 && min >= 6) ? 0 : 1)'; then
-    if ! node --test .github/scripts/*.test.mjs >/dev/null; then
-        fail 'Node test suites (.github/scripts/*.test.mjs) failed'
-    else
-        ok 'Node test suites (.github/scripts/{dsh-router,json,plan-mode,story-hooks,subagent}.test.mjs) passed'
-    fi
-fi
+(( script_errors == 0 )) && ok 'shell scripts parse, managed entrypoints and .github/scripts/tests/ suites are executable, execs/scpts/ holds strictly 4 scripts, and lint.sh/scan.sh share inputs.sh'
 
 # Status scan ledger counts and visible \todo parity with inputs.sh.
 scan_fixture="$(mktemp -d)"
@@ -1320,6 +1359,21 @@ for path in notes notes/refs; do
 done
 [[ "$(readlink docs/index.html 2>/dev/null)" == htmls/story.html ]] || fail 'docs/index.html link is wrong'
 [[ "$(readlink docs/index_zh.html 2>/dev/null)" == htmls/story_zh.html ]] || fail 'docs/index_zh.html link is wrong'
+[[ "$(readlink docs/htmls/srcs 2>/dev/null)" == ../srcs ]] || fail 'docs/htmls/srcs link is wrong'
+for asset in docs/srcs/story.css docs/srcs/story.js; do
+    [[ -s "${asset}" ]] || fail "missing landing-page asset: ${asset}"
+done
+if command -v node >/dev/null 2>&1; then
+    node --check docs/srcs/story.js || fail 'node --check failed on docs/srcs/story.js'
+fi
+for page in docs/htmls/story.html docs/htmls/story_zh.html; do
+    grep -qF '<link rel="stylesheet" href="./srcs/story.css">' "${page}" || fail "${page} does not link ./srcs/story.css"
+    grep -qF '<script src="./srcs/story.js"></script>' "${page}" || fail "${page} does not load ./srcs/story.js"
+    grep -qF '<noscript><style>.reveal{opacity:1;transform:none}</style></noscript>' "${page}" || fail "${page} missing <noscript> reveal fallback"
+    if [[ "$(grep -c '<style>' "${page}")" != 1 ]]; then
+        fail "${page} has unexpected inline <style> blocks outside <noscript>"
+    fi
+done
 
 stale_paths="$(find . \( -path './.git' -o -path './wkdrs' -o -path './.story/memory' \) -prune -o \( -iname 'stage-*' -o -iname 'stage_*' -o -iname '.stage' \) -print)"
 [[ -z "${stale_paths}" ]] || fail "stale STAGE-owned paths remain: ${stale_paths}"

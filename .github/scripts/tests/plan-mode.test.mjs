@@ -7,7 +7,7 @@ import {
 	isSafeCommand,
 	markCompletedSteps,
 	writeCapableAgents,
-} from "../../.pi/extensions/story-plan-mode/utils.ts";
+} from "../../../.pi/extensions/story-plan-mode/utils.ts";
 
 test("plan mode permits common reads and treats quoted search text as data", () => {
 	for (const command of [

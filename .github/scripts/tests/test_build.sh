@@ -2,7 +2,7 @@
 # Real engine coverage, separate from the fast fixtures. All build products
 # stay in a temporary clone of the starter; the working manuscript is untouched.
 set -euo pipefail
-ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 for tool in latexmk pdflatex xelatex pdfinfo pdftotext; do
     command -v "${tool}" >/dev/null 2>&1 || { printf 'FAIL  build: install %s before this test\n' "${tool}" >&2; exit 1; }
 done

@@ -2,7 +2,7 @@
 # Regression cases use recorder files and fixed timestamps; no TeX install is
 # needed. A real build is covered separately by test_build.sh.
 set -euo pipefail
-ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 WORK_DIR="$(mktemp -d)"
 trap 'chmod -R u+rwx "${WORK_DIR}" 2>/dev/null || true; rm -rf "${WORK_DIR}"' EXIT
 CASE="${WORK_DIR}/thesis with spaces"
