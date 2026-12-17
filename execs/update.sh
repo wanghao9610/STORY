@@ -34,6 +34,9 @@ HARNESS_ASSET_TREES=(
     ".agents/commands"
     ".claude/commands"
     ".cursor/commands"
+    ".pi/agents"
+    ".pi/extensions/story-plan-mode"
+    ".pi/extensions/story-subagent"
     ".pi/prompts"
     ".qwen/commands"
 )
@@ -61,6 +64,8 @@ SYNC_FILES=(
     ".kimi-code/hooks.example.toml"
     ".dsh/cordis.patch.yml"
     ".pi/APPEND_SYSTEM.md"
+    ".pi/extensions/story-permission-gate.ts"
+    ".pi/extensions/story-questionnaire.ts"
     "${SELF_PATH}"
 )
 
@@ -75,6 +80,8 @@ is_optional_path() {
         ".devin/rules")       return 0 ;;
         ".devin/skills")      return 0 ;;
         .devin/skills/*)      return 0 ;;
+        ".pi/agents")         return 0 ;;
+        .pi/extensions/*)     return 0 ;;
     esac
     return 1
 }
@@ -402,6 +409,12 @@ report_unregistered_hooks() {
             .claude/settings.json|.devin/hooks.v1.json)
                 hooks+=("story_bash_gate.sh|bash gate") ;;
         esac
+        case "${cfg}" in
+            .devin/hooks.v1.json)
+                hooks+=("story_involve_record.sh|involve prompt recorder") ;;
+            .claude/settings.json)
+                hooks+=("story_model_id.sh --subagent|SubagentStart model-id" "story_memory.sh --subagent|SubagentStart memory") ;;
+        esac
         cmds=""
         if ! cmds="$(json_extract_all_commands "${ROOT_DIR}/${cfg}")"; then
             cmds=""
@@ -687,6 +700,8 @@ if [[ "${ADOPT}" == true ]]; then
         ".kimi-code/hooks.example.toml"
         ".dsh/cordis.patch.yml"
         ".pi/APPEND_SYSTEM.md"
+        ".pi/extensions/story-permission-gate.ts"
+        ".pi/extensions/story-questionnaire.ts"
         ".story/memory/.gitkeep"
         ".env.example"
         ".gitignore"

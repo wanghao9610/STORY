@@ -152,9 +152,13 @@ for c in \
     'mv -f a b' \
     'cd manus && sudo make install' \
     'cp notes/x.csv mates/manual/x.csv' \
+    'cp notes/x.csv Mates/manual/x.csv' \
     'sed -i s/0.81/0.82/ mates/proj/results.csv' \
     'echo x > miles/defense/feedback/comments.md' \
+    'echo x > Miles/defense/Feedback/comments.md' \
     'printf x >> degree/requirements.md' \
+    'printf x >> Degree/requirements.md' \
+    'mpm --install=biblatex' \
     'tee degree/profile.tex < /dev/null' \
     'echo x > .env' \
     'echo x >> .git/config' \
@@ -259,10 +263,25 @@ expect_edit() { # $1 = allow|prompt, $2 = path relative to the project
 expect_edit allow manus/chaps/01_intro.tex
 expect_edit allow miles/defense/response/points.md
 expect_edit prompt mates/MANIFEST.md
+expect_edit prompt Mates/MANIFEST.md
 expect_edit prompt degree/profile.tex
+expect_edit prompt Degree/profile.tex
 expect_edit prompt miles/defense/feedback/comments.md
+expect_edit prompt Miles/defense/Feedback/comments.md
 expect_edit prompt .env
 expect_edit prompt manus/../../outside.tex
+
+# Internal symlink escapes (into mates/, outside root, or broken symlink outside root)
+# must keep the permission prompt across all five edit gates.
+ln -s "${PROJ}/mates" "${PROJ}/manus/link_to_mates"
+ln -s "${WORK_DIR}" "${PROJ}/manus/link_to_outside"
+ln -s "${WORK_DIR}/nonexistent/escape.tex" "${PROJ}/manus/broken_to_outside"
+ln -s "${AGY_PROJ}/mates" "${AGY_PROJ}/manus/link_to_mates"
+ln -s "${WORK_DIR}" "${AGY_PROJ}/manus/link_to_outside"
+ln -s "${WORK_DIR}/nonexistent/escape.tex" "${AGY_PROJ}/manus/broken_to_outside"
+expect_edit prompt manus/link_to_mates/p/x.csv
+expect_edit prompt manus/link_to_outside/escape.tex
+expect_edit prompt manus/broken_to_outside
 for bad in '/mates/MANIFEST.md' '/degree/profile.tex' '/miles/defense/feedback/comments.md' '/.git/config' '/.env'; do
     expect_edit prompt "${bad}"
     patch="$(printf '*** Begin Patch\n*** Update File: %s/%s\n@@\n-a\n+b\n*** End Patch' "$(cd "${PROJ}" && pwd)" "${bad}")"
@@ -270,13 +289,15 @@ for bad in '/mates/MANIFEST.md' '/degree/profile.tex' '/miles/defense/feedback/c
     [[ -z "${out}" ]] || fail "Codex edit gate at low answers the prompt for absolute //${bad#/}"
 done
 
-# Codex-specific checks: Delete File / Move to refused; script-root works from
-# manus/chaps subdir and refuses relative edits inside protected mates/p.
+# Codex-specific checks: Delete File / Move to / chained shell after End Patch refused;
+# script-root works from manus/chaps subdir and refuses relative edits inside protected mates/p.
 for bad_patch in \
     "$(printf '*** Begin Patch\n*** Delete File: manus/chaps/01_intro.tex\n*** End Patch')" \
-    "$(printf '*** Begin Patch\n*** Update File: manus/chaps/01_intro.tex\n*** Move to: manus/chaps/02_intro.tex\n*** End Patch')"; do
+    "$(printf '*** Begin Patch\n*** Update File: manus/chaps/01_intro.tex\n*** Move to: manus/chaps/02_intro.tex\n*** End Patch')" \
+    "$(printf '*** Begin Patch\n*** Update File: manus/chaps/01_intro.tex\n@@\n-a\n+b\n*** End Patch\nrm -rf manus')" \
+    "$(printf '*** Begin Patch\n*** Update File: manus/chaps/01_intro.tex\n*** Begin Patch\n*** End Patch')"; do
     out="$(cd "${PROJ}" && printf '%s' "$(codex_patch_payload "${bad_patch}")" | bash "${PROJ}/.codex/hooks/story_involve_gate.sh" 2>/dev/null)"
-    [[ -z "${out}" ]] || fail "Codex edit gate allowed Delete File or Move to"
+    [[ -z "${out}" ]] || fail "Codex edit gate allowed unsafe or malformed apply_patch envelope"
 done
 sub_patch="$(printf '*** Begin Patch\n*** Update File: 01_intro.tex\n@@\n-a\n+b\n*** End Patch')"
 out="$(cd "${PROJ}/manus/chaps" && printf '%s' "$(codex_patch_payload "${sub_patch}")" | bash "${PROJ}/.codex/hooks/story_involve_gate.sh" 2>/dev/null)"
@@ -325,6 +346,30 @@ printf '%s\n' '{"type":"user","message":{"role":"user","parts":[{"text":"/story-
 out="$(run_hook .qwen/hooks/story_involve_gate.sh "$(edit_payload "${PROJ}/manus/chaps/01_intro.tex" "${QWEN_TR}")" QWEN_PROJECT_DIR="${PROJ}")"
 [[ "${out}" == *"${allow_word}"* ]] || fail "Qwen edit gate ignored transcript involve=low over .env medium"
 printf 'INVOLVE=low\n' > "${PROJ}/.env"
+
+# Devin UserPromptSubmit session state (story_involve_record.sh) overrides .env
+# per session_id, ignores plain chat, and restores .env on bare STORY commands.
+DEVIN_TMP="${WORK_DIR}/devin-tmp"
+mkdir -p "${DEVIN_TMP}"
+printf 'INVOLVE=medium\n' > "${PROJ}/.env"
+devin_prompt_payload() { story_json_object prompt "$1" session_id "$2"; }
+devin_edit_sid_payload() { story_json_new 'r=object(); ti=object(); put(ti,"file_path",string(a(1))); put(r,"tool_input",ti); put(r,"session_id",string(a(2))); print json(r)' "$1" "$2"; }
+devin_bash_sid_payload() { story_json_new 'r=object(); ti=object(); put(ti,"command",string(a(1))); put(r,"tool_input",ti); put(r,"session_id",string(a(2))); print json(r)' "$1" "$2"; }
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/story-auto chapter 3 involve=low' 'devin-sess-1')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-1')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ "${out}" == *'"decision":"approve"'* ]] || fail 'Devin edit gate ignored UserPromptSubmit involve=low over .env medium'
+out="$(run_hook .devin/hooks/story_bash_gate.sh "$(devin_bash_sid_payload 'ls -la manus' 'devin-sess-1')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ "${out}" == *'"decision":"approve"'* ]] || fail 'Devin bash gate ignored UserPromptSubmit involve=low over .env medium'
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload 'plain chat about involve=high' 'devin-sess-1')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-1')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ "${out}" == *'"decision":"approve"'* ]] || fail 'Devin UserPromptSubmit plain chat overwrote recorded involve=low'
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/story-flow-status' 'devin-sess-1')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-1')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ -z "${out}" ]] || fail 'Devin UserPromptSubmit bare command did not restore .env medium'
+printf 'INVOLVE=low\n' > "${PROJ}/.env"
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/goal /story-auto chapter 3 involve=high' 'devin-sess-1')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-1')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ -z "${out}" ]] || fail 'Devin UserPromptSubmit wrapped involve=high did not override .env low'
 
 # Strict .env INVOLVE parsing: invalid values fall back to medium; `export` and
 # leading spaces are accepted across every gate.
@@ -450,6 +495,12 @@ for reader in full-path no-jq-or-python3 minimal-path; do
             fail "model-id SessionStart line (${reader}) injects a command zsh cannot run: got '${got}'"
     fi
 done
+
+# Claude SubagentStart hooks (--subagent) inject delegate provenance and memory.
+sub_payload="$(story_json_object session_id 'sess' transcript_path "${WORK_DIR}/projects/sess.jsonl" agent_id 'a1')"
+sub_out="$(printf '%s' "${sub_payload}" | PATH="${NOJQ}" bash .claude/hooks/story_model_id.sh --subagent 2>/dev/null)"
+[[ "${sub_out}" == *'"hookEventName":"SubagentStart"'* && "${sub_out}" == *'subagents/agent-a1.jsonl'* ]] || \
+    fail "Claude model-id --subagent failed to emit SubagentStart delegate context: ${sub_out}"
 
 QWEN_CHATS="${WORK_DIR}/John Smith/chats"
 mkdir -p "${QWEN_CHATS}"
@@ -579,6 +630,7 @@ for c in \
     'env -C "my dir" git reset --hard' \
     'env --chdir="my dir" git reset --hard' \
     'env -S "FOO=1 git reset --hard"' \
+    'env -iS "git add -A"' \
     'FOO="bar baz" git reset --hard' \
     'env FOO="bar baz" git reset --hard' \
     'xargs -I {} git add -A' \
@@ -594,12 +646,17 @@ for c in \
     'nohup git push --force' \
     'git commit -m "msg" --amend' \
     'bash -c "git reset --hard"' \
+    'bash -ce "git reset --hard"' \
+    'bash -c -e "git reset --hard"' \
+    'bash -c -- "git reset --hard"' \
     'bash -c "git commit --amend"' \
     'bash -c "git push origin main --force"' \
     'bash -c "git add ."' \
     'bash -c "git stash clear"' \
     'bash -c "git update-ref --stdin"' \
     'bash -c "git tag v1 --delete"' \
+    "$(printf 'bash <<EOF\ngit reset --hard\nEOF')" \
+    "$(printf 'cat <<EOF | sh\ngit add -A\nEOF')" \
     'echo `git reset --hard`'; do
     expect_guard deny "${c}"
 done
@@ -611,16 +668,19 @@ for c in \
     'git push origin --tags' \
     'git tag -a v1.0-deposit -m "deposit freeze"' \
     'git commit -m "do not --amend here"' \
+    "$(printf 'git commit -m \"$(cat <<'\''EOF'\''\nmention git add -A safely\nEOF\n)\"')" \
     'git restore :/manus/chaps/01_intro.tex' \
     'git checkout -- :/manus/chaps/01_intro.tex'; do
     expect_guard pass "${c}"
 done
 
-# Oversize checks: `git commit -m "m" big.pdf`, `./big.pdf` dedup, Pi ctx.cwd,
-# and all 9 harness commit guards on a >10 MB file.
+# Oversize checks: `git add big.pdf` pre-check, `git commit -m "m" big.pdf`,
+# `./big.pdf` dedup, Pi ctx.cwd, and all 9 harness commit guards on a >10 MB file.
 BIG_REPO="${WORK_DIR}/big-repo"
 git init -q "${BIG_REPO}"
 dd if=/dev/zero of="${BIG_REPO}/big.pdf" bs=1048576 count=11 2>/dev/null
+out="$(run_hook .claude/hooks/story_commit_guard.sh "$(bash_payload 'git add big.pdf' "" "${BIG_REPO}")")"
+[[ "${out}" == *"10 MB"* ]] || fail "commit guard missed oversize git add pre-check: ${out}"
 for c in \
     'git commit -m "m" big.pdf' \
     'git commit -m "add big pdf" big.pdf' \
@@ -656,8 +716,9 @@ for host in agy claude codex cursor devin dsh kimi-code pi qwen; do
     fi
 done
 
-# 8. Memory hooks: leading dir + broken symlink tolerated, CRLF unlisted, empty
-#    store short-circuits before forking date, and Kimi markers isolate per project.
+# 8. Memory hooks: leading dir + broken symlink tolerated, CRLF files listed
+#    cleanly without stray CR bytes, empty store short-circuits before forking
+#    date, Claude --subagent emits SubagentStart, and Kimi markers isolate per project.
 MEM_P1="${WORK_DIR}/mem1"
 MEM_P2="${WORK_DIR}/mem2"
 for mp in "${MEM_P1}" "${MEM_P2}"; do
@@ -672,15 +733,17 @@ mkdir -p "${DATE_PROBE}"
 printf '#!/bin/sh\necho called >> "%s"\nexec "%s" "$@"\n' "${DATE_LOG}" "$(command -v date)" > "${DATE_PROBE}/date"
 chmod +x "${DATE_PROBE}/date"
 PATH="${DATE_PROBE}:${PATH}" bash "${MEM_P1}/.claude/hooks/story_memory.sh" --list >/dev/null
-[[ ! -e "${DATE_LOG}" ]] || fail 'memory_index.sh forked date on an empty memory store'
+[[ ! -e "${DATE_LOG}" ]] || fail 'memory.sh forked date on an empty memory store'
 
 mkdir -p "${MEM_P1}/.story/memory/00_dir.md"
 ln -s /nonexistent/broken "${MEM_P1}/.story/memory/01_broken.md"
-printf -- '---\r\ntype: insight\r\nscope: global\r\nverified: 2026-01-01\r\nsummary: crlf stays hidden\r\n---\r\n' > "${MEM_P1}/.story/memory/02_crlf.md"
+printf -- '---\r\ntype: insight\r\nscope: global\r\nverified: 2026-01-01\r\nsummary: crlf parses cleanly\r\n---\r\n' > "${MEM_P1}/.story/memory/02_crlf.md"
 printf -- '---\ntype: insight\nscope: global\nverified: 2026-01-01\nsummary: mem1 survives\n---\n' > "${MEM_P1}/.story/memory/99_ok.md"
 printf -- '---\ntype: insight\nscope: global\nverified: 2026-01-01\nsummary: mem2 survives\n---\n' > "${MEM_P2}/.story/memory/99_ok.md"
 out="$(bash "${MEM_P1}/.claude/hooks/story_memory.sh" --list)"
-[[ "${out}" == *"mem1 survives"* && "${out}" != *"crlf stays hidden"* ]] || fail "memory_index.sh failed dir/broken-symlink/CRLF regression: ${out}"
+[[ "${out}" == *"mem1 survives"* && "${out}" == *"crlf parses cleanly"* && "${out}" != *$'\r'* ]] || fail "memory.sh failed dir/broken-symlink/CRLF regression: ${out}"
+sub_mem="$(printf '{}' | bash "${MEM_P1}/.claude/hooks/story_memory.sh" --subagent)"
+[[ "${sub_mem}" == *'"hookEventName":"SubagentStart"'* && "${sub_mem}" == *"mem1 survives"* ]] || fail "Claude memory --subagent failed: ${sub_mem}"
 
 KIMI_TMP="${WORK_DIR}/kimi-tmp"
 mkdir -p "${KIMI_TMP}"
@@ -690,12 +753,23 @@ k1_again="$(printf '{"session_id":"shared-sid"}' | TMPDIR="${KIMI_TMP}" bash "${
 [[ "${k1}" == *"mem1 survives"* && "${k2}" == *"mem2 survives"* && -z "${k1_again}" ]] || \
     fail 'Kimi memory hook did not isolate markers by UID + project-path hash'
 
-# 9. DSH and Kimi installers: idempotent, coexist with STAR bridge, preserve .story-bak.
+# 9. DSH and Kimi installers: idempotent, coexist with STAR bridge, ignore
+#    commented-out lines, report 0-profile guidance, and write timestamped backups.
 DSH_HOME_TEST="${WORK_DIR}/dsh-home"
 mkdir -p "${DSH_HOME_TEST}"
-printf '%s\n' '- insert:' '    - id: star-hooks' "      name: '@deepseek-ai/dsh-hooks-claude-code'" '      config:' '        configPath: ./.dsh/star-hooks.json' > "${DSH_HOME_TEST}/cordis.patch.yml"
-DSH_HOME="${DSH_HOME_TEST}" bash .dsh/hooks/install.sh >/dev/null
-grep -qF 'configPath: ./.dsh/hooks.json' "${DSH_HOME_TEST}/cordis.patch.yml" || fail 'DSH install.sh skipped STORY when STAR bridge entry existed'
+printf '%s\n' \
+    '# - insert:' \
+    "#     name: '@deepseek-ai/dsh-hooks-claude-code'" \
+    '#     configPath: ./.dsh/hooks.json' \
+    '- insert:' \
+    '    - id: star-hooks' \
+    "      name: '@deepseek-ai/dsh-hooks-claude-code'" \
+    '      config:' \
+    '        configPath: ./.dsh/star-hooks.json' > "${DSH_HOME_TEST}/cordis.patch.yml"
+dsh_out="$(DSH_HOME="${DSH_HOME_TEST}" bash .dsh/hooks/install.sh)"
+grep -qF 'configPath: ./.dsh/hooks.json' "${DSH_HOME_TEST}/cordis.patch.yml" || fail 'DSH install.sh skipped STORY when STAR bridge or comment existed'
+[[ "${dsh_out}" == *"dsh plugin --profile <name> add"* ]] || fail "DSH install.sh did not print 0-profile install guidance: ${dsh_out}"
+compgen -G "${DSH_HOME_TEST}/cordis.patch.yml.story-bak-*" >/dev/null || fail 'DSH install.sh did not write a timestamped backup'
 dsh_lines_1="$(wc -l < "${DSH_HOME_TEST}/cordis.patch.yml" | tr -d ' ')"
 DSH_HOME="${DSH_HOME_TEST}" bash .dsh/hooks/install.sh >/dev/null
 dsh_lines_2="$(wc -l < "${DSH_HOME_TEST}/cordis.patch.yml" | tr -d ' ')"
@@ -703,9 +777,10 @@ dsh_lines_2="$(wc -l < "${DSH_HOME_TEST}/cordis.patch.yml" | tr -d ' ')"
 
 KIMI_HOME_TEST="${WORK_DIR}/kimi-home"
 mkdir -p "${KIMI_HOME_TEST}"
-printf 'default_model = "k1"\n' > "${KIMI_HOME_TEST}/config.toml"
+printf 'default_model = "k1"\n# command = ".kimi-code/hooks/story_commit_guard.sh"\n' > "${KIMI_HOME_TEST}/config.toml"
 KIMI_CODE_HOME="${KIMI_HOME_TEST}" bash .kimi-code/hooks/install.sh >/dev/null
 grep -qF 'timeout = 60' "${KIMI_HOME_TEST}/config.toml" || fail 'Kimi install.sh did not set timeout = 60 for commit guard'
+compgen -G "${KIMI_HOME_TEST}/config.toml.story-bak-*" >/dev/null || fail 'Kimi install.sh did not write a timestamped backup'
 printf 'ORIG_BAK\n' > "${KIMI_HOME_TEST}/config.toml.story-bak"
 grep -v 'story_commit_guard.sh' "${KIMI_HOME_TEST}/config.toml" > "${KIMI_HOME_TEST}/config.toml.tmp" && mv "${KIMI_HOME_TEST}/config.toml.tmp" "${KIMI_HOME_TEST}/config.toml"
 KIMI_CODE_HOME="${KIMI_HOME_TEST}" bash .kimi-code/hooks/install.sh >/dev/null
@@ -715,4 +790,4 @@ if (( FAILURES > 0 )); then
     printf '%d hook fixture failure(s).\n' "${FAILURES}"
     exit 1
 fi
-printf 'ok    hooks: zero jq/python3 dependency; bash/edit gates keep red lines, dotfiles, outside paths, uploads, and inline interpreters prompted; symlink roots and Codex/Qwen/Claude/Antigravity transcripts resolve; all 9 commit guards catch wrapper-arg bypasses and oversize commits; memory hooks tolerate dirs/broken symlinks and ignore CRLF; Kimi/DSH installers and markers hold their contract\n'
+printf 'ok    hooks: zero jq/python3 dependency; bash/edit gates keep red lines, dotfiles, outside paths, APFS mixed-case/symlink escapes, uploads, and inline interpreters prompted; Devin UserPromptSubmit, Claude SubagentStart, and Codex/Qwen/Agy transcripts resolve; all 9 commit guards catch wrapper-arg/bash-ce/env-S/heredoc bypasses and oversize add/commit; memory hooks tolerate dirs/broken symlinks and strip CRLF; Kimi/DSH installers and markers hold their contract\n'

@@ -1,18 +1,7 @@
 #!/usr/bin/env bash
-# STORY session hook (Pi) — print the project's memory index built by
-# .agents/scripts/memory_index.sh (conventions §10).
-# Wired from .pi/extensions/story-hooks/index.ts.
+# STORY session hook (Pi) — print the project-memory index as plain text (§10).
 set -uo pipefail
-
-here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)" || exit 0
+here="$(dirname -- "${BASH_SOURCE[0]}")"
 root="$(cd -- "${here}/../../.." 2>/dev/null && pwd -P)" || exit 0
-source "${root}/.agents/scripts/memory_index.sh" || { echo "${0##*/}: cannot load .agents/scripts/memory_index.sh; run execs/update.sh" >&2; exit 1; }
-
-story_memory_build "${root}" || exit 0
-if [ "${1:-}" = "--list" ]; then
-    story_memory_print_list
-    exit 0
-fi
-
-printf '%s\n' "${STORY_MEMORY_CTX}"
-exit 0
+source "${root}/.agents/scripts/memory.sh" || { echo "${0##*/}: cannot load .agents/scripts/memory.sh; run execs/update.sh" >&2; exit 1; }
+story_memory_run "${root}" plain SessionStart "${1:-}"

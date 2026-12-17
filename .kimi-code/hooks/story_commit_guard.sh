@@ -1,26 +1,14 @@
 #!/usr/bin/env bash
-# STORY PreToolUse hook (Kimi Code) — decline git commands that violate the
-# STORY git safety policy (shared core in .agents/scripts/commit_guard.sh).
-# Registered under PreToolUse matching Bash via .kimi-code/hooks/install.sh.
+# STORY PreToolUse hook (Kimi Code) — guard against costly git operations.
 set -uo pipefail
-
-here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)" || exit 0
-root="$(cd -- "${here}/../.." 2>/dev/null && pwd -P)" || exit 0
-source "${root}/.agents/scripts/json.sh" || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
-source "${root}/.agents/scripts/commit_guard.sh" || { echo "${0##*/}: cannot load .agents/scripts/commit_guard.sh; run execs/update.sh" >&2; exit 1; }
-
-input="$(cat)"
-case "${input}" in
-    *git*|*'\u'*) ;;
-    *) exit 0 ;;
-esac
-
-story_json_read "${input}" cmd 'tool_input.command' cwd 'cwd'
-
-story_guard_deny() { # $1 = one-line reason
-    printf '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"%s (declined by .kimi-code/hooks/story_commit_guard.sh — hand it to the user to run)"}}\n' "$1"
+here="${BASH_SOURCE[0]}"; [[ "${here}" == */* ]] && here="${here%/*}" || here=.
+[ -r "${here}/../../.agents/scripts/json.sh" ] || { echo "${0##*/}: cannot load .agents/scripts/json.sh; run execs/update.sh" >&2; exit 1; }
+source "${here}/../../.agents/scripts/commit_guard.sh" || { echo "${0##*/}: cannot load .agents/scripts/commit_guard.sh; run execs/update.sh" >&2; exit 1; }
+deny() {
+    local msg
+    msg="$(story_guard_json_escape "$1 (declined by .kimi-code/hooks/story_commit_guard.sh — ${2:-hand it to the user to run})")"
+    printf '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "${msg}"
     exit 0
 }
-
-story_commit_guard_run "${root}" "${cmd}" "${cwd}"
+story_commit_guard_json "${here}" tool_input
 exit 0

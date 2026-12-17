@@ -32,28 +32,38 @@ function at(id,path,    n,p,i,key) {
     return id
 }
 function raw(id) { if(type(id)=="string") print val(id); else print json(id) }
-function quote(text,    out,chunk,win,pos,len,c,n) {
-    out="\""; len=length(text); pos=1
-    while(pos<=len) {
-        win=substr(text,pos,2048); pos+=length(win); chunk=""
-        while(match(win,/["\\]|[[:cntrl:]]/)) {
-            chunk=chunk substr(win,1,RSTART-1)
-            c=substr(win,RSTART,1)
-            if(c=="\"" || c=="\\") chunk=chunk "\\" c
-            else if(c=="\n") chunk=chunk "\\n"
-            else if(c=="\r") chunk=chunk "\\r"
-            else if(c=="\t") chunk=chunk "\\t"
-            else if(c==sprintf("%c",8)) chunk=chunk "\\b"
-            else if(c==sprintf("%c",12)) chunk=chunk "\\f"
-            else {
-                for(n=0;n<128;n++) if(c==sprintf("%c",n)) break
-                chunk=chunk sprintf("\\u%04x",n)
-            }
-            win=substr(win,RSTART+1)
+function quote(text,    tlen,p,parts,np,buf,chunk,cpos,clen,rest,k,c,n,i,j) {
+    tlen=length(text); p=1; np=0; buf="\""; chunk=""; cpos=1; clen=0
+    while(p<=tlen) {
+        if(cpos>clen) { chunk=substr(text,p,4096); clen=length(chunk); cpos=1 }
+        rest=(cpos==1) ? chunk : substr(chunk,cpos)
+        k=match(rest,/["\\[:cntrl:]]/)
+        if(!k) {
+            buf=buf rest; p+=length(rest); cpos=clen+1
+            if(length(buf)>=4096) { parts[++np]=buf; buf="" }
+            continue
         }
-        out=out chunk win
+        if(k>1) { buf=buf substr(rest,1,k-1); p+=k-1; cpos+=k-1 }
+        c=substr(chunk,cpos++,1); p++
+        if(c=="\"" || c=="\\") buf=buf "\\" c
+        else if(c=="\n") buf=buf "\\n"
+        else if(c=="\r") buf=buf "\\r"
+        else if(c=="\t") buf=buf "\\t"
+        else if(c==sprintf("%c",8)) buf=buf "\\b"
+        else if(c==sprintf("%c",12)) buf=buf "\\f"
+        else {
+            for(n=0;n<128;n++) if(c==sprintf("%c",n)) break
+            buf=buf sprintf("\\u%04x",n)
+        }
+        if(length(buf)>=4096) { parts[++np]=buf; buf="" }
     }
-    return out "\""
+    parts[++np]=buf "\""
+    while(np>1) {
+        j=0
+        for(i=1;i<=np;i+=2) parts[++j]=(i<np ? parts[i] parts[i+1] : parts[i])
+        np=j
+    }
+    return parts[1]
 }
 function json(id,    out,i,j,key,list,n,temp) {
     if(!id) return "null"
@@ -78,7 +88,26 @@ function equal(x,y,    i,key) {
     return 1
 }
 function contains(id,value,    i) { for(i=0;i<size(id);i++) if(equal(get(id,i),value)) return 1; return 0 }
-function whitespace() { while(substr(source,pos,1) ~ /[ \t\r\n]/ && pos<=srclen) pos++ }
+function less(x,y,fields,    f,n,i,left,right) {
+    n=split(fields,f,",")
+    if(fields=="") {left=type(x)=="string" ? val(x) : json(x); right=type(y)=="string" ? val(y) : json(y); return ("x" left)<("x" right)}
+    for(i=1;i<=n;i++) {left=field(x,f[i]); right=field(y,f[i]); if((left "x")!=(right "x")) return ("x" left)<("x" right)}
+    return 0
+}
+function sorted(id,fields,unique,    result,list,n,i,j,tmp) {
+    n=size(id); for(i=1;i<=n;i++) list[i]=get(id,i-1)
+    for(i=2;i<=n;i++) {tmp=list[i]; j=i-1; while(j>0 && less(tmp,list[j],fields)) {list[j+1]=list[j]; j--}; list[j+1]=tmp}
+    result=array()
+    for(i=1;i<=n;i++) if(!unique || i==1 || !equal(list[i],list[i-1])) add(result,list[i])
+    return result
+}
+function merge(x,y,    result,i,key) {
+    result=object()
+    for(i=1;i<=size(x);i++) {key=keys[x,i]; put(result,key,get(x,key))}
+    for(i=1;i<=size(y);i++) {key=keys[y,i]; put(result,key,get(y,key))}
+    return result
+}
+function whitespace() { while(pos<=srclen && substr(source,pos,1) ~ /[ \t\r\n]/) pos++ }
 function hex4(    text,i,c,n) {
     text=substr(source,pos,4); if(length(text)!=4 || text ~ /[^0-9a-fA-F]/) return parse_error("invalid Unicode escape")
     pos+=4; n=0; for(i=1;i<=4;i++) {c=tolower(substr(text,i,1)); n=n*16+index("0123456789abcdef",c)-1}; return n
@@ -89,40 +118,51 @@ function utf8(n) {
     if(n<65536) return sprintf("%c%c%c",224+int(n/4096),128+int(n/64)%64,128+n%64)
     return sprintf("%c%c%c%c",240+int(n/262144),128+int(n/4096)%64,128+int(n/64)%64,128+n%64)
 }
-function readstring(    out,chunk,win,k,run,plain,c,n,low) {
-    pos++; out=""
+function readstring(    parts,np,buf,chunk,cstart,cpos,clen,rest,k,run,plain,c,n,low,i,j) {
+    pos++; np=0; buf=""; chunk=""; cstart=0; cpos=1; clen=0
     while(pos<=srclen) {
-        # Scan in 2048-byte windows into a per-window chunk so BWK awk does not
-        # re-measure the full remaining line or grow `out` on every escape.
-        win=substr(source,pos,2048); chunk=""
-        while(win!="") {
-            k=match(win,/["\\]/)
-            run=k ? substr(win,1,k-1) : win
-            if(run ~ /[[:cntrl:]]/) { plain=run; gsub(/\177/,"",plain); if(plain ~ /[[:cntrl:]]/) return parse_error("unescaped control character") }
-            chunk=chunk run; pos+=length(run)
-            if(!k) break
-            c=substr(win,k,1); pos++
-            if(c=="\"") return out chunk
-            win=substr(win,k+1)
-            if(length(win)<12 && pos<=srclen) win=substr(source,pos,2048)
-            if(win=="") return parse_error("unclosed string")
-            c=substr(win,1,1); pos++; win=substr(win,2)
+        # Scan bounded 4 KB chunks and join output pieces pairwise so neither
+        # substr(source, pos) nor string concatenation goes quadratic on long
+        # strings with many escapes.
+        if(cpos>clen) { cstart=pos; chunk=substr(source,pos,4096); clen=length(chunk); cpos=1 }
+        rest=(cpos==1) ? chunk : substr(chunk,cpos)
+        k=match(rest,/["\\]/)
+        run=k ? substr(rest,1,k-1) : rest
+        if(run ~ /[[:cntrl:]]/) { plain=run; gsub(/\177/,"",plain); if(plain ~ /[[:cntrl:]]/) return parse_error("unescaped control character") }
+        if(run!="") { buf=buf run; pos+=length(run); cpos+=length(run) }
+        if(!k) {
+            if(length(buf)>=4096) { parts[++np]=buf; buf="" }
+            continue
+        }
+        c=substr(chunk,cpos++,1); pos++
+        if(c=="\"") {
+            if(buf!="") parts[++np]=buf
+            while(np>1) {
+                j=0
+                for(i=1;i<=np;i+=2) parts[++j]=(i<np ? parts[i] parts[i+1] : parts[i])
+                np=j
+            }
+            return np ? parts[1] : ""
+        }
+        if(c=="\\") {
+            if(pos>srclen) return parse_error("unclosed string")
+            if(cpos>clen) { cstart=pos; chunk=substr(source,pos,4096); clen=length(chunk); cpos=1 }
+            c=substr(chunk,cpos++,1); pos++
             if(c=="u") {
                 n=hex4(); if(parse_failure!="") return ""; if(n==0) return parse_error("NUL strings cannot be represented by shell variables")
                 if(n>=55296 && n<=56319) {
                     if(substr(source,pos,2)!="\\u") return parse_error("unpaired Unicode surrogate")
                     pos+=2; low=hex4(); if(parse_failure!="") return ""; if(low<56320 || low>57343) return parse_error("unpaired Unicode surrogate")
                     n=65536+(n-55296)*1024+low-56320
-                    win=substr(win,11)
                 } else if(n>=56320 && n<=57343) return parse_error("unpaired Unicode surrogate")
-                else win=substr(win,5)
                 c=utf8(n)
+                cpos=pos-cstart+1
             } else if(c=="n") c="\n"; else if(c=="r") c="\r"; else if(c=="t") c="\t"
             else if(c=="b") c=sprintf("%c",8); else if(c=="f") c=sprintf("%c",12)
             else if(c!="\"" && c!="\\" && c!="/") return parse_error("invalid string escape")
-            chunk=chunk c
         }
-        out=out chunk
+        buf=buf c
+        if(length(buf)>=4096) { parts[++np]=buf; buf="" }
     }
     return parse_error("unclosed string")
 }
@@ -143,15 +183,19 @@ function readvalue(depth,    c,id,key,value,token) {
         }
     }
     token=substr(source,pos,64)
-    if(length(token)==64 && token ~ /^-?[0-9.eE+-]+$/) token=substr(source,pos)
-    if(match(token,/^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/)) {token=substr(token,1,RLENGTH); pos+=length(token); return number(token)}
     if(substr(token,1,4)=="true") {pos+=4; return boolean(1)}
     if(substr(token,1,5)=="false") {pos+=5; return boolean(0)}
     if(substr(token,1,4)=="null") {pos+=4; return null()}
+    if(match(token,/^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/)) {
+        if(RLENGTH==64 && pos+64<=srclen) { token=substr(source,pos); match(token,/^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/) }
+        token=substr(token,1,RLENGTH); pos+=length(token); return number(token)
+    }
     return parse_error("expected JSON value")
 }
 # srclen caches length(source): BWK awk recomputes a length on every call, and the
 # parser asks once per character.
 function tryparse(text,    id) { parse_failure=""; source=text; srclen=length(source); pos=1; id=readvalue(0); if(!id) return 0; whitespace(); if(pos<=srclen) return parse_error("extra JSON data"); return id }
+function trystream(text,    result,value) { parse_failure=""; source=text; srclen=length(source); pos=1; result=array(); whitespace(); while(pos<=srclen) {value=readvalue(0); if(!value) return 0; add(result,value); whitespace()}; return result }
 function parse(text,    id) { id=tryparse(text); if(!id) die(parse_failure); return id }
+function stream(text,    result,value) { parse_failure=""; source=text; srclen=length(source); pos=1; result=array(); whitespace(); while(pos<=srclen) {value=readvalue(0); if(!value) die(parse_failure); add(result,value); whitespace()}; return result }
 function document() { return parse(input) }

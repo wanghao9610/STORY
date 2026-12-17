@@ -12,7 +12,7 @@ trap 'rm -rf "$sandbox"' EXIT
 project=$sandbox/project
 mkdir -p "$project" "$sandbox/bin" "$sandbox/tmp" "$sandbox/kimi"
 export PROBE_LOG=$sandbox/probe.log
-for executable in python python3 jq; do
+for executable in python python3 jq perl; do
     cat > "$sandbox/bin/$executable" <<'BLOCK'
 #!/bin/sh
 printf '%s\n' "$0 $*" >> "$PROBE_LOG"
@@ -75,6 +75,10 @@ assert_equal claude-current
 case_ 'Claude unreadable transcript uses exact session fallback'
 run 0 '' "$hook" --resolve "$project/absent" 'claude-fallback[1m]'
 assert_equal 'claude-fallback[1m]'
+case_ 'Claude --subagent injects SubagentStart delegate provenance command'
+payload=$("${p}_json_object" session_id 'sess' transcript_path "$project/claude.jsonl" agent_id 'a1')
+run 0 "$payload" "$hook" --subagent
+assert_json 'if(!(equal(at(r,".hookSpecificOutput.hookEventName"),parse("\"SubagentStart\"")) && index(val(at(r,".hookSpecificOutput.additionalContext")),"subagents/agent-a1.jsonl"))) exit 1'
 model_literal='model "quoted" \ $(touch payload-executed)'
 transcript_literal="$project/trace \"quoted\" \\ \$(touch payload-executed).jsonl"
 for host in claude codex qwen dsh; do
@@ -202,18 +206,19 @@ verified: 2098-01-01
 Fallback body sentence.'
 mkdir -p "$project/.$p/memory/00_dir.md"
 ln -s /nonexistent/broken "$project/.$p/memory/01_broken.md"
-printf -- '---\r\ntype: insight\r\nscope: global\r\nverified: 2099-01-02\r\nsummary: CRLF stays unlisted\r\n---\r\n' > "$project/.$p/memory/02_crlf.md"
+printf -- '---\r\ntype: insight\r\nscope: global\r\nverified: 2099-01-02\r\nsummary: CRLF parses cleanly\r\n---\r\n' > "$project/.$p/memory/02_crlf.md"
 index=''
 for host in $hosts; do
     hook_path "$host" memory
-    case_ "$host lists shared and local memory with stale flags (tolerating dirs/broken symlinks and ignoring CRLF)"
+    case_ "$host lists shared and local memory with stale flags (tolerating dirs/broken symlinks and stripping CRLF)"
     run 0 '' "$hook" --list
     assert_contains "Shared (.$p/memory/):"
     assert_contains "Machine-local (.$p/memory/local/):"
     assert_contains "$summary"
     assert_contains 'Fallback body sentence.'
     assert_contains '[stale: verify before relying on it]'
-    case "$data" in *'CRLF stays unlisted'*) fail 'listed CRLF memory file' ;; esac
+    assert_contains 'CRLF parses cleanly'
+    case "$data" in *$'\r'*) fail 'left raw CR byte in listed memory' ;; esac
     if [ -z "$index" ]; then index=$data; else assert_equal "$index"; fi
     case_ "$host injects memory in its native output format"
     run 0 '{"session_id":"memory-session"}' "$hook"
@@ -224,6 +229,10 @@ for host in $hosts; do
         *) assert_json 'if(!(equal(at(r,".hookSpecificOutput.hookEventName"),parse("\"SessionStart\"")))) exit 1; if(!index(val(at(r,".hookSpecificOutput.additionalContext")),a(1))) exit 1' "$summary" ;;
     esac
 done
+hook_path claude memory
+case_ 'Claude memory --subagent emits SubagentStart event'
+run 0 '{}' "$hook" --subagent
+assert_json 'if(!(equal(at(r,".hookSpecificOutput.hookEventName"),parse("\"SubagentStart\"")) && index(val(at(r,".hookSpecificOutput.additionalContext")),a(1)))) exit 1' "$summary"
 
 # Involve level: the typed command's token, never discussion or a sidechain.
 cat > "$sandbox/level.sh" <<LEVEL
@@ -255,13 +264,22 @@ printf '%s\n' "{\"type\":\"user\",\"message\":{\"content\":\"<command-name>/$p-f
 case_ 'Involve next typed command without a token restores the environment'
 run 0 '' "$sandbox/level.sh" "$level_helper" "$level_payload" "$project"
 assert_equal high
+printf '%s\n' "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Skill\",\"input\":{\"skill\":\"$p-chap-drafter\",\"args\":\"3 involve=low\"}}]}}" >> "$project/involve.jsonl"
+case_ 'Involve Skill call never lowers below user/env level (Skill-only-escalate)'
+run 0 '' "$sandbox/level.sh" "$level_helper" "$level_payload" "$project"
+assert_equal high
 
 # Edit gates allow ordinary project files at low involvement only.
 write .env 'INVOLVE=low'
+mkdir -p "$project/manus" "$project/mates"
+ln -s "$project/mates" "$project/manus/link_mates"
+ln -s "$sandbox" "$project/manus/link_out"
 for host in claude qwen devin agy; do
     hook_path "$host" involve_gate
     for edited in "$project/src/quoted file.txt" "$project/.env" "$project/src/../outside" \
-        "$project/mates/x.csv" "$project/degree/profile.tex" "$project/miles/m1/feedback/r.md" \
+        "$project/mates/x.csv" "$project/Mates/x.csv" "$project/degree/profile.tex" "$project/Degree/profile.tex" \
+        "$project/miles/m1/feedback/r.md" "$project/Miles/m1/Feedback/r.md" \
+        "$project/manus/link_mates/x.csv" "$project/manus/link_out/escape.tex" \
         "$project//mates/x.csv" "$project//degree/profile.tex" "$project//.git/config" "$sandbox/outside"; do
         if [ "$host" = agy ]; then payload=$(agy_call TargetFile "$edited"); else payload=$(tool_input file_path "$edited"); fi
         run 0 "$payload" "$hook"
@@ -423,6 +441,7 @@ for host in $hosts; do
     hook_path "$host" commit_guard
     for command_text in 'git add -A' 'git stage -A' 'git add ./*' 'git rebase main' 'git reset --hard' \
         'git branch -D draft' 'env git add -A' 'env -u FOO git reset --hard' 'env -C "my dir" git reset --hard' \
+        'env -S "FOO=1 git reset --hard"' 'bash -ce "git reset --hard"' 'bash -c -e "git reset --hard"' 'bash -c -- "git reset --hard"' \
         'FOO="bar baz" git reset --hard' 'xargs -I {} git add -A' 'timeout -s KILL 30 git push --force' \
         'git commit -m "msg" --amend' '{ git add -A; }' 'if true; then git add -A; fi' \
         'echo x | xargs git add -A' 'GIT_DIR=.git git commit --amend' 'time git rebase main' 'git add ./' \
@@ -501,7 +520,7 @@ for host in $hosts; do
     fi
     assert_contains '10 MB'
 done
-# Commit pathspec oversize after -m and ./ deduplication.
+# Commit pathspec oversize after -m, ./ deduplication, and git add 10MB pre-check.
 hook_path claude commit_guard
 case_ 'Claude guard catches git commit -m msg ./big.bin and deduplicates'
 run 0 "$("${p}_json_new" 'r=object(); x=object(); put(x,"command",string(a(1))); put(r,"tool_input",x); put(r,"cwd",string(a(2))); print json(r)' 'git commit -m "add" ./big.bin' "$big_tree")" "$hook"
@@ -512,6 +531,26 @@ git -C "$big_tree" rm -q --cached big.bin
 case_ 'Claude guard lets a staged deletion of a large file through'
 run 0 "$(tool_input command "git -C $big_tree commit -m drop")" "$hook"
 assert_equal ''
+dd if=/dev/zero of="$big_tree/big2.bin" bs=1048576 count=11 2>/dev/null
+case_ 'Claude guard catches oversize >10 MB file at git add time'
+run 0 "$("${p}_json_new" 'r=object(); x=object(); put(x,"command",string(a(1))); put(r,"tool_input",x); put(r,"cwd",string(a(2))); print json(r)' 'git add big2.bin' "$big_tree")" "$hook"
+assert_contains '10 MB'
+
+# Devin UserPromptSubmit records per-session involve level atomically under TMPDIR.
+write .env 'INVOLVE=medium'
+hook_path devin involve_record
+case_ 'Devin UserPromptSubmit records /story-auto involve=low over .env medium'
+run 0 "$("${p}_json_object" prompt '/story-auto chapter 3 involve=low' session_id 'dv-s1')" "$hook"
+hook_path devin involve_gate
+run 0 "$("${p}_json_new" 'r=object(); x=object(); put(x,"file_path",string(a(1))); put(r,"tool_input",x); put(r,"session_id",string(a(2))); print json(r)' "$project/src/example.sh" 'dv-s1')" "$hook"
+assert_json 'if(!equal(at(r,".decision"),parse("\"approve\""))) exit 1'
+hook_path devin involve_record
+case_ 'Devin UserPromptSubmit bare command restores .env medium'
+run 0 "$("${p}_json_object" prompt '/story-flow-status' session_id 'dv-s1')" "$hook"
+hook_path devin involve_gate
+run 0 "$("${p}_json_new" 'r=object(); x=object(); put(x,"file_path",string(a(1))); put(r,"tool_input",x); put(r,"session_id",string(a(2))); print json(r)' "$project/src/example.sh" 'dv-s1')" "$hook"
+assert_equal ''
+write .env 'INVOLVE=low'
 
 # Kimi /tmp markers isolate by UID + project-path hash across projects.
 project2=$sandbox/project2
@@ -530,9 +569,10 @@ assert_equal ''
 dsh_home=$sandbox/dsh-home
 mkdir -p "$dsh_home"
 printf '%s\n' '- insert:' '    - id: star-hooks' "      name: '@deepseek-ai/dsh-hooks-claude-code'" '      config:' '        configPath: ./.dsh/star-hooks.json' > "$dsh_home/cordis.patch.yml"
-case_ 'DSH install.sh adds ./.dsh/hooks.json even when STAR bridge exists'
+case_ 'DSH install.sh adds ./.dsh/hooks.json even when STAR bridge exists and writes timestamped backup'
 DSH_HOME="$dsh_home" run 0 '' "$repo/.dsh/hooks/install.sh"
 grep -qF 'configPath: ./.dsh/hooks.json' "$dsh_home/cordis.patch.yml" || fail 'missing ./.dsh/hooks.json'
+compgen -G "$dsh_home/cordis.patch.yml.story-bak-*" >/dev/null || fail 'missing timestamped DSH backup'
 dsh_lines=$(wc -l < "$dsh_home/cordis.patch.yml" | tr -d ' ')
 case_ 'DSH install.sh is idempotent on rerun'
 DSH_HOME="$dsh_home" run 0 '' "$repo/.dsh/hooks/install.sh"
@@ -540,10 +580,11 @@ DSH_HOME="$dsh_home" run 0 '' "$repo/.dsh/hooks/install.sh"
 
 kimi_inst_home=$sandbox/kimi-inst
 mkdir -p "$kimi_inst_home"
-printf 'default_model = "m1"\n' > "$kimi_inst_home/config.toml"
-case_ 'Kimi install.sh installs hooks with 60s commit-guard timeout and preserves .story-bak'
+printf 'default_model = "m1"\n# command = ".kimi-code/hooks/story_commit_guard.sh"\n' > "$kimi_inst_home/config.toml"
+case_ 'Kimi install.sh installs hooks with 60s commit-guard timeout, ignores comments, and writes timestamped backups'
 KIMI_CODE_HOME="$kimi_inst_home" run 0 '' "$repo/.kimi-code/hooks/install.sh"
 grep -qF 'timeout = 60' "$kimi_inst_home/config.toml" || fail 'Kimi install.sh missing timeout = 60'
+compgen -G "$kimi_inst_home/config.toml.story-bak-*" >/dev/null || fail 'missing timestamped Kimi backup'
 printf 'KEEP_ME\n' > "$kimi_inst_home/config.toml.story-bak"
 grep -v 'story_commit_guard.sh' "$kimi_inst_home/config.toml" > "$kimi_inst_home/config.toml.tmp" && mv "$kimi_inst_home/config.toml.tmp" "$kimi_inst_home/config.toml"
 KIMI_CODE_HOME="$kimi_inst_home" run 0 '' "$repo/.kimi-code/hooks/install.sh"
@@ -554,16 +595,23 @@ case_ 'Antigravity hooks.json registers both CLI and IDE file tools under .agy'
 assertions=$((assertions + 1))
 grep -qF '"matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content"' "$repo/.agents/hooks.json" || fail 'agy involve gate matcher'
 grep -qF "../.agy/hooks/${p}_commit_guard.sh" "$repo/.agents/hooks.json" || fail 'agy guard registration'
-case_ 'Devin hooks.v1.json anchors its matchers'
+case_ 'Devin hooks.v1.json anchors its matchers and registers UserPromptSubmit'
 assertions=$((assertions + 1))
 grep -qF '"matcher": "^exec$"' "$repo/.devin/hooks.v1.json" || fail 'devin exec matcher'
 grep -qF '"matcher": "^(edit|write|notebook_edit)$"' "$repo/.devin/hooks.v1.json" || fail 'devin edit matcher'
 grep -qF ".devin/hooks/${p}_commit_guard.sh" "$repo/.devin/hooks.v1.json" || fail 'devin guard registration'
+grep -qF ".devin/hooks/${p}_involve_record.sh" "$repo/.devin/hooks.v1.json" || fail 'devin UserPromptSubmit registration'
+case_ 'Claude settings.json registers SubagentStart and Qwen anchors matchers'
+assertions=$((assertions + 1))
+grep -qF 'story_model_id.sh --subagent' "$repo/.claude/settings.json" || fail 'claude SubagentStart model_id'
+grep -qF 'story_memory.sh --subagent' "$repo/.claude/settings.json" || fail 'claude SubagentStart memory'
+grep -qF '"matcher": "^(edit|write_file|notebook_edit)$"' "$repo/.qwen/settings.json" || fail 'qwen anchored edit matcher'
+grep -qF '"matcher": "^run_shell_command$"' "$repo/.qwen/settings.json" || fail 'qwen anchored shell matcher'
 
 case_ 'Payload commands were never executed'
 assertions=$((assertions + 1))
 [ ! -e "$project/payload-executed" ] || fail 'a hook executed payload text'
-case_ 'No Python or jq was invoked'
+case_ 'No Python, jq, or perl was invoked'
 assertions=$((assertions + 1))
 [ ! -e "$PROBE_LOG" ] || fail "invoked: $(cat "$PROBE_LOG")"
 printf 'PASS: %s cases, %s assertions\n' "$cases" "$assertions"

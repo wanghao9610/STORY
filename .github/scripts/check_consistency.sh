@@ -698,12 +698,15 @@ for cfg in .claude/settings.json .codex/hooks.json .cursor/hooks.json .dsh/hooks
     python3 -m json.tool "${cfg}" >/dev/null 2>&1 || { fail "invalid JSON: ${cfg}"; harness_errors=1; }
 done
 
-# Shared hook cores and cross-skill scripts under .agents/scripts/.
-for core in json.awk json.sh commit_guard.sh memory_index.sh involve_common.sh bash_gate.sh rekey.sh refs.sh; do
+# Shared hook cores and cross-skill scripts under .agents/scripts/ (canonical 8-core + rekey/refs).
+for core in json.awk json.sh shell_heredoc.sh commit_guard.sh bash_gate.sh involve.sh memory.sh model_id.sh rekey.sh refs.sh; do
     [[ -f ".agents/scripts/${core}" ]] || { fail "missing shared script: .agents/scripts/${core}"; harness_errors=1; }
 done
+for obsolete in .agents/scripts/*_core.sh .agents/scripts/*_common.sh .agents/scripts/*_index.sh; do
+    [[ -e "${obsolete}" ]] && { fail "obsolete shared script must be removed: ${obsolete}"; harness_errors=1; }
+done
 
-# Verify all hook executables exist and source their shared cores.
+# Verify all hook executables exist and source their canonical shared cores.
 for root in .claude/hooks .codex/hooks .qwen/hooks .agy/hooks .devin/hooks; do
     for hook in story_commit_guard.sh story_involve_gate.sh story_memory.sh story_model_id.sh; do
         [[ -x "${root}/${hook}" ]] || { fail "missing or non-executable ${root}/${hook}"; harness_errors=1; }
@@ -719,22 +722,22 @@ for hook in story_commit_guard.sh story_memory.sh story_model_id.sh; do
 done
 for root in .agy/hooks .claude/hooks .codex/hooks .cursor/hooks .devin/hooks .dsh/hooks .kimi-code/hooks .pi/extensions/story-hooks .qwen/hooks; do
     grep -qF 'commit_guard.sh' "${root}/story_commit_guard.sh" || { fail "${root}/story_commit_guard.sh does not source .agents/scripts/commit_guard.sh"; harness_errors=1; }
-    grep -qF 'memory_index.sh' "${root}/story_memory.sh" || { fail "${root}/story_memory.sh does not source .agents/scripts/memory_index.sh"; harness_errors=1; }
+    grep -qF 'memory.sh' "${root}/story_memory.sh" || { fail "${root}/story_memory.sh does not source .agents/scripts/memory.sh"; harness_errors=1; }
+    grep -qF 'model_id.sh' "${root}/story_model_id.sh" || { fail "${root}/story_model_id.sh does not source .agents/scripts/model_id.sh"; harness_errors=1; }
 done
 for gate in .claude/hooks/story_bash_gate.sh .devin/hooks/story_bash_gate.sh; do
     [[ -x "${gate}" ]] || { fail "missing or non-executable ${gate}"; harness_errors=1; }
     grep -qF 'bash_gate.sh' "${gate}" || { fail "${gate} does not source .agents/scripts/bash_gate.sh"; harness_errors=1; }
 done
 for gate in .agy/hooks/story_involve_gate.sh .claude/hooks/story_involve_gate.sh .codex/hooks/story_involve_gate.sh .devin/hooks/story_involve_gate.sh .qwen/hooks/story_involve_gate.sh; do
-    grep -qF 'involve_common.sh' "${gate}" || { fail "${gate} does not source .agents/scripts/involve_common.sh"; harness_errors=1; }
+    grep -qE '(involve\.sh|story_involve_level\.sh)' "${gate}" || { fail "${gate} does not source .agents/scripts/involve.sh"; harness_errors=1; }
     grep -qF 'story_involve_path_ok' "${gate}" || { fail "${gate} does not validate paths via story_involve_path_ok"; harness_errors=1; }
 done
-[[ -x .claude/hooks/story_involve_level.sh ]] || { fail 'missing or non-executable .claude/hooks/story_involve_level.sh'; harness_errors=1; }
-grep -qF 'involve_common.sh' .claude/hooks/story_involve_level.sh || { fail '.claude/hooks/story_involve_level.sh does not source .agents/scripts/involve_common.sh'; harness_errors=1; }
-for gate in .claude/hooks/story_bash_gate.sh .claude/hooks/story_involve_gate.sh; do
-    grep -qF 'story_involve_level.sh' "${gate}" || { fail "${gate} does not take its level from story_involve_level.sh"; harness_errors=1; }
+for helper in .claude/hooks/story_involve_level.sh .devin/hooks/story_involve_level.sh .devin/hooks/story_involve_record.sh; do
+    [[ -x "${helper}" ]] || { fail "missing or non-executable ${helper}"; harness_errors=1; }
+    grep -qE '(involve\.sh|story_involve_level\.sh)' "${helper}" || { fail "${helper} does not source .agents/scripts/involve.sh"; harness_errors=1; }
 done
-grep -qF 'self=".claude/hooks/story_model_id.sh"' .claude/hooks/story_model_id.sh || { fail '.claude/hooks/story_model_id.sh injects a path its allow rule cannot match'; harness_errors=1; }
+grep -qF 'self=".claude/hooks/story_model_id.sh"' .agents/scripts/model_id.sh || { fail '.agents/scripts/model_id.sh injects a Claude path its allow rule cannot match'; harness_errors=1; }
 [[ -x .dsh/hooks/install.sh && -x .kimi-code/hooks/install.sh ]] || { fail 'DSH or Kimi global hook installer is not executable'; harness_errors=1; }
 
 # Deep structural validation of ALL 9 harness registrations & settings.
@@ -786,6 +789,9 @@ req(any(g.get("matcher") == "Bash" and any(".claude/hooks/story_bash_gate.sh" in
 cl_ss_cmds = [h.get("command", "") for g in cl_ss for h in g.get("hooks", [])]
 req(any(".claude/hooks/story_model_id.sh" in c for c in cl_ss_cmds), ".claude/settings.json missing story_model_id.sh")
 req(any(".claude/hooks/story_memory.sh" in c for c in cl_ss_cmds), ".claude/settings.json missing story_memory.sh")
+cl_sub_cmds = [h.get("command", "") for g in cl.get("hooks", {}).get("SubagentStart", []) for h in g.get("hooks", [])]
+req(any(".claude/hooks/story_model_id.sh --subagent" in c for c in cl_sub_cmds), ".claude/settings.json missing SubagentStart story_model_id.sh --subagent")
+req(any(".claude/hooks/story_memory.sh --subagent" in c for c in cl_sub_cmds), ".claude/settings.json missing SubagentStart story_memory.sh --subagent")
 
 # 3. Codex (.codex/hooks.json) — both SessionStart hooks must be in un-matched group(s) so /clear fires both
 cx = load(".codex/hooks.json").get("hooks", {})
@@ -807,12 +813,14 @@ req(any("story_memory.sh" in h.get("command", "") for h in cu.get("sessionStart"
 dv = load(".devin/hooks.v1.json")
 dv_pre = dv.get("PreToolUse", [])
 dv_ss_cmds = [h.get("command", "") for g in dv.get("SessionStart", []) for h in g.get("hooks", [])]
+dv_ups_cmds = [h.get("command", "") for g in dv.get("UserPromptSubmit", []) for h in g.get("hooks", [])]
 req(any(g.get("matcher") == "^exec$" and any(".devin/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
     ".devin/hooks.v1.json missing ^exec$ story_commit_guard.sh")
 req(any(g.get("matcher") == "^exec$" and any(".devin/hooks/story_bash_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
     ".devin/hooks.v1.json missing ^exec$ story_bash_gate.sh")
 req(any(g.get("matcher") == "^(edit|write|notebook_edit)$" and any(".devin/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in dv_pre),
     ".devin/hooks.v1.json missing anchored edit matcher for story_involve_gate.sh")
+req(any(".devin/hooks/story_involve_record.sh" in c for c in dv_ups_cmds), ".devin/hooks.v1.json missing UserPromptSubmit story_involve_record.sh")
 req(any(".devin/hooks/story_model_id.sh" in c for c in dv_ss_cmds), ".devin/hooks.v1.json missing story_model_id.sh")
 req(any(".devin/hooks/story_memory.sh" in c for c in dv_ss_cmds), ".devin/hooks.v1.json missing story_memory.sh")
 dv_cfg = load(".devin/config.json")
@@ -844,10 +852,10 @@ for rule in [
     req(rule in qw_allow, f".qwen/settings.json permissions.allow missing: {rule}")
 qw_pre = qw.get("hooks", {}).get("PreToolUse", [])
 qw_ss_cmds = [h.get("command", "") for g in qw.get("hooks", {}).get("SessionStart", []) for h in g.get("hooks", [])]
-req(any(g.get("matcher") == "edit|write_file|notebook_edit" and any(".qwen/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
-    ".qwen/settings.json missing story_involve_gate.sh")
-req(any(g.get("matcher") == "run_shell_command" and any(".qwen/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
-    ".qwen/settings.json missing story_commit_guard.sh")
+req(any(g.get("matcher") == "^(edit|write_file|notebook_edit)$" and any(".qwen/hooks/story_involve_gate.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
+    ".qwen/settings.json missing anchored edit matcher for story_involve_gate.sh")
+req(any(g.get("matcher") == "^run_shell_command$" and any(".qwen/hooks/story_commit_guard.sh" in h.get("command", "") for h in g.get("hooks", [])) for g in qw_pre),
+    ".qwen/settings.json missing anchored run_shell_command matcher for story_commit_guard.sh")
 req(any(".qwen/hooks/story_model_id.sh" in c for c in qw_ss_cmds), ".qwen/settings.json missing story_model_id.sh")
 req(any(".qwen/hooks/story_memory.sh" in c for c in qw_ss_cmds), ".qwen/settings.json missing story_memory.sh")
 
@@ -884,12 +892,60 @@ fi
 grep -qF '@deepseek-ai/dsh-hooks-claude-code' .dsh/cordis.patch.yml || { fail '.dsh/cordis.patch.yml lacks @deepseek-ai/dsh-hooks-claude-code'; harness_errors=1; }
 grep -qF './.dsh/hooks.json' .dsh/cordis.patch.yml || { fail '.dsh/cordis.patch.yml lacks ./.dsh/hooks.json'; harness_errors=1; }
 [[ -f .pi/extensions/story-hooks/index.ts ]] || { fail 'missing Pi session-context extension'; harness_errors=1; }
-for needle in '"tool_call"' 'story_commit_guard.sh' 'story_memory.sh' 'story_model_id.sh' 'ctx.cwd'; do
+for needle in '"tool_call"' 'story_commit_guard.sh' 'story_memory.sh' 'story_model_id.sh' 'ctx.cwd' 'GUARD_PRECHECK' 'GUARD_TIMEOUT_MS' 'modelPending' 'memoryPending'; do
     grep -qF "${needle}" .pi/extensions/story-hooks/index.ts || {
         fail ".pi/extensions/story-hooks/index.ts missing ${needle}"
         harness_errors=1
     }
 done
+for agent_name in story-auditor story-collector story-implementer; do
+    agent_file=".pi/agents/${agent_name}.md"
+    if [[ ! -f "${agent_file}" ]]; then
+        fail "missing Pi agent: ${agent_file}"
+        harness_errors=1
+    elif ! frontmatter_has_line "${agent_file}" "name: ${agent_name}"; then
+        fail "${agent_file} missing frontmatter name: ${agent_name}"
+        harness_errors=1
+    fi
+done
+for ext_file in \
+    .pi/extensions/story-permission-gate.ts \
+    .pi/extensions/story-questionnaire.ts \
+    .pi/extensions/story-plan-mode/index.ts \
+    .pi/extensions/story-plan-mode/utils.ts \
+    .pi/extensions/story-subagent/agents.ts \
+    .pi/extensions/story-subagent/index.ts \
+    .pi/extensions/story-subagent/process-lifecycle.ts; do
+    [[ -f "${ext_file}" ]] || { fail "missing Pi extension file: ${ext_file}"; harness_errors=1; }
+done
+if [[ -f .pi/extensions/story-permission-gate.ts ]]; then
+    grep -qF -- '-[a-z]*r|--recursive' .pi/extensions/story-permission-gate.ts || {
+        fail '.pi/extensions/story-permission-gate.ts missing tightened rm -r flag regex'
+        harness_errors=1
+    }
+fi
+if [[ -f .pi/extensions/story-questionnaire.ts ]]; then
+    grep -qF '"story_questionnaire"' .pi/extensions/story-questionnaire.ts || {
+        fail '.pi/extensions/story-questionnaire.ts missing story_questionnaire tool name'
+        harness_errors=1
+    }
+fi
+if [[ -f .pi/extensions/story-plan-mode/index.ts ]]; then
+    for needle in 'STORY_PI_PLAN_MODE' '"story_subagent"' '"story-plan"' 'wasPlanMode'; do
+        grep -qF "${needle}" .pi/extensions/story-plan-mode/index.ts || {
+            fail ".pi/extensions/story-plan-mode/index.ts missing ${needle}"
+            harness_errors=1
+        }
+    done
+fi
+if [[ -f .pi/extensions/story-subagent/index.ts ]]; then
+    for needle in '"story_subagent"' 'STORY_PI_PLAN_MODE' 'truncateParallelOutput'; do
+        grep -qF "${needle}" .pi/extensions/story-subagent/index.ts || {
+            fail ".pi/extensions/story-subagent/index.ts missing ${needle}"
+            harness_errors=1
+        }
+    done
+fi
 
 # Antigravity and Devin router wrappers + Devin explicit-only wrappers.
 devin_user_only() {
@@ -994,14 +1050,14 @@ MEMORY_HOOKS=(
     .agy/hooks/story_memory.sh
     .devin/hooks/story_memory.sh
 )
-for f in .agents/scripts/memory_index.sh "${CONVENTIONS}"; do
+for f in .agents/scripts/memory.sh "${CONVENTIONS}"; do
     grep -qF ' · ' "${f}" 2>/dev/null || \
         { fail "${f} no longer carries the memory index separator ' · '"; memory_errors=1; }
 done
-{ grep -qF -- '-v-180d' .agents/scripts/memory_index.sh && grep -qF '180 days ago' .agents/scripts/memory_index.sh; } || \
-    { fail '.agents/scripts/memory_index.sh lost a spelling of the 180-day cutoff (-v-180d / 180 days ago)'; memory_errors=1; }
-grep -qF 'f["type"] == "env"' .agents/scripts/memory_index.sh || \
-    { fail '.agents/scripts/memory_index.sh no longer gates the stale mark on the literal type env'; memory_errors=1; }
+{ grep -qF -- '-v-180d' .agents/scripts/memory.sh && grep -qF '180 days ago' .agents/scripts/memory.sh; } || \
+    { fail '.agents/scripts/memory.sh lost a spelling of the 180-day cutoff (-v-180d / 180 days ago)'; memory_errors=1; }
+grep -qF 'f["type"] == "env"' .agents/scripts/memory.sh || \
+    { fail '.agents/scripts/memory.sh no longer gates the stale mark on the literal type env'; memory_errors=1; }
 grep -qF '180 days' "${CONVENTIONS}" || \
     { fail 'conventions §10 no longer states the 180-day aging window'; memory_errors=1; }
 
@@ -1014,7 +1070,7 @@ printf -- '---\ntype: env\nscope: machine:box\nsummary: biber is missing here\nv
 printf -- '---\ntype: insight\nscope: milestone:proposal\nsummary: table IDs outlast row numbers\nverified: 2025-01-01\n---\nbody\n' > "${memory_fixture}/.story/memory/table-ids.md"
 printf -- '---\ntype: deadend\nscope: global\nsummary: a per-paper chapter order failed the mock examination\nverified: 2026-03-01\n---\nbody\n' > "${memory_fixture}/.story/memory/paper-order.md"
 printf -- '---\ntype: env\nscope: global\nsummary: latexmk runs xelatex here\nverified: "%s"\n---\nbody\n' "$(date +%Y-%m-%d)" > "${memory_fixture}/.story/memory/quoted-date.md"
-printf -- '---\r\ntype: insight\r\nscope: global\r\nsummary: crlf stays unlisted\r\nverified: 2026-04-01\r\n---\r\nbody\r\n' > "${memory_fixture}/.story/memory/crlf-entry.md"
+printf -- '---\r\ntype: insight\r\nscope: global\r\nsummary: crlf parses cleanly\r\nverified: 2026-04-01\r\n---\r\nbody\r\n' > "${memory_fixture}/.story/memory/crlf-entry.md"
 printf -- '---\ntype: pref\nscope: global\nverified: 2026-09-01\n---\n\nThe first body line stands in.\n' > "${memory_fixture}/.story/memory/local/legacy.md"
 printf -- '# Project Memory — index\n\n---\ntype: env\nscope: global\nsummary: a hand-kept line\n---\n\n- env · global · 2020-01-01 · [gone](gone.md) — a hand-kept line\n' > "${memory_fixture}/.story/memory/MEMORY.md"
 memory_reference=""
@@ -1023,11 +1079,11 @@ for f in "${MEMORY_HOOKS[@]}"; do
     cp "${f}" "${memory_fixture}/${f}"
     listed="$(bash "${memory_fixture}/${f}" --list </dev/null 2>/dev/null)"
     newest="$(sed -n '/^Shared (\.story\/memory\/):$/{n;p;q;}' <<< "${listed}")"
-    if [[ "$(grep -c '^- ' <<< "${listed}")" != 5 || "$(grep -c '\[stale:' <<< "${listed}")" != 1 || \
+    if [[ "$(grep -c '^- ' <<< "${listed}")" != 6 || "$(grep -c '\[stale:' <<< "${listed}")" != 1 || \
           "${newest}" != *"[quoted-date](quoted-date.md)"* || "${newest}" == *"[stale:"* || \
           "${listed}" != *"— The first body line stands in."* || "${listed}" == *"a hand-kept line"* || \
-          "${listed}" == *"crlf stays unlisted"* ]]; then
-        fail "${f} --list does not index the fixture store (5 lines, 1 stale mark, newest shared first, legacy summary fallback, dir/broken-symlink tolerated, CRLF & MEMORY.md ignored):"
+          "${listed}" != *"crlf parses cleanly"* || "${listed}" == *$'\r'* ]]; then
+        fail "${f} --list does not index the fixture store (6 lines, 1 stale mark, newest shared first, legacy summary fallback, dir/broken-symlink tolerated, CRLF stripped cleanly, MEMORY.md ignored):"
         printf '%s\n' "${listed:-<nothing>}" | sed 's/^/      /'
         memory_errors=1
     elif [[ -z "${memory_reference}" ]]; then
@@ -1064,7 +1120,7 @@ sys.exit(0 if "table IDs outlast row numbers" in value else 1)' "${shape}" <<< "
     fi
 done
 rm -rf "${memory_fixture}"
-(( memory_errors == 0 )) && ok "all ${#MEMORY_HOOKS[@]} memory hooks build the same index from .agents/scripts/memory_index.sh (tolerating dirs/broken symlinks, ignoring CRLF, marking aged env stale)"
+(( memory_errors == 0 )) && ok "all ${#MEMORY_HOOKS[@]} memory hooks build the same index from .agents/scripts/memory.sh (tolerating dirs/broken symlinks, stripping CRLF, marking aged env stale)"
 
 # Upstream template memory cleanliness check (applies in the STORY template repo
 # and forks alike, detected via .github/scripts/port.sh).
@@ -1176,6 +1232,13 @@ if ! bash .github/scripts/test_fmt.sh; then
 fi
 if ! bash .github/scripts/test_rekey_refs.sh; then
     fail 'rekey.sh / refs.sh helper cases failed'
+fi
+if command -v node >/dev/null 2>&1 && node -e 'const [maj, min] = process.versions.node.split(".").map(Number); process.exit(maj > 22 || (maj === 22 && min >= 6) ? 0 : 1)'; then
+    if ! node --test .github/scripts/*.test.mjs >/dev/null; then
+        fail 'Node test suites (.github/scripts/*.test.mjs) failed'
+    else
+        ok 'Node test suites (.github/scripts/{dsh-router,json,plan-mode,story-hooks,subagent}.test.mjs) passed'
+    fi
 fi
 
 # Status scan ledger counts and visible \todo parity with inputs.sh.

@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# Pi passes the live model to the extension before each agent run and again after
-# a model change, so this provenance value is current at the writing turn.
+# STORY session hook (Pi) — print the runtime-reported model id as plain text (§7).
 set -uo pipefail
-model="${1:-}"
-
-if [[ -n "${model}" ]]; then
-    printf '%s\n' "STORY provenance: this Pi run's runtime-reported model id is ${model}. When you write a \`model_id\` (in STORY, a \`.story/memory/\` file's frontmatter; writing-workflow-conventions section 7), copy this exact string verbatim; do not write 'unrecorded'."
-else
-    printf '%s\n' "STORY provenance: Pi reported no model id for this run. When you write a \`model_id\` (in STORY, a \`.story/memory/\` file's frontmatter; writing-workflow-conventions section 7), copy the model id this session's own context states outright, if it states one; otherwise write 'unrecorded'. Do not guess."
-fi
+here="$(dirname -- "${BASH_SOURCE[0]}")"
+root="$(cd -- "${here}/../../.." 2>/dev/null && pwd -P)" || exit 0
+source "${root}/.agents/scripts/model_id.sh" || { echo "${0##*/}: cannot load .agents/scripts/model_id.sh; run execs/update.sh" >&2; exit 1; }
+story_model_id_run "${root}" pi "$@"

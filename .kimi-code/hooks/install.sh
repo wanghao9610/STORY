@@ -3,9 +3,8 @@
 #
 # Three hooks: model_id provenance, the project-memory index injected from
 # .story/memory/, and the commit guard that declines the git commands the STORY
-# git safety policy forbids (see story_commit_guard.sh's header). The first two
-# inject context on UserPromptSubmit; the guard decides instead, so it registers
-# on PreToolUse matching Bash.
+# git safety policy forbids. The first two inject context on UserPromptSubmit;
+# the guard decides instead, so it registers on PreToolUse matching Bash.
 #
 # Kimi has no project-level hook config, so the [[hooks]] entries must live in
 # the global config at $KIMI_CODE_HOME/config.toml (default ~/.kimi-code/config.toml).
@@ -13,9 +12,10 @@
 # Kimi runs hooks from the project root, those entries then cover every STORY
 # dissertation repository with no per-project editing.
 #
-# Safe to re-run: each hook is registered only when it is not there already, so a
-# machine set up before the commit guard existed gains just that one. It backs
-# the config up before its first modification, and appends new [[hooks]] table
+# Safe to re-run: each hook is registered only when no active (uncommented)
+# `command = ...` line already names it, so a machine set up before the commit
+# guard existed gains just that one. It backs the config up with a unique
+# timestamped backup before modification, and appends new [[hooks]] table
 # arrays (valid TOML) rather than rewriting anything.
 set -euo pipefail
 
@@ -35,22 +35,48 @@ done
 mkdir -p "$(dirname "$cfg")"
 [ -f "$cfg" ] || : > "$cfg"
 
+# Quote- and comment-aware TOML check: true when $1 contains an active
+# `command = ...` line mentioning $2 outside comments (preserving `#` inside
+# quoted strings).
+has_active_line() { # $1 = file, $2 = literal substring outside comments
+  LC_ALL=C awk -v needle="$2" '
+    {
+      sub(/\r$/, "")
+      if ($0 ~ /^[[:space:]]*#/) next
+      line = $0; out = ""; q = ""
+      for (i = 1; i <= length(line); i++) {
+        c = substr(line, i, 1)
+        if (q == "") {
+          if (c == "#") break
+          if (c == "\"" || c == "\047") q = c
+        } else if (q == "\"") {
+          if (c == "\\" && i < length(line)) { out = out c substr(line, ++i, 1); continue }
+          if (c == "\"") q = ""
+        } else if (q == "\047") {
+          if (c == "\047") q = ""
+        }
+        out = out c
+      }
+      if (out ~ /^[[:space:]]*command[[:space:]]*=/ && index(out, needle) > 0) { found = 1; exit }
+    }
+    END { exit !found }
+  ' "$1"
+}
+
 backed_up=false
-wrote_backup=false
+bak=""
 added=0
 for row in "${hooks[@]}"; do
   IFS='|' read -r script label event matcher timeout <<< "$row"
 
-  if awk -v s="${script}" '{ line=$0; sub(/#.*/, "", line); if (index(line, s)) found=1 } END { exit !found }' "$cfg" 2>/dev/null; then
+  if has_active_line "$cfg" "${script}" 2>/dev/null; then
     echo "${label} already registered in $cfg — skipped."
     continue
   fi
 
   if [ "$backed_up" = false ]; then
-    if [ ! -e "$cfg.story-bak" ]; then
-      cp "$cfg" "$cfg.story-bak"
-      wrote_backup=true
-    fi
+    bak="$(mktemp "${cfg}.story-bak-$(date '+%Y%m%d-%H%M%S')-XXXXXX")"
+    cp -p "$cfg" "$bak"
     backed_up=true
   fi
 
@@ -72,9 +98,5 @@ if (( added == 0 )); then
   exit 0
 fi
 
-if [ "$wrote_backup" = true ]; then
-  echo "  backup written to $cfg.story-bak"
-else
-  echo "  existing backup preserved at $cfg.story-bak"
-fi
+echo "  backup written to ${bak}"
 echo "  they now run in every STORY dissertation repository — no per-project setup needed."

@@ -47,6 +47,22 @@
           }
         ]
       }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/story_model_id.sh --subagent",
+            "statusMessage": "Handing the delegate its STORY provenance command"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/story_memory.sh --subagent",
+            "statusMessage": "Loading STORY project memory for the delegate"
+          }
+        ]
+      }
     ]
   }
 }

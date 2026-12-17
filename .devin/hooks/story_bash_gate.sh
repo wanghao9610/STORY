@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
-# STORY PreToolUse hook (Devin) — skip the exec permission prompt at
-# involve=low for ordinary commands while keeping red lines and protected
-# boundaries prompted (shared core in .agents/scripts/bash_gate.sh).
-# Registered under PreToolUse matching ^exec$ in .devin/hooks.v1.json.
+# STORY PreToolUse shell gate (Devin) — skip non-red-line exec prompts at involve=low (§7).
+# Registered in .devin/hooks.v1.json matching ^exec$.
 set -uo pipefail
+here="$(dirname -- "${BASH_SOURCE[0]}")"
+source "${here}/story_involve_level.sh" || exit 0
+source "${here}/../../.agents/scripts/bash_gate.sh" || { echo "${0##*/}: cannot load .agents/scripts/bash_gate.sh; run execs/update.sh" >&2; exit 1; }
 
-script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
-here="$(cd -- "${script_dir}" 2>/dev/null && pwd -P)" || exit 0
-script_root="$(cd -- "${here}/../.." 2>/dev/null && pwd -P)" || exit 0
-source "${script_root}/.agents/scripts/bash_gate.sh" || { echo "${0##*/}: cannot load .agents/scripts/bash_gate.sh; run execs/update.sh" >&2; exit 1; }
+root="${DEVIN_PROJECT_DIR:-${PWD}}"
+input=$(cat)
+sid="" cmd="" cwd=""
+story_json_read "${input}" sid 'session_id' cmd 'tool_input.command' cwd 'tool_input.workdir|cwd'
 
-story_involve_init_root "${DEVIN_PROJECT_DIR:-${script_dir}/../..}"
-
-input="$(cat)"
-[[ "$(story_env_involve "${STORY_ROOT}")" == "low" ]] || exit 0
-
-story_json_read "${input}" cmd 'tool_input.command'
-story_bash_gate_allow "${cmd}" || exit 0
+story_bash_gate_allow "${cmd}" "${cwd}" "${root}" "DEVIN_PROJECT_DIR" || exit 0
+story_devin_involve_low "${root}" "${sid}" || exit 0
 
 printf '{"decision":"approve","reason":"involve=low (story_bash_gate.sh); red-line commands keep their prompt"}\n'

@@ -9,7 +9,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "edit|write_file|notebook_edit",
+        "matcher": "^(edit|write_file|notebook_edit)$",
         "hooks": [
           {
             "type": "command",
@@ -19,7 +19,7 @@
         ]
       },
       {
-        "matcher": "run_shell_command",
+        "matcher": "^run_shell_command$",
         "hooks": [
           {
             "type": "command",
