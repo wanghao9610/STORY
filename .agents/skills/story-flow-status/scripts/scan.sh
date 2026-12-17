@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -u
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 VERBOSE=false
 while (( $# > 0 )); do
     case "$1" in
@@ -229,73 +230,6 @@ column_counts notes/publications.md Status 'confirmed absence (no publications t
 column_counts notes/outline.md Status
 column_counts notes/refs/refs_index.md 'Verification status'
 
-# Count verified claims whose @<12hex> stamp is missing or stale vs mates/MANIFEST.md.
-if [[ -f notes/claims.md && -r notes/claims.md ]]; then
-    stale_claims_out="$(LC_ALL=C awk '
-        function trim(s) { gsub(/`/, "", s); gsub(/\001/, "|", s); gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
-        NR == FNR {
-            sub(/\r$/, "")
-            if (/^## /) { mkey = substr($0, 4); sub(/[[:space:]]+$/, "", mkey); next }
-            if (/^- sha256:[[:space:]]*/ && mkey != "") {
-                s = $0; sub(/^- sha256:[[:space:]]*/, "", s); sub(/[[:space:]]+$/, "", s)
-                mf_sha[mkey] = substr(s, 1, 12)
-            }
-            next
-        }
-        { sub(/\r$/, "") }
-        /^[[:space:]]*(```|~~~)/ { in_fence = !in_fence; header = 0; next }
-        in_fence { next }
-        /^[[:space:]]*\|/ {
-            line = $0; gsub(/\\[|]/, "\001", line); sub(/^[[:space:]]*\|/, "", line); sub(/\|[[:space:]]*$/, "", line)
-            n = split(line, c, "|")
-            if (!header) {
-                header = 1; id_col = 0; ev_col = 0; st_col = 0; nt_col = 0
-                for (i = 1; i <= n; i++) {
-                    h = trim(c[i])
-                    if (h == "ID") id_col = i
-                    if (h == "Evidence") ev_col = i
-                    if (h == "Status") st_col = i
-                    if (h == "Notes") nt_col = i
-                }
-                next
-            }
-            if ($0 ~ /^[[:space:]]*\|[-:| [:space:]]+\|?[[:space:]]*$/ && $0 ~ /-/) next
-            if (!st_col || trim(c[st_col]) != "verified") next
-            id = (id_col ? trim(c[id_col]) : "row" FNR)
-            ev = (ev_col ? c[ev_col] : ""); nt = (nt_col ? c[nt_col] : "")
-            delete ev_keys; n_ev = 0; rest = ev
-            while (match(rest, /mates\/[^[:space:],;#`|"'\''()]+/)) {
-                ref = substr(rest, RSTART + 6, RLENGTH - 6); sub(/[.:]+$/, "", ref)
-                if (!(ref in ev_seen)) { ev_keys[++n_ev] = ref; ev_seen[ref] = 1 }
-                rest = substr(rest, RSTART + RLENGTH)
-            }
-            delete ev_seen
-            if (n_ev == 0) next
-            delete stamps; n_st = 0; last_st = ""; nrest = nt
-            while (match(nrest, /@[0-9a-f]{12}/)) {
-                h12 = substr(nrest, RSTART + 1, 12); stamps[h12] = 1; last_st = h12; n_st++
-                nrest = substr(nrest, RSTART + RLENGTH)
-            }
-            bad = 0
-            if (n_st == 0) bad = 1
-            else if (n_ev == 1) {
-                if (!(ev_keys[1] in mf_sha) || mf_sha[ev_keys[1]] != last_st) bad = 1
-            } else {
-                for (j = 1; j <= n_ev; j++) {
-                    if (!(ev_keys[j] in mf_sha) || !(mf_sha[ev_keys[j]] in stamps)) { bad = 1; break }
-                }
-            }
-            if (bad) { bad_n++; bad_ids = bad_ids (bad_n > 1 ? ", " : "") id }
-            next
-        }
-        { header = 0 }
-        END { printf "%d\t%s\n", bad_n + 0, bad_ids }
-    ' "$([[ -f mates/MANIFEST.md ]] && printf 'mates/MANIFEST.md' || printf '/dev/null')" notes/claims.md)"
-    stale_n="${stale_claims_out%%$'\t'*}"
-    stale_ids="${stale_claims_out#*$'\t'}"
-    printf 'verified claims with stale/missing @sha256: %s%s\n' "${stale_n}" "${stale_ids:+ (${stale_ids})}"
-fi
-
 if [[ "${VERBOSE}" == true ]]; then
     for file in notes/story.md notes/contributions.md notes/publications.md notes/outline.md notes/claims.md notes/notation.md notes/style.md notes/adopt.md; do
         show_file "${file}"
@@ -367,44 +301,47 @@ else
 fi
 
 heading 'Audits'
-if [[ -f tasks/audits.md && -r tasks/audits.md ]]; then
-    in_git=false
-    if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-        in_git=true
+resolve_auditor() { # $1 = skill dir name, $2 = script basename
+    if [[ -f ".agents/skills/$1/scripts/$2" ]]; then
+        printf '%s' ".agents/skills/$1/scripts/$2"
+    elif [[ -f "${SCRIPT_DIR}/../../$1/scripts/$2" ]]; then
+        printf '%s' "${SCRIPT_DIR}/../../$1/scripts/$2"
     fi
-    for sec in Claims Citations; do
-        sec_info="$(STORY_SEC="## ${sec}" LC_ALL=C awk '
-            BEGIN { want = ENVIRON["STORY_SEC"]; run_val = ""; open_n = 0 }
-            { sub(/\r$/, "") }
-            $0 == want { inside = 1; next }
-            /^## / { inside = 0 }
-            inside && /^[[:space:]]*Last full run:[[:space:]]*/ && run_val == "" {
-                run_val = $0; sub(/^[[:space:]]*Last full run:[[:space:]]*/, "", run_val); sub(/[[:space:]]+$/, "", run_val)
-            }
-            inside && /^[[:space:]]*- \[ \]/ { open_n++ }
-            END { printf "%s\t%d\n", run_val, open_n }
-        ' tasks/audits.md)"
-        run_val="${sec_info%%$'\t'*}"
-        open_n="${sec_info#*$'\t'}"
-        fresh_note=''
-        if [[ "${in_git}" == true && "${run_val}" =~ @([0-9a-fA-F]{7,40})$ ]]; then
-            sha="${BASH_REMATCH[1]}"
-            if ! git rev-parse --verify --quiet "${sha}^{commit}" >/dev/null 2>&1; then
-                fresh_note=' (invalid commit)'
-            elif git diff --quiet "${sha}" -- manus mates 2>/dev/null && \
-                 [[ -z "$(git status --porcelain -- manus mates 2>/dev/null)" ]]; then
-                fresh_note=' (clean since commit)'
-            elif git diff --quiet "${sha}..HEAD" -- manus mates 2>/dev/null; then
-                fresh_note=' (uncommitted working-tree edits under manus/ or mates/)'
-            else
-                fresh_note=' (manus/ or mates/ changed since commit)'
-            fi
-        fi
-        printf '%s: Last full run: %s%s; open=%s\n' "${sec}" "${run_val:-missing}" "${fresh_note}" "${open_n}"
-    done
-else
-    printf 'tasks/audits.md: (absent)\n'
-fi
+}
+audit_open_count() { # $1 = section heading (Claims|Citations)
+    if [[ ! -f tasks/audits.md || ! -r tasks/audits.md ]]; then
+        printf '0'
+        return 0
+    fi
+    STORY_SEC="## $1" LC_ALL=C awk '
+        BEGIN { want = ENVIRON["STORY_SEC"]; open_n = 0 }
+        { sub(/\r$/, "") }
+        $0 == want { inside = 1; next }
+        /^## / { inside = 0 }
+        inside && /^[[:space:]]*- \[ \]/ { open_n++ }
+        END { printf "%d", open_n }
+    ' tasks/audits.md
+}
+check_audit_freshness() { # $1 = label, $2 = skill, $3 = script
+    local label="$1" skill="$2" script="$3" path rc=0 out summary state open_n
+    open_n="$(audit_open_count "${label}")"
+    path="$(resolve_auditor "${skill}" "${script}")"
+    if [[ -z "${path}" ]]; then
+        printf '%s: inputs_sha256=unknown (%s absent); open=%s\n' "${label}" "${script}" "${open_n}"
+        return 0
+    fi
+    out="$(perl "${path}" check --has-current-all 2>&1)" || rc=$?
+    summary="${out%%$'\n'*}"
+    case "${rc}" in
+        0) state="current" ;;
+        2) state="stale" ;;
+        *) state="unknown" ;;
+    esac
+    printf '%s: inputs_sha256=%s (%s); open=%s\n' "${label}" "${state}" "${summary:-rc=${rc}}" "${open_n}"
+}
+[[ -f tasks/audits.md && -r tasks/audits.md ]] || printf 'tasks/audits.md: (absent)\n'
+check_audit_freshness Claims story-clms-auditor audit_inputs.pl
+check_audit_freshness Citations story-cite-auditor cite_check.pl
 
 heading 'Milestones'
 active=''

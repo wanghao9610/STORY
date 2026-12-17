@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
+# shellcheck disable=SC2034 # consumed by sourced execs/scpts/inputs.sh
 ENV_FILE="${ROOT_DIR}/.env"
 CLI_MAIN=""
 CLI_OUTDIR=""
@@ -918,14 +919,12 @@ DEGREE_LEVEL=""
 DISSERTATION_LANG=""
 PROFILE_LC="${LC_ALL-}"
 PROFILE_READ=false
-PROFILE_UTF8=true
 if [[ -s degree/profile.tex && ! -r degree/profile.tex ]]; then
     hard 'degree/profile.tex cannot be read, so its degree level, language, and title-page fields went unchecked.'
 elif [[ -s degree/profile.tex ]]; then
     PROFILE_READ=true
     if ! utf8_valid degree/profile.tex; then
         PROFILE_LC=C
-        PROFILE_UTF8=false
         META_WARNED="${META_WARNED}degree/profile.tex"$'\n'
         deposit_or_warn 'degree/profile.tex is not valid UTF-8, so Chinese in another encoding in its degree field and title-page placeholders went unchecked; save it as UTF-8.'
     fi
@@ -1517,7 +1516,8 @@ if [[ "${DEPOSIT}" == true ]]; then
                     printf "STATUS\037%s\037%s\n", id, st
                     next
                 }
-                # Check mates/ evidence references and @<12hex> stamps in Notes.
+                # Check that every mates/ evidence path cited on a verified row is registered in mates/MANIFEST.md.
+                # Audit freshness is verified project-wide via audit_inputs.pl (inputs_sha256, Q16).
                 delete ev_keys; n_ev = 0
                 rest = ev
                 while (match(rest, /mates\/[^[:space:],;#`|"'\''()]+/)) {
@@ -1527,34 +1527,10 @@ if [[ "${DEPOSIT}" == true ]]; then
                     rest = substr(rest, RSTART + RLENGTH)
                 }
                 delete ev_seen
-                if (n_ev > 0) {
-                    delete stamps; n_st = 0; last_stamp = ""
-                    nrest = nt
-                    while (match(nrest, /@[0-9a-f]{12}/)) {
-                        h12 = substr(nrest, RSTART + 1, 12)
-                        stamps[h12] = 1
-                        last_stamp = h12
-                        n_st++
-                        nrest = substr(nrest, RSTART + RLENGTH)
-                    }
-                    if (n_st == 0) {
-                        printf "NOSTAMP\037%s\037missing @<12hex> verification stamp in Notes\n", id
-                    } else if (n_ev == 1) {
-                        k = ev_keys[1]
-                        if (!(k in mf_sha)) {
-                            printf "UNREG\037%s\037mates/%s not in mates/MANIFEST.md\n", id, k
-                        } else if (substr(mf_sha[k], 1, 12) != last_stamp) {
-                            printf "STALE\037%s\037@%s != current mates/%s (%s)\n", id, last_stamp, k, substr(mf_sha[k], 1, 12)
-                        }
-                    } else {
-                        for (j = 1; j <= n_ev; j++) {
-                            k = ev_keys[j]
-                            if (!(k in mf_sha)) {
-                                printf "UNREG\037%s\037mates/%s not in mates/MANIFEST.md\n", id, k
-                            } else if (!(substr(mf_sha[k], 1, 12) in stamps)) {
-                                printf "STALE\037%s\037current mates/%s (%s) not stamped in Notes\n", id, k, substr(mf_sha[k], 1, 12)
-                            }
-                        }
+                for (j = 1; j <= n_ev; j++) {
+                    k = ev_keys[j]
+                    if (!(k in mf_sha)) {
+                        printf "UNREG\037%s\037mates/%s not in mates/MANIFEST.md\n", id, k
                     }
                 }
                 next
@@ -1565,10 +1541,8 @@ if [[ "${DEPOSIT}" == true ]]; then
         while IFS=$'\037' read -r ctag cid cmsg; do
             [[ -n "${ctag}" ]] || continue
             case "${ctag}" in
-                STATUS)  hard "Deposit Gate: claim ${cid} has Status '${cmsg}' (non-retired claims must be verified)." ;;
-                NOSTAMP) hard "Deposit Gate: verified claim ${cid} is ${cmsg}." ;;
-                UNREG)   hard "Deposit Gate: verified claim ${cid} cites ${cmsg}." ;;
-                STALE)   hard "Deposit Gate: verified claim ${cid} has stale hash (${cmsg})." ;;
+                STATUS) hard "Deposit Gate: claim ${cid} has Status '${cmsg}' (non-retired claims must be verified)." ;;
+                UNREG)  hard "Deposit Gate: verified claim ${cid} cites ${cmsg}." ;;
             esac
         done <<< "${claims_check}"
     fi
@@ -1690,43 +1664,34 @@ if [[ "${DEPOSIT}" == true ]]; then
         done <<< "${open_disp}"
     done
 
-    # Gate 5: tasks/audits.md has Last full run: YYYY-MM-DD @<sha> in BOTH
-    # ## Claims and ## Citations, and git diff <sha>..HEAD -- manus mates is clean.
-    if [[ ! -f tasks/audits.md || ! -r tasks/audits.md ]]; then
-        hard 'Deposit Gate 5: tasks/audits.md is absent or unreadable.'
+    # Gate 5: project-wide inputs_sha256 audit freshness via audit_inputs.pl
+    # (wkdrs/reports/CLAIMS_*.md) and cite_check.pl (wkdrs/reports/CITES_*.md).
+    clms_auditor="${ROOT_DIR}/.agents/skills/story-clms-auditor/scripts/audit_inputs.pl"
+    if [[ ! -f "${clms_auditor}" ]]; then
+        hard 'Deposit Gate 5: .agents/skills/story-clms-auditor/scripts/audit_inputs.pl is absent; run execs/update.sh to restore audit helpers.'
     else
-        in_git=false
-        if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-            in_git=true
+        clms_rc=0
+        clms_out="$(cd "${ROOT_DIR}" && perl "${clms_auditor}" check --has-current-all 2>&1)" || clms_rc=$?
+        clms_msg="${clms_out%%$'\n'*}"
+        if (( clms_rc == 2 )); then
+            hard "Deposit Gate 5: claims audit inputs_sha256 is stale or lacks a current scope: all report (${clms_msg:-stale}); rerun story-clms-auditor full."
+        elif (( clms_rc != 0 )); then
+            hard "Deposit Gate 5: claims audit freshness is unknown (${clms_msg:-no report}); run story-clms-auditor full."
         fi
-        for sec in Claims Citations; do
-            run_line="$(STORY_SEC="## ${sec}" LC_ALL=C awk '
-                BEGIN { want = ENVIRON["STORY_SEC"] }
-                { sub(/\r$/, "") }
-                $0 == want { inside = 1; next }
-                /^## / { inside = 0 }
-                inside && /^[[:space:]]*Last full run:[[:space:]]*/ {
-                    val = $0
-                    sub(/^[[:space:]]*Last full run:[[:space:]]*/, "", val)
-                    sub(/[[:space:]]+$/, "", val)
-                    print val
-                    exit
-                }
-            ' tasks/audits.md)"
-            if [[ "${run_line}" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})[[:space:]]+@([0-9a-fA-F]{7,40})$ ]]; then
-                audit_sha="${BASH_REMATCH[2]}"
-                if [[ "${in_git}" == true ]]; then
-                    if ! git rev-parse --verify --quiet "${audit_sha}^{commit}" >/dev/null 2>&1; then
-                        hard "Deposit Gate 5: tasks/audits.md ## ${sec} Last full run @${audit_sha} is not a valid commit."
-                    elif ! git diff --quiet "${audit_sha}" -- manus mates 2>/dev/null || \
-                         [[ -n "$(git status --porcelain -- manus mates 2>/dev/null)" ]]; then
-                        hard "Deposit Gate 5: tasks/audits.md ## ${sec} Last full run @${audit_sha} predates committed or working-tree changes under manus/ or mates/."
-                    fi
-                fi
-            else
-                hard "Deposit Gate 5: tasks/audits.md ## ${sec} needs 'Last full run: YYYY-MM-DD @<sha>' (got '${run_line:-missing}')."
-            fi
-        done
+    fi
+
+    cites_auditor="${ROOT_DIR}/.agents/skills/story-cite-auditor/scripts/cite_check.pl"
+    if [[ ! -f "${cites_auditor}" ]]; then
+        hard 'Deposit Gate 5: .agents/skills/story-cite-auditor/scripts/cite_check.pl is absent; run execs/update.sh to restore audit helpers.'
+    else
+        cites_rc=0
+        cites_out="$(cd "${ROOT_DIR}" && perl "${cites_auditor}" check --has-current-all 2>&1)" || cites_rc=$?
+        cites_msg="${cites_out%%$'\n'*}"
+        if (( cites_rc == 2 )); then
+            hard "Deposit Gate 5: citations audit inputs_sha256 is stale or lacks a current scope: all report (${cites_msg:-stale}); rerun story-cite-auditor full."
+        elif (( cites_rc != 0 )); then
+            hard "Deposit Gate 5: citations audit freshness is unknown (${cites_msg:-no report}); run story-cite-auditor full."
+        fi
     fi
 
     # Gate 7: \copyrightyear{NNNN}, non-draft class option, no starter text or
@@ -1804,7 +1769,7 @@ if [[ "${DEPOSIT}" == true ]]; then
     # PDF font embedding & metadata checks (when tools are installed).
     if [[ "${BUILD_USABLE}" == true && -f "${PDF_FILE}" ]]; then
         if command -v pdffonts >/dev/null 2>&1; then
-            unembedded="$(LC_ALL=C pdffonts "${PDF_FILE}" 2>/dev/null | LC_ALL=C awk '
+            unembedded="$({ LC_ALL=C pdffonts "${PDF_FILE}" 2>/dev/null || true; } | LC_ALL=C awk '
                 NR <= 2 { next }
                 NF >= 5 {
                     # Columns: name type encoding emb sub uni object ID
@@ -1813,7 +1778,7 @@ if [[ "${DEPOSIT}" == true ]]; then
                     if (emb == "no") bad++
                 }
                 END { print bad + 0 }
-            ' || printf '0')"
+            ')"
             if (( ${unembedded:-0} > 0 )); then
                 warn "Deposit PDF check: ${unembedded} font(s) in ${PDF_FILE} are not embedded (inspect with pdffonts)."
             else

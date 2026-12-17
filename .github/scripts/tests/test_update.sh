@@ -350,4 +350,130 @@ grep -qF 'Updated execs/update.sh from upstream; re-executing with the new updat
 cmp -s "${UP2}/execs/update.sh" "${SELF_DOWN}/execs/update.sh" || fail 'self-update did not update execs/update.sh'
 cmp -s "${UP2}/AGENTS.md" "${SELF_DOWN}/AGENTS.md" || fail 'self-update re-exec did not finish syncing AGENTS.md in the same run'
 
-printf 'ok    execs/update.sh keeps thesis-owned files, installs every harness/.agents file & skill runtime helpers, preserves matching symlinks, trims --harnesses, pins --ref <sha>, self-updates in one pass, reports extra/obsolete files & plugin arrivals, checks kept agy/codex configs without python3, and enforces dirty-tree refusal and --force\n'
+# 5. Phase 4 unified contract: --dry-run, Q7 writing-root configs (latexmkrc,
+#    .latexindent.yaml, .editorconfig, .vscode/settings.json), Q7 .dsh/hooks.json
+#    kept + AST story_hook_drift + --force, --prune-retired (no EXTRA_LOCAL dup),
+#    3-stage openai.yaml symlink preservation, strict BOM/CRLF .env literal parser,
+#    and --adopt real git check-ignore probing (incl. .pi/* & !mates/manual/probe.log).
+
+# 5a. --dry-run alias + Q7 writing-root configs installed if absent on ordinary update,
+#     kept when locally customized, overwritten only under --force.
+for wcfg in latexmkrc .latexindent.yaml .editorconfig .vscode/settings.json; do
+    [[ -f "${DOWN}/${wcfg}" ]] || fail "full ordinary update omitted Q7 writing config ${wcfg}"
+    cmp -s "${UP}/${wcfg}" "${DOWN}/${wcfg}" || fail "Q7 writing config ${wcfg} mismatch after install"
+done
+printf '# custom thesis latexmkrc\n' >> "${DOWN}/latexmkrc"
+printf '\n// custom vscode comment\n' >> "${DOWN}/.vscode/settings.json"
+git_quiet -C "${DOWN}" add latexmkrc .vscode/settings.json
+git_quiet -C "${DOWN}" commit -m 'custom writing configs'
+status=0
+run_update "${WORK_DIR}/wcfg-dry.log" --dry-run --harnesses none || status=$?
+[[ "${status}" -eq 0 ]] || { cat "${WORK_DIR}/wcfg-dry.log" >&2; fail "drifted kept writing configs --dry-run exited ${status}, expected 0"; }
+grep -qF '  config   latexmkrc' "${WORK_DIR}/wcfg-dry.log" || fail "--dry-run did not classify latexmkrc as kept config"
+grep -qF '  config   .vscode/settings.json' "${WORK_DIR}/wcfg-dry.log" || fail "--dry-run did not classify .vscode/settings.json as kept config"
+run_update "${WORK_DIR}/wcfg-upd.log" --harnesses none || { cat "${WORK_DIR}/wcfg-upd.log" >&2; fail "ordinary update with custom writing configs failed"; }
+grep -qF 'custom thesis latexmkrc' "${DOWN}/latexmkrc" || fail "ordinary update overwrote kept latexmkrc"
+grep -qF 'custom vscode comment' "${DOWN}/.vscode/settings.json" || fail "ordinary update overwrote kept .vscode/settings.json"
+run_update "${WORK_DIR}/wcfg-force.log" --force --harnesses none || { cat "${WORK_DIR}/wcfg-force.log" >&2; fail "--force writing configs update failed"; }
+cmp -s "${UP}/latexmkrc" "${DOWN}/latexmkrc" || fail "--force did not overwrite latexmkrc"
+cmp -s "${UP}/.vscode/settings.json" "${DOWN}/.vscode/settings.json" || fail "--force did not overwrite .vscode/settings.json"
+git_quiet -C "${DOWN}" add latexmkrc .vscode/settings.json
+git_quiet -C "${DOWN}" commit -m 'restore writing configs'
+
+# 5b. Q7 .dsh/hooks.json kept with AST story_hook_drift (custom hook preserved),
+#     overwritten only with --force, and reinstalled when missing.
+(cd "${DOWN}" && source .agents/scripts/json.sh && story_json_eval '
+    pre = at(r, "hooks.PreToolUse[0].hooks[0]"); put(pre, "timeout", number(10))
+    ss = at(r, "hooks.SessionStart[0].hooks")
+    custom = object(); put(custom, "type", string("command")); put(custom, "command", string(".dsh/hooks/my_custom.sh"))
+    add(ss, custom); print json(r)' < "${UP}/.dsh/hooks.json" > "${DOWN}/.dsh/hooks.json") || \
+    fail "failed to build drifted .dsh/hooks.json"
+git_quiet -C "${DOWN}" add .dsh/hooks.json
+git_quiet -C "${DOWN}" commit -m 'drifted dsh hooks'
+status=0
+run_update "${WORK_DIR}/dsh-diff.log" --dry-run --harnesses dsh || status=$?
+[[ "${status}" -eq 0 ]] || { cat "${WORK_DIR}/dsh-diff.log" >&2; fail "drifted kept .dsh/hooks.json --dry-run exited ${status}, expected 0"; }
+grep -qF '  config   .dsh/hooks.json' "${WORK_DIR}/dsh-diff.log" || fail "--dry-run did not classify .dsh/hooks.json as kept config"
+grep -qF 'story_commit_guard.sh (outdated registration)' "${WORK_DIR}/dsh-diff.log" || \
+    { cat "${WORK_DIR}/dsh-diff.log" >&2; fail "AST story_hook_drift did not detect drifted .dsh/hooks.json"; }
+! grep -qF 'my_custom.sh' "${WORK_DIR}/dsh-diff.log" || fail "AST story_hook_drift flagged custom hook in .dsh/hooks.json"
+run_update "${WORK_DIR}/dsh-upd.log" --harnesses dsh || { cat "${WORK_DIR}/dsh-upd.log" >&2; fail "dsh ordinary update failed"; }
+grep -qF 'my_custom.sh' "${DOWN}/.dsh/hooks.json" || fail "ordinary update overwrote kept .dsh/hooks.json"
+grep -qF 'story_commit_guard.sh (outdated registration)' "${WORK_DIR}/dsh-upd.log" || \
+    fail "ordinary update omitted .dsh/hooks.json AST drift warning"
+! grep -qF 'bash .dsh/hooks/install.sh' "${WORK_DIR}/dsh-upd.log" || \
+    fail "kept drifted .dsh/hooks.json spuriously triggered DSH hooks reinstall notice"
+run_update "${WORK_DIR}/dsh-force.log" --force --harnesses dsh || { cat "${WORK_DIR}/dsh-force.log" >&2; fail "dsh --force update failed"; }
+cmp -s "${UP}/.dsh/hooks.json" "${DOWN}/.dsh/hooks.json" || fail "--force did not overwrite .dsh/hooks.json"
+grep -qF 'bash .dsh/hooks/install.sh' "${WORK_DIR}/dsh-force.log" || fail "--force overwrite of .dsh/hooks.json omitted DSH hooks notice"
+git_quiet -C "${DOWN}" add .dsh/hooks.json
+git_quiet -C "${DOWN}" commit -m 'restore dsh hooks'
+
+# 5c. --prune-retired for retired Phase 1 scripts (excluded from EXTRA_LOCAL).
+rm -f "${DOWN}/docs/mds/story-workflow/thesis-local.md"
+printf '# retired helper\n' > "${DOWN}/.agents/scripts/involve_common.sh"
+printf '# retired helper\n' > "${DOWN}/.agents/scripts/memory_index.sh"
+git_quiet -C "${DOWN}" add -A
+git_quiet -C "${DOWN}" commit -m 'retired scripts'
+run_update "${WORK_DIR}/ret-upd.log" --harnesses none || { cat "${WORK_DIR}/ret-upd.log" >&2; fail "update with retired scripts failed"; }
+grep -qF 'involve_common.sh' "${WORK_DIR}/ret-upd.log" || fail "retired involve_common.sh not reported"
+! grep -qF 'extra/obsolete file(s)' "${WORK_DIR}/ret-upd.log" || \
+    { cat "${WORK_DIR}/ret-upd.log" >&2; fail "retired scripts were double-reported in EXTRA_LOCAL"; }
+[[ -f "${DOWN}/.agents/scripts/involve_common.sh" ]] || fail "ordinary update deleted retired script without --prune-retired"
+status=0
+run_update "${WORK_DIR}/ret-dry.log" --dry-run --prune-retired --harnesses none || status=$?
+[[ "${status}" -eq 2 ]] || fail "--dry-run --prune-retired exited ${status}, expected 2"
+run_update "${WORK_DIR}/ret-prune.log" --prune-retired --harnesses none || { cat "${WORK_DIR}/ret-prune.log" >&2; fail "--prune-retired failed"; }
+[[ ! -e "${DOWN}/.agents/scripts/involve_common.sh" && ! -e "${DOWN}/.agents/scripts/memory_index.sh" ]] || \
+    fail "--prune-retired did not delete retired Phase 1 scripts"
+git_quiet -C "${DOWN}" add -A
+git_quiet -C "${DOWN}" commit -m 'pruned retired scripts'
+
+# 5d. 3-stage extraction preserves .agents/skills/*/agents/openai.yaml symlink when .codex changes.
+[[ -L "${SYM_DOWN}/.agents/skills/story-flow-status/agents/openai.yaml" ]] || fail 'fixture lost openai.yaml symlink'
+printf '# upstream v3 yaml\n' >> "${UP2}/.codex/skills/story-flow-status/agents/openai.yaml"
+git_quiet -C "${UP2}" add .codex/skills/story-flow-status/agents/openai.yaml
+git_quiet -C "${UP2}" commit -m 'upstream v3 yaml'
+UP2_SHA3="$(git -C "${UP2}" rev-parse HEAD)"
+git_quiet -C "${SYM_DOWN}" add -A
+git_quiet -C "${SYM_DOWN}" commit --allow-empty -m 'pre-v3'
+(cd "${SYM_DOWN}" && env -u STORY_HARNESSES STORY_REPOSITORY="file://${UP2}" bash execs/update.sh --ref "${UP2_SHA3}") > "${WORK_DIR}/ref-sha3.log" 2>&1 || {
+    cat "${WORK_DIR}/ref-sha3.log" >&2; fail '--ref <sha3> yaml update failed'
+}
+grep -qF '# upstream v3 yaml' "${SYM_DOWN}/.codex/skills/story-flow-status/agents/openai.yaml" || fail 'v3 openai.yaml not synced'
+[[ -L "${SYM_DOWN}/.agents/skills/story-flow-status/agents/openai.yaml" ]] || fail '3-stage update broke openai.yaml symlink'
+
+# 5e. --adopt real git check-ignore probe (incl. .pi/* and mates/manual/probe.log),
+#     UTF-8 BOM/CRLF .env parsing, .vscode/settings.json install, and strict shell-injection refusal.
+ADOPT_PI="${WORK_DIR}/adopt-pi"
+mkdir -p "${ADOPT_PI}"
+git_quiet -C "${ADOPT_PI}" init
+printf '# Custom Thesis Rules\n' > "${ADOPT_PI}/AGENTS.md"
+# Negation !wkdrs/* fools regex greps; *.log without !/mates/** wrongly ignores mates/manual/probe.log!
+printf 'wkdrs/*\n!wkdrs/*\n*.log\n' > "${ADOPT_PI}/.gitignore"
+printf '\357\273\277STORY_REPOSITORY=\x27file://%s\x27\r\nSTORY_HARNESSES=pi\r\n' "${UP}" > "${ADOPT_PI}/.env"
+(cd "${ADOPT_PI}" && env -u STORY_HARNESSES -u STORY_REPOSITORY bash "${UP}/execs/update.sh" --adopt) > "${WORK_DIR}/adopt-pi.log" 2>&1 || {
+    cat "${WORK_DIR}/adopt-pi.log" >&2; fail '--adopt with BOM/CRLF .env and pi failed'
+}
+[[ -f "${ADOPT_PI}/.vscode/settings.json" ]] || fail '--adopt omitted .vscode/settings.json'
+[[ ! -d "${ADOPT_PI}/.claude" ]] || fail '--adopt ignored BOM/CRLF STORY_HARNESSES=pi'
+grep -qF "Adopt keeps it, but a later 'bash execs/update.sh' overwrites it." "${WORK_DIR}/adopt-pi.log" || \
+    fail '--adopt omitted Q7 AGENTS.md future-overwrite note'
+for miss in '.env' 'wkdrs/' '.story/memory/local/' '.pi/npm/' '.pi/git/' '.pi/sessions/'; do
+    grep -qF "${miss}" "${WORK_DIR}/adopt-pi.log" || \
+        { cat "${WORK_DIR}/adopt-pi.log" >&2; fail "--adopt git check-ignore missed unignored ${miss}"; }
+done
+grep -qF 'ignores evidence under mates/ (mates/manual/probe.log matches)' "${WORK_DIR}/adopt-pi.log" || \
+    { cat "${WORK_DIR}/adopt-pi.log" >&2; fail '--adopt git check-ignore missed ignored mates/manual/probe.log'; }
+
+BAD_ENV="${WORK_DIR}/bad-env"
+mkdir -p "${BAD_ENV}/execs"
+cp -p "${UP}/execs/run.sh" "${UP}/execs/update.sh" "${BAD_ENV}/execs/"
+printf 'STORY_REPOSITORY=$(touch "%s/pwned")\n' "${WORK_DIR}" > "${BAD_ENV}/.env"
+if (cd "${BAD_ENV}" && env -u STORY_REPOSITORY bash execs/update.sh --dry-run) > "${WORK_DIR}/badenv.log" 2>&1; then
+    fail 'update.sh accepted shell expansion in .env'
+fi
+[[ ! -e "${WORK_DIR}/pwned" ]] || fail 'update.sh executed shell code from .env'
+grep -qF 'shell expansion is unsupported' "${WORK_DIR}/badenv.log" || fail 'bad .env missing expected diagnostic'
+
+printf 'ok    execs/update.sh keeps thesis-owned files, installs every harness/.agents file & Q7 writing configs & skill runtime helpers, preserves matching symlinks in 3 stages, trims --harnesses, pins --ref <sha>, self-updates in one pass, supports --dry-run & --prune-retired, checks AST hook drift across all 7 hook configs without python3, probes .gitignore in --adopt, rejects .env shell injection, and enforces dirty-tree refusal and --force\n'

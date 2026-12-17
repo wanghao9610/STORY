@@ -1,0 +1,1 @@
+../../../../.agents/skills/story-cite-auditor/scripts/cite_check.pl

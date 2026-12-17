@@ -1258,7 +1258,7 @@ done
 spec_links="$(grep -RInE --exclude-dir=.git --exclude-dir=wkdrs --exclude-dir=notes --exclude-dir=miles \
     --exclude-dir=tasks --exclude-dir=mates --exclude-dir=manus --exclude-dir=.story \
     '(human-writing-guide|memory_spec|model_id_spec)(\.zh-CN)?\.md' . 2>/dev/null |
-    grep -vE '^\./\.github/scripts/check_consistency\.sh:' || true)"
+    grep -vE '^\./(\.github/scripts/check_consistency\.sh|execs/update\.sh):' || true)"
 if [[ -n "${spec_links}" ]]; then
     fail 'a file still points at a retired workflow spec; cite the conventions section that absorbed it:'
     printf '%s\n' "${spec_links}" | sed 's/^/      /'
@@ -1273,6 +1273,23 @@ while IFS= read -r script; do
 done < <(find -L execs .agents/scripts .agents/skills .agy/hooks .claude/hooks .codex/hooks .cursor/hooks .devin/hooks .dsh/hooks .kimi-code/hooks .pi/extensions/story-hooks .qwen/hooks .github/scripts -type f -name '*.sh' | sort)
 bash -n .github/hooks/pre-push || { fail 'bash syntax: .github/hooks/pre-push'; script_errors=1; }
 perl -c .github/scripts/port/port.pl >/dev/null 2>&1 || { fail 'perl syntax: .github/scripts/port/port.pl'; script_errors=1; }
+for pl_script in \
+    .agents/skills/story-clms-auditor/scripts/audit_inputs.pl \
+    .agents/skills/story-cite-auditor/scripts/cite_check.pl \
+    .agents/skills/story-copy-editor/scripts/check_conservation.pl \
+    .agents/skills/story-copy-editor/scripts/style_metrics.pl \
+    .agents/skills/story-figs-designer/scripts/audit_figs.pl; do
+    [[ -x "${pl_script}" ]] || { fail "missing or non-executable auditor: ${pl_script}"; script_errors=1; continue; }
+    perl -c "${pl_script}" >/dev/null 2>&1 || { fail "perl syntax: ${pl_script}"; script_errors=1; }
+done
+while IFS= read -r pl_test; do
+    perl -c "${pl_test}" >/dev/null 2>&1 || { fail "perl syntax: ${pl_test}"; script_errors=1; }
+done < <(find .github/scripts/tests -type f -name '*.pl' | sort)
+py_files="$(find . \( -path './.git' -o -path './wkdrs' -o -path './manus/figs/srcs' \) -prune -o -name '*.py' -print)"
+if [[ -n "${py_files}" ]]; then
+    fail "STORY ships zero Python scripts; found: ${py_files}"
+    script_errors=1
+fi
 [[ -f .github/scripts/port/port.conf ]] || { fail 'missing .github/scripts/port/port.conf'; script_errors=1; }
 for tree in claude cursor dsh kimi-code pi qwen; do
     [[ -f ".github/scripts/port/${tree}.rules" ]] || { fail "missing .github/scripts/port/${tree}.rules"; script_errors=1; }

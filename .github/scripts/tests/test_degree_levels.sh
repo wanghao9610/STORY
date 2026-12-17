@@ -1033,8 +1033,12 @@ DEPO_DIR="${WORK_DIR}/depo"
 mkdir -p "${DEPO_DIR}/execs/scpts" "${DEPO_DIR}/degree" "${DEPO_DIR}/manus/chaps" \
     "${DEPO_DIR}/manus/fronts" "${DEPO_DIR}/manus/backs" "${DEPO_DIR}/mates/manual" \
     "${DEPO_DIR}/notes" "${DEPO_DIR}/tasks" "${DEPO_DIR}/miles/def/response" \
-    "${DEPO_DIR}/wkdrs/builds"
+    "${DEPO_DIR}/wkdrs/builds" "${DEPO_DIR}/wkdrs/reports" \
+    "${DEPO_DIR}/.agents/skills/story-clms-auditor/scripts" \
+    "${DEPO_DIR}/.agents/skills/story-cite-auditor/scripts"
 cp "${ROOT_DIR}/execs/scpts/lint.sh" "${ROOT_DIR}/execs/scpts/inputs.sh" "${DEPO_DIR}/execs/scpts/"
+cp "${ROOT_DIR}/.agents/skills/story-clms-auditor/scripts/audit_inputs.pl" "${DEPO_DIR}/.agents/skills/story-clms-auditor/scripts/"
+cp "${ROOT_DIR}/.agents/skills/story-cite-auditor/scripts/cite_check.pl" "${DEPO_DIR}/.agents/skills/story-cite-auditor/scripts/"
 printf '#!/usr/bin/env bash\nexit 0\n' > "${DEPO_DIR}/execs/scpts/fmt.sh"
 cat > "${DEPO_DIR}/degree/profile.tex" <<'TEX'
 % degree_level: doctoral
@@ -1082,29 +1086,32 @@ status: finalized
 MD
 printf '| ID | Contribution | Status |\n| --- | --- | --- |\n| C1 | Core result | evidenced |\n' > "${DEPO_DIR}/notes/contributions.md"
 printf -- '---\nprovisional: false\n---\n| Chapter | File | Status |\n| --- | --- | --- |\n| 1 | `manus/chaps/01_intro.tex` | ready |\n' > "${DEPO_DIR}/notes/outline.md"
-printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked 2026-05-01 @%s |\n' "${m_sha12}" > "${DEPO_DIR}/notes/claims.md"
+printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked 2026-05-01 |\n' > "${DEPO_DIR}/notes/claims.md"
 printf '| ID | Venue | Status |\n| --- | --- | --- |\n| P1 | Conf 2025 | cleared |\n' > "${DEPO_DIR}/notes/publications.md"
 printf '| ID | Disposition |\n| --- | --- |\n| R1 | done |\n' > "${DEPO_DIR}/miles/def/response/ledger.md"
 printf 'kind: defense\nstatus: active\n' > "${DEPO_DIR}/miles/def/milestone.yml"
 printf -- '- [ ] Optional style polish in chapter 1\n' > "${DEPO_DIR}/tasks/prose.md"
 printf -- '- [x] Closed promise\n' > "${DEPO_DIR}/tasks/def_promises.md"
-git -c init.defaultBranch=main -C "${DEPO_DIR}" init >/dev/null 2>&1
-git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" add degree manus mates notes tasks miles execs >/dev/null
-git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" commit -m 'base' >/dev/null
-BASE_SHA="$(git -C "${DEPO_DIR}" rev-parse --short=12 HEAD)"
-cat > "${DEPO_DIR}/tasks/audits.md" <<MD
+cat > "${DEPO_DIR}/tasks/audits.md" <<'MD'
 # Audits
 
 ## Claims
-Last full run: 2026-05-01 @${BASE_SHA}
 - [x] CLM-1 checked
 
 ## Citations
-Last full run: 2026-05-01 @${BASE_SHA}
 - [x] Citations checked
 MD
-git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" add tasks/audits.md >/dev/null
-git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" commit -m 'audits' >/dev/null
+git -c init.defaultBranch=main -C "${DEPO_DIR}" init >/dev/null 2>&1
+git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" add degree manus mates notes tasks miles execs .agents >/dev/null
+git -c user.name=Test -c user.email=t@example.invalid -C "${DEPO_DIR}" commit -m 'base' >/dev/null
+write_audit_reports() {
+    local clms_snap cites_snap
+    clms_snap="$(cd "${DEPO_DIR}" && perl .agents/skills/story-clms-auditor/scripts/audit_inputs.pl snapshot)"
+    cites_snap="$(cd "${DEPO_DIR}" && perl .agents/skills/story-cite-auditor/scripts/cite_check.pl snapshot)"
+    printf -- '---\nscope: all\n%s\n---\n# Claims Audit\n' "${clms_snap}" > "${DEPO_DIR}/wkdrs/reports/CLAIMS_2026-05-01.md"
+    printf -- '---\nscope: all\n%s\n---\n# Citations Audit\n' "${cites_snap}" > "${DEPO_DIR}/wkdrs/reports/CITES_2026-05-01.md"
+}
+write_audit_reports
 printf 'PWD %s/manus\nINPUT main.tex\nINPUT fronts/abstract.tex\nINPUT fronts/acknowledgements.tex\nINPUT fronts/declaration.tex\nINPUT chaps/01_intro.tex\nINPUT backs/a_extra.tex\n' "${DEPO_DIR}" > "${DEPO_DIR}/wkdrs/builds/main.fls"
 : > "${DEPO_DIR}/wkdrs/builds/main.log"
 : > "${DEPO_DIR}/wkdrs/builds/main.pdf"
@@ -1136,15 +1143,15 @@ run_depo contrib_outline fail
 expect_log depo_contrib_outline "contribution C1 has Status 'confirmed'"
 expect_log depo_contrib_outline 'notes/outline.md is still marked provisional: true'
 expect_log depo_contrib_outline "outline row 'manus/chaps/01_intro.tex' has Status 'in-progress'"
-printf '| ID | Contribution | Status |\n| --- | --- | --- |\n| C1 | Core | evidenced |\n' > "${DEPO_DIR}/notes/contributions.md"
+printf '| ID | Contribution | Status |\n| --- | --- | --- |\n| C1 | Core result | evidenced |\n' > "${DEPO_DIR}/notes/contributions.md"
 printf -- '---\nprovisional: false\n---\n| Chapter | File | Status |\n| --- | --- | --- |\n| 1 | `manus/chaps/01_intro.tex` | ready |\n' > "${DEPO_DIR}/notes/outline.md"
 
-# Claims drafted & stale @<12hex> hash
-printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked @deadbeef1234 |\n| CLM-2 | `mates/manual/metrics.csv` | drafted | draft |\n' > "${DEPO_DIR}/notes/claims.md"
+# Claims drafted & unregistered mates/ reference (per-row @<12hex> is retired under Q16; inputs_sha256 proves freshness)
+printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/unregistered.csv` | verified | Checked |\n| CLM-2 | `mates/manual/metrics.csv` | drafted | draft |\n' > "${DEPO_DIR}/notes/claims.md"
 run_depo claims_bad fail
-expect_log depo_claims_bad 'verified claim CLM-1 has stale hash'
+expect_log depo_claims_bad 'verified claim CLM-1 cites mates/manual/unregistered.csv not in mates/MANIFEST.md'
 expect_log depo_claims_bad "claim CLM-2 has Status 'drafted'"
-printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked 2026-05-01 @%s |\n' "${m_sha12}" > "${DEPO_DIR}/notes/claims.md"
+printf '| ID | Evidence | Status | Notes |\n| --- | --- | --- | --- |\n| CLM-1 | `mates/manual/metrics.csv` | verified | Checked 2026-05-01 |\n' > "${DEPO_DIR}/notes/claims.md"
 
 # Publications, committee, requirements, blocking task, response ledger
 printf '| ID | Venue | Status |\n| --- | --- | --- |\n| P1 | Conf | in-scope |\n' > "${DEPO_DIR}/notes/publications.md"
@@ -1158,19 +1165,28 @@ expect_log depo_gates_2346 "Deposit Gate 3: committee row 'Advisor' is unconfirm
 expect_log depo_gates_2346 '1 unresolved row(s) in degree/requirements.md'
 expect_log depo_gates_2346 'Deposit Gate 4: 1 unchecked box(es) remain in tasks/def_promises.md.'
 expect_log depo_gates_2346 "Deposit Gate 4: miles/def/response/ledger.md point R1 is still 'planned'."
-printf '| ID | Venue | Status |\n| --- | --- | --- |\n| P1 | Conf | cleared |\n' > "${DEPO_DIR}/notes/publications.md"
+printf '| ID | Venue | Status |\n| --- | --- | --- |\n| P1 | Conf 2025 | cleared |\n' > "${DEPO_DIR}/notes/publications.md"
 printf '| Role | Name | Confirmed |\n| --- | --- | --- |\n| Advisor | Prof. Advisor | yes |\n' > "${DEPO_DIR}/degree/committee.md"
 printf -- '- [x] Confirmed\n' > "${DEPO_DIR}/degree/requirements.md"
 printf -- '- [x] Closed promise\n' > "${DEPO_DIR}/tasks/def_promises.md"
 printf '| ID | Disposition |\n| --- | --- | --- |\n| R1 | done |\n' > "${DEPO_DIR}/miles/def/response/ledger.md"
 
-# Gate 5: uncommitted working-tree edit under manus/ must fail even when HEAD == @sha!
+# Gate 5 (Q16): uncommitted edit under manus/ invalidates both claims and citations inputs_sha256!
 printf '%% minor dirty edit\n' >> "${DEPO_DIR}/manus/chaps/01_intro.tex"
 touch -t 202001010000 "${DEPO_DIR}/manus/chaps/01_intro.tex"
 run_depo gate5_dirty_wt fail
-expect_log depo_gate5_dirty_wt 'predates committed or working-tree changes under manus/ or mates/.'
+expect_log depo_gate5_dirty_wt 'Deposit Gate 5: claims audit inputs_sha256 is stale'
+expect_log depo_gate5_dirty_wt 'Deposit Gate 5: citations audit inputs_sha256 is stale'
 git -C "${DEPO_DIR}" checkout -- manus/chaps/01_intro.tex
 touch -t 202001010000 "${DEPO_DIR}/manus/chaps/01_intro.tex"
+run_depo gate5_restored pass
+
+# Gate 5 (Q16): missing reports fail with unknown status.
+rm -f "${DEPO_DIR}/wkdrs/reports/CLAIMS_2026-05-01.md" "${DEPO_DIR}/wkdrs/reports/CITES_2026-05-01.md"
+run_depo gate5_missing fail
+expect_log depo_gate5_missing 'Deposit Gate 5: claims audit freshness is unknown'
+expect_log depo_gate5_missing 'Deposit Gate 5: citations audit freshness is unknown'
+write_audit_reports
 
 # Gate 7: \copyrightyear{\the\year}, draft option, starter text, empty wired appendix
 sed 's/\\copyrightyear{2026}/\\copyrightyear{\\the\\year}/' "${DEPO_DIR}/degree/profile.tex" > "${DEPO_DIR}/degree/profile.tmp"

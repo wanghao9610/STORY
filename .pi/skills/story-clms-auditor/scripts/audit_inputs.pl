@@ -1,0 +1,1 @@
+../../../../.agents/skills/story-clms-auditor/scripts/audit_inputs.pl

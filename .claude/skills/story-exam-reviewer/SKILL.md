@@ -1,6 +1,6 @@
 ---
 name: story-exam-reviewer
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash(bash execs/run.sh:*), Bash(execs/run.sh:*), Bash(bash execs/scpts/lint.sh --no-build:*), Bash(execs/scpts/lint.sh --no-build:*), Bash(pdfinfo:*), Bash(pdftotext:*), Bash(pdftoppm:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, WebSearch, WebFetch, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*)
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(bash execs/run.sh:*), Bash(execs/run.sh:*), Bash(bash execs/scpts/lint.sh --no-build:*), Bash(execs/scpts/lint.sh --no-build:*), Bash(perl .agents/skills/story-clms-auditor/scripts/audit_inputs.pl check:*), Bash(perl .claude/skills/story-clms-auditor/scripts/audit_inputs.pl check:*), Bash(perl .agents/skills/story-cite-auditor/scripts/cite_check.pl check:*), Bash(perl .claude/skills/story-cite-auditor/scripts/cite_check.pl check:*), Bash(pdfinfo:*), Bash(pdftotext:*), Bash(pdftoppm:*), Bash(date +%Y-%m-%d), Bash(date +%F), Agent, WebSearch, WebFetch, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*)
 description: Use when a built thesis needs a mock examiner or committee review. Simulates a degree-appropriate examination of coherence, contributions, methods, evidence, literature, attribution, limitations, and presentation, and writes a report without editing the manuscript. For claim traceability, use story-clms-auditor; for citations, story-cite-auditor.
 argument-hint: "[MILESTONE] [DESCRIPTION] [involve=<level>]"
 ---
