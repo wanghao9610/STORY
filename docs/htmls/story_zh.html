@@ -251,7 +251,7 @@
           <h3>搭建<small>接好仓库，引入带指纹的证据。</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-proj-adopt</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>接入已有的硕士或博士学位论文而不做改动——勘察、记录，学校事实一律经作者确认。</p></div>
+          <div class="skill"><code>story-proj-adopt</code><span class="explicit-badge" title="仅限显式调用：仅在点名调用（或由 /story-auto 目标运行授权）时运行">†</span><p>接入已有的硕士或博士学位论文而不做改动——勘察、记录，学校事实一律经作者确认。</p></div>
           <div class="skill"><code>story-evid-curator</code><p>从 STAR 或 STAGE 仓库导入证据、登记人工材料、刷新指纹，并完整性检查 <code>mates/</code>。</p></div>
         </div>
       </div>
@@ -262,8 +262,8 @@
           <h3>规划<small>确立论文主线与章节架构。</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-syns-coach</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>按照已确认的硕士或博士层级，确立研究主线和学位贡献。</p></div>
-          <div class="skill"><code>story-outl-planner</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>把主线展开为连贯的章节架构，每章服务于全文论证。</p></div>
+          <div class="skill"><code>story-syns-coach</code><span class="explicit-badge" title="仅限显式调用：仅在点名调用（或由 /story-auto 目标运行授权）时运行">†</span><p>按照已确认的硕士或博士层级，确立研究主线和学位贡献。</p></div>
+          <div class="skill"><code>story-outl-planner</code><span class="explicit-badge" title="仅限显式调用：仅在点名调用（或由 /story-auto 目标运行授权）时运行">†</span><p>把主线展开为连贯的章节架构，每章服务于全文论证。</p></div>
           <div class="skill"><code>story-refs-curator</code><p>为每条文献断言备好可核验的文献记录与阅读笔记。</p></div>
         </div>
       </div>
@@ -299,9 +299,9 @@
         </div>
         <div class="skills">
           <div class="skill"><code>story-exam-reviewer</code><p>对构建好的论文做与学位层级相称的模拟评审——贡献范围、连贯性、证据与答辩准备度。</p></div>
-          <div class="skill"><code>story-revs-resolver</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>逐点跟踪并处理委员会反馈——收到的意见绝不就地修改。</p></div>
-          <div class="skill"><code>story-defn-builder</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>在适用时准备答辩演示文稿，并对照其呈现的论文逐一检查。</p></div>
-          <div class="skill"><code>story-depo-packer</code><span class="explicit-badge" title="仅限显式调用：只在作者亲自输入时运行">†</span><p>对照 <code>degree/</code> 要求预检归档包，并冻结最终记录。</p></div>
+          <div class="skill"><code>story-revs-resolver</code><span class="explicit-badge" title="仅限显式调用：仅在点名调用（或由 /story-auto 目标运行授权）时运行">†</span><p>逐点跟踪并处理委员会反馈——收到的意见绝不就地修改。</p></div>
+          <div class="skill"><code>story-defn-builder</code><span class="explicit-badge" title="仅限显式调用：仅在点名调用（或由 /story-auto 目标运行授权）时运行">†</span><p>在适用时准备答辩演示文稿，并对照其呈现的论文逐一检查。</p></div>
+          <div class="skill"><code>story-depo-packer</code><span class="explicit-badge" title="仅限显式调用：仅在点名调用（或由 /story-auto 目标运行授权）时运行">†</span><p>对照 <code>degree/</code> 要求预检归档包，并冻结最终记录。</p></div>
         </div>
       </div>
 
@@ -321,7 +321,7 @@
           <h3>追求目标<small>一条命令，授权有边界。</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-auto &lt;目标&gt;</code><p>它不是 skill，而是你输入的命令：先运行 <code>story-flow-status</code>，再朝目标依次启动交接点名的 skill，每次只做一个单元的工作。它绝不启动六个仅限显式调用的 skill——接入、综合、提纲、反馈、答辩、归档——遇到时停下并给出对应命令；只有作者能回答的问题照样会问你。它绝不导入证据，不写 <code>degree/</code> 或收到的反馈，不宣布归档就绪，不提交也不推送；lint 通过从来不是它的目标。</p></div>
+          <div class="skill"><code>story-auto &lt;目标&gt;</code><p>它不是 skill，而是你输入的命令：输入它即显式授权运行 <code>story-flow-status</code> 及达成目标所需的全部十六个 skill——包括经一行预告并派发子代理、维护按目标问答台账的六个仅限显式调用（<code>†</code>）skill——每次只推进一个工作单元。所有确认点与仅限作者决定的选择照样询问并等待。启动的写入型 skill 按各自显式路径提交步骤执行，而 <code>story-auto</code> 本身不额外提交、推送、上传或递交；它绝不向 <code>mates/</code> 导入证据、绝不虚构 <code>degree/</code> 或 <code>milestone.yml</code> 事实、绝不改写收到的反馈、绝不在 <code>story-depo-packer</code> 通过 <code>lint.sh --deposit</code> 之外宣告归档就绪，也不等待 lint 变绿。</p></div>
         </div>
       </div>
     </div>
@@ -331,7 +331,7 @@
       <code>Devin</code>、<code>DeepSeek Harness</code>、<code>Kimi Code</code>、<code>Pi</code> 和 <code>Qwen Code</code>，
       出自 <code>.agents/skills/</code> 下的同一份共享源，可用中文或英文回复并撰写文档。
       调用 skill 用 <code>/story-&lt;name&gt;</code>（Codex 中为 <code>$story-&lt;name&gt;</code>，DeepSeek Harness 和 Kimi Code 中为 <code>/skill:story-&lt;name&gt;</code>），目标推进用 <code>/story-auto</code>（Codex 中为 <code>$story-auto</code>，Kimi Code 中为 <code>/skill:story-auto</code>）。
-      标有 <code>†</code> 的 skill 仅限显式调用，只在作者亲自输入时运行。
+      <code>†</code> 标记六个仅限显式调用的 skill：通用路由 <code>/story</code> 绝不会自行启动它们——仅在你点名调用（或亲自输入 <code>/story-auto &lt;目标&gt;</code> 授予有边界的目标自主运行权限）时运行。
     </p>
 
     <figure class="workflow-map reveal">
@@ -372,7 +372,7 @@
 <span class="p">❯</span> <span class="cmd">bash execs/run.sh</span>
 <span class="p">❯</span> <span class="cmd">bash execs/scpts/lint.sh</span>
 
-<span class="c"># 6 · 接入工作流——它会告诉你唯一的下一步</span>
+<span class="c"># 6 · 接入工作流——查看状态，或输入 /story-auto &lt;目标&gt; 授权驱动全部 16 个 skill 朝目标推进</span>
 <span class="p">❯</span> <span class="cmd">/story-flow-status</span>   <span class="c"># 在 agent 中输入；Codex 中为 $story-flow-status，DSH 与 Kimi Code 中为 /skill:story-flow-status</span>
 <span class="p">❯</span> <span class="cursor-blink"></span></div>
     </div>

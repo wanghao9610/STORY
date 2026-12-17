@@ -1,6 +1,6 @@
 ---
 name: story-auto
-description: Pursue the thesis goal an explicitly invoked /story-auto request states, starting each next unmarked STORY skill under that invocation's grant and stopping at any skill marked †. Do not use unless the user typed /story-auto.
+description: Pursue the thesis goal an explicitly invoked /story-auto request states, starting each next STORY skill — including the six marked † — under that invocation's explicit grant. Do not use unless the user typed /story-auto.
 argument-hint: "GOAL [involve=low]"
 triggers:
   - user
@@ -14,6 +14,6 @@ Write the user-facing wording in the language the workflow conventions §7 resol
 Devin spells the shared file's invocations as written: `/story-auto <goal> [involve=<level>]` is this command, and `/story-<name> <argument>` starts a project skill from `.agents/skills/`.
 
 For an unmarked skill, load and follow that `story-*` skill from the current project's `.agents/skills/`.
-A skill marked `†` is never started: show the exact `/story-<name> <argument>` invocation as the run's `Next action:` and stop, as the shared file says.
+For a skill marked `†`, this `/story-auto` invocation is the author's explicit grant: announce one line first (what matched, which target), then dispatch one subagent (`run_subagent` with `subagent_general`) that reads `.agents/skills/<name>/SKILL.md` in full and follows it with the resolved `involve=<level>` token, resolved language, and any per-target Q&A ledger, logging `what matched -> what ran -> what it wrote` in the decisions record, as the shared file says.
 
 If `.agents/commands/story-auto.md` is missing, report that the project does not contain the STORY goal-run procedure instead of guessing from this wrapper.

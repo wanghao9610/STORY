@@ -4,7 +4,7 @@ Pi can discover the same sixteen `story-*` skills from `.pi/skills/` and `.agent
 
 If that exclusion is removed, follow `.pi/skills/`. The shared `.agents/skills/` root is deliberately tool-neutral; the Pi copy names Pi's own tools and the extensions below.
 
-Skills are invoked as `/story-<name>` through `.pi/prompts/`, beside `/story` to route a request and `/story-auto <goal>` to pursue a goal across the unmarked skills, stopping at any skill marked †. `enableSkillCommands` is false, so there is no duplicate `/skill:story-<name>` command. This keeps the six slash-only skills reachable only through their prompt templates.
+Skills are invoked as `/story-<name>` through `.pi/prompts/`, beside `/story` to route a request and `/story-auto <goal>` to pursue a goal across all sixteen skills under an explicit goal-run grant. `enableSkillCommands` is false, so there is no duplicate `/skill:story-<name>` command. This keeps the six explicit-only skills reachable directly only through their prompt templates (or inside a user-typed `/story-auto` run).
 
 ## What `.pi/extensions/` adds
 

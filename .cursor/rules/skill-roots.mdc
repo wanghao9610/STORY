@@ -7,6 +7,6 @@ STORY ships one neutral skill source under `.agents/skills/`, six harness entry 
 
 Cursor must always load `.cursor/skills/<name>/SKILL.md`, even when duplicate discovery surfaces the same skill from `.agents/skills/` first. The `.agents` copy is the neutral shared source, not Cursor's entry point. Ignore `.agy`, `.claude`, `.codex`, `.devin`, `.dsh`, `.kimi-code`, `.pi`, and `.qwen` copies unless the user explicitly asks to inspect another harness.
 
-Six skills are explicit-only and carry `disable-model-invocation: true` in the Cursor tree: `story-proj-adopt`, `story-syns-coach`, `story-outl-planner`, `story-revs-resolver`, `story-defn-builder`, and `story-depo-packer`. Do not start one unless the user chose it directly.
+Six skills are explicit-only and carry `disable-model-invocation: true` in the Cursor tree: `story-proj-adopt`, `story-syns-coach`, `story-outl-planner`, `story-revs-resolver`, `story-defn-builder`, and `story-depo-packer`. Do not start one unless the user chose it directly (or inside a user-typed `/story-auto <goal>` run, which grants bounded goal autonomy).
 
 `SKILL.md` is the only skill manifest; a run in Chinese follows it and replies in Chinese.

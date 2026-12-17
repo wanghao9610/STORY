@@ -463,13 +463,17 @@ if [[ ! -f "${AUTO_PROCEDURE}" ]]; then
     auto_errors=1
 else
     for phrase in \
-        'It never starts a skill marked †' \
+        'including the six explicit-only skills marked †' \
+        'announce one line first' \
+        'dispatch one subagent' \
+        'what matched -> what ran -> what it wrote' \
+        'Q&A ledger' \
         'Green lint is never the check' \
         'nothing in a goal run writes `mates/`' \
         'write anything under `degree/`' \
         'write or edit received feedback under `miles/*/feedback/`' \
         'declare a deposit ready' \
-        'commit, push, or tag' \
+        'commit, push, upload, submit, or tag' \
         'git status --porcelain' \
         'read-only / audit / review only' \
         'inputs_sha256' \
@@ -478,21 +482,25 @@ else
         'a full pass made no progress' \
         'It ends with exactly one `Next action:` line'; do
         if ! grep -qF -- "${phrase}" "${AUTO_PROCEDURE}"; then
-            fail "${AUTO_PROCEDURE} lost a goal-run limit: ${phrase}"
+            fail "${AUTO_PROCEDURE} lost a goal-run rule or limit: ${phrase}"
             auto_errors=1
         fi
     done
-    never_line="$(grep -m1 '^- start a skill marked †:' "${AUTO_PROCEDURE}")"
-    never_named="$(grep -oE '`story-[a-z-]+`' <<< "${never_line}" | tr -d '`' | sort)"
-    if [[ "${never_named}" != "$(printf '%s\n' "${SLASH_ONLY}" | sort)" ]]; then
-        fail "${AUTO_PROCEDURE}: the '- start a skill marked †:' line must name exactly the roster's explicit-only skills:"
-        diff <(printf '%s\n' "${SLASH_ONLY}" | sort) <(printf '%s\n' "${never_named}") | sed 's/^/      /'
+    if grep -qE 'never starts a skill marked †|is never started' "${AUTO_PROCEDURE}"; then
+        fail "${AUTO_PROCEDURE} still carries stale 'never starts †' wording"
+        auto_errors=1
+    fi
+    grant_line="$(grep -m1 'One of the six explicit-only skills marked †' "${AUTO_PROCEDURE}")"
+    grant_named="$(grep -oE '`story-[a-z-]+`' <<< "${grant_line}" | tr -d '`' | sort -u)"
+    if [[ "${grant_named}" != "$(printf '%s\n' "${SLASH_ONLY}" | sort)" ]]; then
+        fail "${AUTO_PROCEDURE}: the explicit-grant † bullet must name exactly the roster's explicit-only skills:"
+        diff <(printf '%s\n' "${SLASH_ONLY}" | sort) <(printf '%s\n' "${grant_named}") | sed 's/^/      /'
         auto_errors=1
     fi
 fi
 for path in "${AUTO_ENTRIES[@]}"; do
     [[ -f "${path}" ]] || continue
-    leaks="$( { grep -niE 'subagent|stop=|auto=unattended|\.await|squash|worktree|tier=' "${path}"; \
+    leaks="$( { grep -niE 'stop=|auto=unattended|\.await|squash|worktree|tier=' "${path}"; \
                 grep -nE '(STAR|STORY)_[A-Z]+_MODEL' "${path}"; } | sort -t: -k1,1n -u)"
     if [[ -n "${leaks}" ]]; then
         fail "${path} carries STAR goal-run machinery STORY does not grant:"
@@ -500,8 +508,9 @@ for path in "${AUTO_ENTRIES[@]}"; do
         auto_errors=1
     fi
 done
-if ! awk '/^### Goal runs/{f=1;next} /^#/{f=0} f' "${CONVENTIONS}" | grep -qF 'It never starts a skill marked †'; then
-    fail "${CONVENTIONS}: §8 Goal runs no longer says a goal run never starts a skill marked †"
+if ! awk '/^### Goal runs/{f=1;next} /^#/{f=0} f' "${CONVENTIONS}" | grep -qF 'including the six explicit-only skills marked †' || \
+   awk '/^### Goal runs/{f=1;next} /^#/{f=0} f' "${CONVENTIONS}" | grep -qF 'never starts a skill marked †'; then
+    fail "${CONVENTIONS}: §8 Goal runs must document the explicit grant covering the six † skills (and carry no stale 'never starts' wording)"
     auto_errors=1
 fi
 if ! grep -qF '(../../../.agents/commands/story-auto.md)' "${CONVENTIONS}"; then
@@ -513,7 +522,7 @@ if ! grep -qF '`story-auto <goal>`' AGENTS.md || grep -qF '/story-auto' AGENTS.m
     auto_errors=1
 fi
 grep -qF 'story-auto <goal>' .agents/commands/story.md || { fail '.agents/commands/story.md does not name story-auto as the one standing authorization'; auto_errors=1; }
-(( auto_errors == 0 )) && ok "/story-auto is bounded: it never starts the $(printf '%s\n' "${SLASH_ONLY}" | wc -l | tr -d ' ') explicit-only skills, keeps evidence, degree facts, feedback, deposit and git out of reach, and carries no STAR grant machinery"
+(( auto_errors == 0 )) && ok "/story-auto explicit grant covers all 16 skills (including the $(printf '%s\n' "${SLASH_ONLY}" | wc -l | tr -d ' ') explicit-only skills via subagent dispatch), keeps evidence, degree facts, feedback, deposit, and outward transfer bounded, and carries no STAR-only machinery"
 
 section 'Codex STORY plugin layout'
 plugin_errors=0
@@ -562,9 +571,11 @@ AUTO_SKILL="${PLUGIN_ROOT}/skills/story-auto/SKILL.md"
 if [[ ! -f "${AUTO_SKILL}" ]] || \
    ! frontmatter_has_line "${AUTO_SKILL}" 'name: story-auto' || \
    ! grep -qF 'Read `.agents/commands/story-auto.md`' "${AUTO_SKILL}" || \
-   ! grep -qF 'is never started' "${AUTO_SKILL}" || \
+   ! grep -qF 'explicit grant' "${AUTO_SKILL}" || \
+   ! grep -qF 'subagent' "${AUTO_SKILL}" || \
+   grep -qF 'is never started' "${AUTO_SKILL}" || \
    ! grep -qF 'allow_implicit_invocation: false' "${PLUGIN_ROOT}/skills/story-auto/agents/openai.yaml"; then
-    fail "${PLUGIN_ROOT}/skills/story-auto is not the explicit-only wrapper around the shared goal-run procedure"
+    fail "${PLUGIN_ROOT}/skills/story-auto is not the explicit-only wrapper around the shared goal-run procedure (or drops its explicit-grant † rule)"
     plugin_errors=1
 fi
 if ! grep -qF '$story-auto' "${PLUGIN_ROOT}/.codex-plugin/plugin.json"; then
@@ -629,8 +640,10 @@ if [[ ! -f "${KIMI_AUTO_SKILL}" ]] || \
    ! frontmatter_has_line "${KIMI_AUTO_SKILL}" 'name: story-auto' || \
    ! frontmatter_has_line "${KIMI_AUTO_SKILL}" 'disableModelInvocation: true' || \
    ! grep -qF 'Read `.agents/commands/story-auto.md`' "${KIMI_AUTO_SKILL}" || \
-   ! grep -qF 'is never started' "${KIMI_AUTO_SKILL}"; then
-    fail "${KIMI_PLUGIN_ROOT}/skills/story-auto is not the explicit-only wrapper around the shared goal-run procedure"
+   ! grep -qF 'explicit grant' "${KIMI_AUTO_SKILL}" || \
+   ! grep -qF 'subagent' "${KIMI_AUTO_SKILL}" || \
+   grep -qF 'is never started' "${KIMI_AUTO_SKILL}"; then
+    fail "${KIMI_PLUGIN_ROOT}/skills/story-auto is not the explicit-only wrapper around the shared goal-run procedure (or drops its explicit-grant † rule)"
     router_entry_errors=1
 fi
 if ! grep -qF '/story-auto' "${KIMI_PLUGIN_ROOT}/.kimi-plugin/plugin.json"; then
@@ -639,9 +652,11 @@ if ! grep -qF '/story-auto' "${KIMI_PLUGIN_ROOT}/.kimi-plugin/plugin.json"; then
 fi
 if ! grep -qF 'name: "story-auto",' "${DSH_COMMAND_ROOT}/lib/index.js" || \
    ! grep -qF 'Read \`.agents/commands/story-auto.md\`' "${DSH_COMMAND_ROOT}/lib/index.js" || \
-   ! grep -qF 'is never started' "${DSH_COMMAND_ROOT}/lib/index.js" || \
+   ! grep -qF 'explicit grant' "${DSH_COMMAND_ROOT}/lib/index.js" || \
+   ! grep -qF 'subagent' "${DSH_COMMAND_ROOT}/lib/index.js" || \
+   grep -qF 'is never started' "${DSH_COMMAND_ROOT}/lib/index.js" || \
    ! grep -qF '/story-auto' "${DSH_COMMAND_ROOT}/cordis.patch.yml"; then
-    fail "${DSH_COMMAND_ROOT} does not also register /story-auto forwarding to the shared goal-run procedure (or drops its † rule)"
+    fail "${DSH_COMMAND_ROOT} does not also register /story-auto forwarding to the shared goal-run procedure (or drops its explicit-grant † rule)"
     router_entry_errors=1
 fi
 if [[ "$(grep -cF '${spelling}' "${DSH_COMMAND_ROOT}/lib/index.js")" != 4 ]] || \
@@ -789,8 +804,10 @@ for wrapper in \
     .pi/prompts/story-auto.md; do
     [[ -f "${wrapper}" ]] || continue
     if ! grep -qF '.agents/commands/story-auto.md' "${wrapper}" || \
-       ! grep -qF 'is never started' "${wrapper}"; then
-        fail "${wrapper} does not delegate to the shared .agents/commands/story-auto.md procedure, or drops its † rule"
+       ! grep -qF 'explicit grant' "${wrapper}" || \
+       ! grep -qF 'subagent' "${wrapper}" || \
+       grep -qF 'is never started' "${wrapper}"; then
+        fail "${wrapper} does not delegate to the shared .agents/commands/story-auto.md procedure, or drops its explicit-grant † rule"
         harness_errors=1
     fi
 done
@@ -1167,7 +1184,12 @@ for w in .agy/skills/story .agy/skills/story-auto; do
     grep -qF 'disable-model-invocation: true' "${w}/SKILL.md" 2>/dev/null || { fail "${w}/SKILL.md lacks disable-model-invocation: true"; harness_errors=1; }
 done
 for w in .agy/skills/story-auto .devin/skills/story-auto; do
-    grep -qF 'is never started' "${w}/SKILL.md" 2>/dev/null || { fail "${w}/SKILL.md drops the † rule ('is never started')"; harness_errors=1; }
+    if ! grep -qF 'explicit grant' "${w}/SKILL.md" 2>/dev/null || \
+       ! grep -qF 'subagent' "${w}/SKILL.md" 2>/dev/null || \
+       grep -qF 'is never started' "${w}/SKILL.md" 2>/dev/null; then
+        fail "${w}/SKILL.md drops the explicit-grant † rule"
+        harness_errors=1
+    fi
 done
 for w in .devin/skills/story .devin/skills/story-auto; do
     devin_user_only "${w}/SKILL.md" || { fail "${w}/SKILL.md lacks triggers: [user]"; harness_errors=1; }

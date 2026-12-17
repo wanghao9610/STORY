@@ -55,7 +55,7 @@ git config core.hooksPath .github/hooks
 
 A failing check declines the push; `git push --no-verify` or `STORY_SKIP_CHECKS=1` skips it once. Add a regression fixture with every gate, auditor, script, or template change and confirm it fails before the fix.
 
-Behavior also needs a task-level check after any change to authorization, routing, `story-auto`, or confirmation points: run independent fresh-session scenarios covering a local edit, a read-only status/audit request (never starting a writing successor), already-authorized work, an `AGENTS.md` §1 ask-first choice at `INVOLVE=low`, a protected-record write, and a `story-auto` stop at a `†` skill or pre-existing dirty shared ledger.
+Behavior also needs a task-level check after any change to authorization, routing, `story-auto`, or confirmation points: run independent fresh-session scenarios covering a local edit, a read-only status/audit request (never starting a writing successor), already-authorized work, an `AGENTS.md` §1 ask-first choice at `INVOLVE=low`, a protected-record write, and a `story-auto` `†` skill subagent dispatch (preserving confirmation points) or stop at a pre-existing dirty shared ledger.
 
 ## `AGENTS.md`, `update.sh`, en/zh pairs, landing pages, and template memory
 

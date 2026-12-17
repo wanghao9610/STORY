@@ -21,7 +21,7 @@ const inject = ["commands"];
 // one exception: it is no skill but the command this package registers below.
 const spelling = "In DSH, a skill's command is `/skill:story-<name> <argument>` wherever the shared file writes `/story-<name> <argument>`, except `/story-auto <goal>`, which DSH registers as a command and stays as written.";
 const unmarked = "For an unmarked skill, read the DSH-owned copy under `.dsh/skills/` in full and follow it.";
-const explicitOnly = "A skill marked † is never started: print the exact `/skill:story-<name> <argument>` command as the run's `Next action:` and stop, as the shared file says.";
+const explicitGrant = "For a skill marked †, this `/story-auto` invocation is the author's explicit grant: announce one line first (what matched, which target), then dispatch one subagent that reads the DSH-owned `.dsh/skills/<name>/SKILL.md` in full and follows it with the resolved `involve=<level>` token, resolved language, and any per-target Q&A ledger, logging `what matched -> what ran -> what it wrote` in the decisions record, as the shared file says.";
 
 function apply(ctx) {
   ctx.commands.register({
@@ -62,8 +62,8 @@ function apply(ctx) {
         content: [{
           type: "text",
           text: invocation === ""
-            ? `Read \`.agents/commands/story-auto.md\` and follow it; the invocation carries no goal, so ask for one. ${unmarked} ${explicitOnly} ${spelling}`
-            : `Read \`.agents/commands/story-auto.md\` and follow it with this invocation: ${invocation}\n\n${unmarked} ${explicitOnly} ${spelling}`,
+            ? `Read \`.agents/commands/story-auto.md\` and follow it; the invocation carries no goal, so ask for one. ${unmarked} ${explicitGrant} ${spelling}`
+            : `Read \`.agents/commands/story-auto.md\` and follow it with this invocation: ${invocation}\n\n${unmarked} ${explicitGrant} ${spelling}`,
         }],
         source: { kind: "user" },
       });

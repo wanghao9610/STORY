@@ -252,7 +252,7 @@
           <h3>Set up<small>Wire the repo and bring in fingerprinted evidence.</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-proj-adopt</code><span class="explicit-badge" title="Explicit-only: run only when typed by the author">†</span><p>Adopt an existing master's or doctoral thesis without disturbing it — survey, record, and keep every institutional fact author-confirmed.</p></div>
+          <div class="skill"><code>story-proj-adopt</code><span class="explicit-badge" title="Explicit-only: run only when named explicitly (or under /story-auto)">†</span><p>Adopt an existing master's or doctoral thesis without disturbing it — survey, record, and keep every institutional fact author-confirmed.</p></div>
           <div class="skill"><code>story-evid-curator</code><p>Import from STAR or STAGE repositories, register manual drops, refresh fingerprints, and integrity-check <code>mates/</code>.</p></div>
         </div>
       </div>
@@ -263,8 +263,8 @@
           <h3>Plan<small>Shape the thesis argument and the chapter architecture.</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-syns-coach</code><span class="explicit-badge" title="Explicit-only: run only when typed by the author">†</span><p>Establish the research arc and degree contributions at the confirmed master's or doctoral level.</p></div>
-          <div class="skill"><code>story-outl-planner</code><span class="explicit-badge" title="Explicit-only: run only when typed by the author">†</span><p>Turn the arc into a coherent chapter architecture, each chapter serving the thesis-wide argument.</p></div>
+          <div class="skill"><code>story-syns-coach</code><span class="explicit-badge" title="Explicit-only: run only when named explicitly (or under /story-auto)">†</span><p>Establish the research arc and degree contributions at the confirmed master's or doctoral level.</p></div>
+          <div class="skill"><code>story-outl-planner</code><span class="explicit-badge" title="Explicit-only: run only when named explicitly (or under /story-auto)">†</span><p>Turn the arc into a coherent chapter architecture, each chapter serving the thesis-wide argument.</p></div>
           <div class="skill"><code>story-refs-curator</code><p>Verified bibliography records and reading notes behind every literature assertion.</p></div>
         </div>
       </div>
@@ -300,9 +300,9 @@
         </div>
         <div class="skills">
           <div class="skill"><code>story-exam-reviewer</code><p>A level-appropriate examiner pass over the built thesis — contribution scope, coherence, evidence, defense readiness.</p></div>
-          <div class="skill"><code>story-revs-resolver</code><span class="explicit-badge" title="Explicit-only: run only when typed by the author">†</span><p>Track and resolve committee feedback point by point — received comments are never edited in place.</p></div>
-          <div class="skill"><code>story-defn-builder</code><span class="explicit-badge" title="Explicit-only: run only when typed by the author">†</span><p>Prepare and check an applicable defense deck against the thesis it presents.</p></div>
-          <div class="skill"><code>story-depo-packer</code><span class="explicit-badge" title="Explicit-only: run only when typed by the author">†</span><p>Preflight the deposit package against <code>degree/</code> requirements and freeze the final record.</p></div>
+          <div class="skill"><code>story-revs-resolver</code><span class="explicit-badge" title="Explicit-only: run only when named explicitly (or under /story-auto)">†</span><p>Track and resolve committee feedback point by point — received comments are never edited in place.</p></div>
+          <div class="skill"><code>story-defn-builder</code><span class="explicit-badge" title="Explicit-only: run only when named explicitly (or under /story-auto)">†</span><p>Prepare and check an applicable defense deck against the thesis it presents.</p></div>
+          <div class="skill"><code>story-depo-packer</code><span class="explicit-badge" title="Explicit-only: run only when named explicitly (or under /story-auto)">†</span><p>Preflight the deposit package against <code>degree/</code> requirements and freeze the final record.</p></div>
         </div>
       </div>
 
@@ -322,7 +322,7 @@
           <h3>Pursue a goal<small>One typed command, bounded authority.</small></h3>
         </div>
         <div class="skills">
-          <div class="skill"><code>story-auto &lt;goal&gt;</code><p>A command you type, not a skill: it runs <code>story-flow-status</code>, then each skill the handoff names toward your goal, one unit of work at a time. It never starts the six explicit-only skills — adoption, synthesis, outline, feedback, defense, deposit — and stops to name the command instead; every question only the author can answer is still asked. It never imports evidence, writes <code>degree/</code> or received feedback, declares a deposit ready, commits, or pushes, and green lint is never its goal.</p></div>
+          <div class="skill"><code>story-auto &lt;goal&gt;</code><p>A command you type, not a skill: typing it is your explicit grant to run <code>story-flow-status</code> and whichever of the sixteen skills your goal needs — including the six explicit-only (<code>†</code>) skills via announced subagent dispatch with a per-target Q&amp;A ledger — one unit of work at a time. Every confirmation point and author-only decision still asks and waits. Started write skills follow their own explicit-path commit step, while <code>story-auto</code> adds no commit, push, upload, or submission; it never imports evidence into <code>mates/</code>, invents <code>degree/</code> or <code>milestone.yml</code> facts, edits received feedback, declares a deposit ready outside <code>story-depo-packer</code> passing <code>lint.sh --deposit</code>, or waits for green lint.</p></div>
         </div>
       </div>
     </div>
@@ -332,7 +332,7 @@
       <code>Devin</code>, <code>DeepSeek Harness</code>, <code>Kimi Code</code>, <code>Pi</code>, and <code>Qwen Code</code>
       from one shared source under <code>.agents/skills/</code>, and every run replies and writes in English or Chinese.
       Invoke a skill as <code>/story-&lt;name&gt;</code> — <code>$story-&lt;name&gt;</code> in Codex, <code>/skill:story-&lt;name&gt;</code> in DeepSeek Harness and Kimi Code — and a goal run as <code>/story-auto</code> (<code>$story-auto</code> in Codex, <code>/skill:story-auto</code> in Kimi Code).
-      Skills marked <code>†</code> are explicit-only and run only when typed by the author.
+      <code>†</code> marks the six explicit-only skills: the generic <code>/story</code> router never starts them on its own — run one only when you name it explicitly (or inside a user-typed <code>/story-auto &lt;goal&gt;</code> run, which grants bounded goal autonomy).
     </p>
 
     <figure class="workflow-map reveal">
@@ -374,7 +374,7 @@
 <span class="p">❯</span> <span class="cmd">bash execs/run.sh</span>
 <span class="p">❯</span> <span class="cmd">bash execs/scpts/lint.sh</span>
 
-<span class="c"># 6 · Pick up the workflow — it names the single next action for you</span>
+<span class="c"># 6 · Pick up the workflow — check status, or type /story-auto &lt;goal&gt; to drive all 16 skills toward a goal</span>
 <span class="p">❯</span> <span class="cmd">/story-flow-status</span>   <span class="c"># typed in your agent; $story-flow-status in Codex, /skill:story-flow-status in DSH &amp; Kimi Code</span>
 <span class="p">❯</span> <span class="cursor-blink"></span></div>
     </div>

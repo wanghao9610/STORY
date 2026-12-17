@@ -446,8 +446,8 @@
   <text class="el" x="556" y="1294">degree milestones</text>
 
   <!-- READING THE FLOW — the last line is the goal run: a typed command, not a
-       skill, so it gets no node; it follows flow-status's handoff and stops
-       at every explicit-only box. -->
+       skill, so it gets no node; typing it is the explicit grant covering all
+       16 skills (including explicit-only boxes via subagent dispatch). -->
   <rect x="960" y="1188" width="340" height="162" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
   <text class="lh" x="978" y="1210">READING THE FLOW</text>
 
@@ -462,10 +462,10 @@
 
   <rect x="978" y="1266" width="74" height="16" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
   <text class="tag" x="1015" y="1277.5">explicit-only</text>
-  <text class="el" x="1062" y="1278">runs only when you name it</text>
+  <text class="el" x="1062" y="1278">named directly or via story-auto</text>
 
   <text class="ef" x="978" y="1296">the ring through flow-status is the drafting loop, once per unit</text>
   <text class="ef" x="978" y="1310">9 and 10 re-run after any change to numbers or citations</text>
   <text class="ef" x="978" y="1324">no defense in the program → 12 hands straight to 14</text>
-  <text class="ef" x="978" y="1338">story-auto &lt;goal&gt; turns the ring for you, never an explicit-only</text>
+  <text class="ef" x="978" y="1338">story-auto &lt;goal&gt; drives all 16 skills toward your stated goal</text>
 </svg>

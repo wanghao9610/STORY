@@ -73,7 +73,7 @@ test("/story with non-empty input trims outer whitespace and forwards request ve
 	assert.match(text, /\.dsh\/skills\//);
 });
 
-test("/story-auto with empty, undefined, or whitespace input asks for a goal and preserves explicit-only † rule", () => {
+test("/story-auto with empty, undefined, or whitespace input asks for a goal and carries explicit-grant † subagent rule", () => {
 	const registered = setupRouter();
 	const storyAuto = registered.get("story-auto");
 	for (const rawInput of [undefined, "", "  \n\t "]) {
@@ -83,7 +83,10 @@ test("/story-auto with empty, undefined, or whitespace input asks for a goal and
 		const text = followups[0].content[0].text;
 		assert.match(text, /Read `\.agents\/commands\/story-auto\.md`/);
 		assert.match(text, /carries no goal, so ask for one/);
-		assert.match(text, /marked † is never started/);
+		assert.match(text, /marked †.*explicit grant/);
+		assert.match(text, /dispatch one subagent/);
+		assert.match(text, /what matched -> what ran -> what it wrote/);
+		assert.doesNotMatch(text, /marked † is never started/);
 		assert.match(text, /\/skill:story-<name> <argument>/);
 		assert.match(text, /\.dsh\/skills\//);
 	}
@@ -99,5 +102,7 @@ test("/story-auto with non-empty input forwards trimmed invocation and generates
 	assert.notEqual(first.followups[0].id, second.followups[0].id);
 	const text = first.followups[0].content[0].text;
 	assert.match(text, /Read `\.agents\/commands\/story-auto\.md` and follow it with this invocation: finish chapter 3 involve=low/);
-	assert.match(text, /marked † is never started/);
+	assert.match(text, /marked †.*explicit grant/);
+	assert.match(text, /dispatch one subagent/);
+	assert.doesNotMatch(text, /marked † is never started/);
 });

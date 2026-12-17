@@ -1,6 +1,6 @@
 ---
 name: story-auto
-description: Pursue the thesis goal an explicitly invoked /story-auto request states, starting each next unmarked STORY skill under that invocation's grant and stopping at any skill marked †. Do not use unless the user typed /story-auto.
+description: Pursue the thesis goal an explicitly invoked /story-auto request states, starting each next STORY skill — including the six marked † — under that invocation's explicit grant. Do not use unless the user typed /story-auto.
 disableModelInvocation: true
 ---
 
@@ -15,6 +15,6 @@ Adapt only its invocation spelling for Kimi Code:
 - `/skill:story-<name> <argument>` is the spelling where the shared file writes `/story-<name> <argument>`.
 
 For an unmarked skill, start it with the Skill tool and follow the Kimi-owned copy from the current project's available skills.
-A skill marked `†` is never started: show the exact `/skill:story-<name> <argument>` invocation as the run's `Next action:` and stop, as the shared file says.
+For a skill marked `†`, this `/story-auto` invocation is the author's explicit grant: announce one line first (what matched, which target), then dispatch one subagent that reads `.kimi-code/skills/<name>/SKILL.md` in full and follows it with the resolved `involve=<level>` token, resolved language, and any per-target Q&A ledger, logging `what matched -> what ran -> what it wrote` in the decisions record, as the shared file says.
 
 If `.agents/commands/story-auto.md` is missing, report that the project does not contain the STORY goal-run procedure instead of guessing from the plugin package.

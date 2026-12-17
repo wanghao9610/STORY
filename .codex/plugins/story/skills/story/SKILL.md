@@ -16,6 +16,6 @@ Adapt only its invocation spelling for Codex:
 
 Do not reproduce a selected skill's workflow from this router.
 For an unmarked skill, load and follow that `story-*` skill from the current project's available skills.
-For a skill marked `†`, do not start it and do not ask whether to: show the exact `$story-<name> <argument>` invocation for the author to type, with `involve=<level>` where the roster says to spell it out, and stop.
+For a skill marked `†`, never start it on your own: ask for explicit confirmation, show the exact `$story-<name> <argument>` invocation (with `involve=<level>` where the roster says to spell it out), and wait.
 
 If `.agents/commands/story.md` is missing, report that the project does not contain the STORY routing roster instead of guessing from the plugin package.

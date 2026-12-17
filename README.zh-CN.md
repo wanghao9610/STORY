@@ -321,7 +321,7 @@ bash execs/scpts/fmt.sh --check
 | 论点与贡献已确认，但章节尚未规划 | `story-outl-planner` |
 | 不确定哪些部分已初始化或被阻塞 | `story-flow-status` |
 
-准确的命令前缀取决于 harness：Codex 使用 `$story-*`；Antigravity、Claude Code、Cursor、Devin、Pi 与 Qwen Code 使用 `/story-*`；DSH 与 Kimi Code 使用 `/skill:story-*`。通用 `$story` 或 `/story` 分流器接收自然语言请求并选择一个工作流；其中六个涉及论文整体或里程碑的工作流必须显式调用。`/story-auto <目标>`（Codex 中为 `$story-auto`）跨多步朝给定目标推进，自行启动未标记的十个 skill，遇到任何标 † 的 skill 或作者决定时停下。
+准确的命令前缀取决于 harness：Codex 使用 `$story-*`；Antigravity、Claude Code、Cursor、Devin、Pi 与 Qwen Code 使用 `/story-*`；DSH 与 Kimi Code 使用 `/skill:story-*`。通用 `$story` 或 `/story` 分流器接收自然语言请求并选择一个工作流；其中六个标有 † 的论文级或里程碑 skill 绝不会由通用分流器自行启动（它会征求显式确认、给出准确命令并等待）。输入 `/story-auto <目标>`（Codex 中为 `$story-auto`）即给出显式目标运行授权，允许跨多步启动达成目标所需的全部十六个 skill——包括六个标 † 的 skill——同时完整保留所有确认点、`AGENTS.md` §1 须先询问的选择与安全边界。
 
 ## 写作工作流
 
@@ -353,7 +353,7 @@ bash execs/scpts/fmt.sh --check
 
 slug 为缩写：`proj` 项目（project），`evid` 证据（evidence），`syns` 综合（synthesis），`outl` 提纲（outline），`chap` 章节（chapter），`tabs` 表格（tables），`figs` 图（figures），`refs` 参考文献（references），`clms` 论断（claims），`cite` 引用（citations），`exam` 评审（examination），`revs` 评审意见（reviews），`defn` 答辩（defense），`depo` 归档（deposit），`flow` 工作流（workflow）。
 
-标有 † 的六个 skill 控制论文总论点、章节边界、学校里程碑或最终定稿。通用分流器绝不启动它们，只给出供你自己敲下的准确命令；`/story-auto` 目标运行遇到它们也会停下，并打印其命令。这条边界防止 agent 静默改变论文中心论点、整体结构、反馈立场、答辩或归档状态。
+标有 † 的六个 skill 控制论文总论点、章节边界、学校里程碑或最终定稿。通用 `/story` 分流器绝不自行启动它们：它会征求显式确认、给出准确命令并等待。输入 `/story-auto <目标>` 是作者给出的显式授权，允许目标运行启动达成该目标所需的全部十六个 skill——包括这六个（每个经一行预告后派发子代理执行，记录决策日志并维护按目标问答台账）——同时每个确认点与 `AGENTS.md` §1 须先询问的选择照样询问并等待。这条边界防止 agent 静默改变论文中心论点、整体结构、反馈立场、答辩或归档状态。
 
 章节起草、润色、模拟评审和 lint 共用写作工作流规范 §5 的[学术自然写作契约](docs/mds/story-workflow/writing-workflow-conventions.md#human-writing-contract)（英文）。该契约把 Humanizer 模式适配到学术正文，同时保留证据、限定、术语和经作者确认的声音；它不会依据孤立词语或标点判断作者身份。
 
@@ -464,7 +464,7 @@ dsh --profile YOUR_PROFILE --dump-config
 
 不带请求的 `$story` 或 `/story` 显示学位论文状态，也可以传入自然语言请求，例如 `审计第 3 章的论断`。所有包装器都从同一份名册分流。
 
-想让 agent 朝一个目标一直推进时，使用 `/story-auto <目标>`（Codex 中为 `$story-auto`；Kimi Code 的显式写法是 `/skill:story-auto`），例如 `/story-auto 第 3 章起草完成并通过审计 involve=low`。它先运行 `story-flow-status`，再接着执行每次运行点名的下一步，自行启动未标记的十个 skill，直到目标的检查通过——并自带四重防护：循环前做 `git status --porcelain` 脏台账快照（拒绝覆写作者已有未提交共享台账或目标文件）、只读/审计/评审目标守卫（绝不启动写入型后继）、`inputs_sha256` / `MANIFEST.md` 新鲜度跳过机制，以及起草章节前先批处理就绪的同章图表，同时对每个 `(skill, target, mode, trigger)` 设最多启动 2 次上限。遇到任何标 † 的 skill，它停下并交回准确命令；遇到只有你能解除的关口，它停下并交回所需作者行动。确认点和 `AGENTS.md` §1 规定须先询问的选择，在任何参与度下仍交给你决定。被启动的写入型 skill 各自保留显式路径提交步骤（绝不触碰运行前已脏文件）；`story-auto` 本身从不自行提交、推送、打 tag、导入或刷新证据、写 `degree/` 或收到的反馈、宣布归档就绪，也不等待 lint 变绿。参与度取你敲下的 `involve=` token，否则取 `.env` 中的 `INVOLVE`。规则见[写作工作流规范 §8（Goal runs）](docs/mds/story-workflow/writing-workflow-conventions.md#goal-runs)（英文）；所有 harness 读取同一份流程 `.agents/commands/story-auto.md`。Codex 和 Kimi Code 都在安装时复制插件，因此已安装的插件要重新安装一次，才能用上 `/story-auto` 以及插件之后的任何改动。在 Codex 中运行 `codex plugin remove story@story`，再运行 `codex plugin add story@story`，然后新开会话；在 Kimi Code 中把上面的插件安装命令再执行一次。
+想让 agent 朝一个目标一直推进时，使用 `/story-auto <目标>`（Codex 中为 `$story-auto`；Kimi Code 的显式写法是 `/skill:story-auto`），例如 `/story-auto 第 3 章起草完成并通过审计 involve=low`。输入该命令即你的显式授权，允许目标运行先运行 `story-flow-status`，再接着启动达成目标所需的全部十六个 skill——包括六个仅限显式调用（`†`）的 skill（每次先一行预告匹配项与目标，再派发一个子代理完整读取其归属当前 harness 的 `SKILL.md` 并携带已解析的 `involve=` token，在决策记录中写入 `what matched -> what ran -> what it wrote`，并在多轮对话 skill 重启间维护按目标问答台账）——直到目标的检查通过，并自带四重防护：循环前做 `git status --porcelain` 脏台账快照（拒绝覆写作者已有未提交共享台账或目标文件）、只读/审计/评审目标守卫（绝不启动写入型后继）、`inputs_sha256` / `MANIFEST.md` 新鲜度跳过机制，以及起草章节前先批处理就绪的同章图表，同时对每个 `(skill, target, mode, trigger)` 设最多启动 2 次上限。遇到只有你能解除的关口或越权操作时，它停下并交回所需作者行动。确认点和 `AGENTS.md` §1 规定须先询问的选择，在任何参与度下仍交给你决定（无头运行时原样报告问题并停下）。被启动的写入型 skill 各自保留显式路径提交步骤（绝不触碰运行前已脏文件）；`story-auto` 本身从不自行提交、推送、上传、递交、打 tag、向 `mates/` 导入或刷新证据、虚构学校/学位事实（`degree/`、`milestone.yml`）、写入或改写 `miles/*/feedback/`、在 `story-depo-packer` 通过 `lint.sh --deposit` 之外宣布归档就绪，也不等待 lint 变绿。参与度取你敲下的 `involve=` token，否则取 `.env` 中的 `INVOLVE`。规则见[写作工作流规范 §8（Goal runs）](docs/mds/story-workflow/writing-workflow-conventions.md#goal-runs)（英文）；所有 harness 读取同一份流程 `.agents/commands/story-auto.md`。Codex 和 Kimi Code 都在安装时复制插件，因此已安装的插件要重新安装一次，才能用上 `/story-auto` 以及插件之后的任何改动。在 Codex 中运行 `codex plugin remove story@story`，再运行 `codex plugin add story@story`，然后新开会话；在 Kimi Code 中把上面的插件安装命令再执行一次。
 
 Claude Code 以 `model: sonnet`、`effort: medium`、`context: fork` 与 `background: false` 运行 `story-flow-status`：生成的 `.claude/skills/story-flow-status/SKILL.md` 带有这些字段，因为只读的状态扫描所需的推理深度低于起草。其他 skill、其他 harness 都不带模型或 effort 设置；由哪个模型运行 skill、推理多深，由你的 harness 决定。
 
