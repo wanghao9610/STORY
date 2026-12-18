@@ -28,8 +28,8 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
 
   ┌─ 起草循环 —— 按章、前置/后置文件、表、图重入 ──────────────────────────────────┐
   │  → story-chap-drafter：起草/修订单个文件（或 trace 仅补 % src: 锚点）         │
-  │  → story-tabs-builder：仅从 mates/ 证据生成表格，每数据行带 % src:            │
-  │  → story-figs-designer：图文件 + 可编辑源文件 + .map.md + audit_figs.pl       │
+  │  → story-tabs-builder：仅从 mates/ 证据生成表格，每行 % src: 与 table-design  │
+  │  → story-figs-designer：plan/explore/refine/proof/harmonize + fig_render/check│
   │  → story-copy-editor：自然中英文润色 + check_conservation.pl + style_metrics  │
   └───────────────────────────────────────────────────────────────────────────────┘
 
@@ -58,8 +58,8 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
 | `story-syns-coach` † | 论文问题、中心论点、研究问题、主线、贡献或复用映射待确认 | `notes/story.md`、`contributions.md`、`publications.md`、`claims.md` |
 | `story-outl-planner` † | 总叙事需要转化为章节结构与视觉计划 | `notes/outline.md`、`notes/notation.md`、章节骨架（复用 `.agents/scripts/rekey.sh`） |
 | `story-chap-drafter` | 单个章节或前置/后置文件需要受证据约束的起草、修订或 `trace` 补锚点 | 单个 `manus/chaps/`、`manus/fronts/` 或 `manus/backs/` 文件及同步台账 |
-| `story-tabs-builder` | 需要从已登记证据生成 LaTeX 表格 | `manus/tabs/<owner>_<slug>.tex`，每行定量/比较数据带 `% src:` |
-| `story-figs-designer` | 需要规划、审计或制作可追溯的图及可编辑源文件 | `manus/figs/<owner>_<slug>.tex`、`manus/figs/srcs/<owner>_<slug>.*`、`.map.md`（`audit_figs.pl`） |
+| `story-tabs-builder` | 需要从已登记证据生成 LaTeX 表格 | `manus/tabs/<owner>_<slug>.tex`（`references/table-design.md`、`degree/requirements.md` 优先、`fig_render.pl table`） |
+| `story-figs-designer` | 需要视觉体系（`plan`）或可追溯图（`explore`/`refine`/`proof`/`harmonize`） | `manus/figs/<owner>_<slug>.tex`、`figs/srcs/<owner>_<slug>.{html,py,...}`、`.map.md`、`notes/style.md` `## Visual`（`fig_render.pl`、`fig_check.pl`、`audit_figs.pl`） |
 | `story-refs-curator` | 需要抓取、核验、阅读、对账或去重文献记录 | `manus/bibs/reference.bib`、`notes/refs/`，通过 `.agents/scripts/refs.sh` 同步 |
 | `story-copy-editor` | 需要润色作者声音、公式化模式、术语、衔接或配置 `notes/style.md` | 守恒核验后的正稿修改（`check_conservation.pl`、`style_metrics.pl`）、`tasks/prose.md` 或 `notes/style.md` |
 | `story-clms-auditor` | 需要检查数字、比较和学位贡献论断的可追溯性 | 台账判定、带 `inputs_sha256` 的 `CLAIMS_*.md`（`audit_inputs.pl`）、`tasks/audits.md` |
@@ -122,11 +122,11 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
 
 ### story-tabs-builder
 
-仅依据本次运行读到的已登记 `mates/` 证据构建或修订单个 LaTeX 表格（`manus/tabs/<owner>_<slug>.tex`，键取引入它的章节/附录或前置 `00`），每行含数字或比较的数据带 `% src:` 锚点，缺失值写 `\todo{...}`。负责维护宿主文件中的 `\input{tabs/<owner>_<slug>}` 与首表 `\listoftables` 启用，跨宿主迁移调用 `.agents/scripts/rekey.sh`，同步更新 `notes/{outline,claims,notation}.md` 与非审计 `tasks/`，验证构建与 lint 后按显式路径提交。
+仅依据本次运行读到的已登记 `mates/` 证据构建或修订单个 LaTeX 表格（`manus/tabs/<owner>_<slug>.tex`，键取引入它的章节/附录或前置 `00`），每行含数字或比较的数据带 `% src:` 锚点，缺失值写 `\todo{...}`。按需加载 `references/table-design.md`，并读取 `degree/requirements.md` 与 `notes/style.md` `## Visual`——已确认的学校格式要求（如黑白三线表）绝对优先于条纹底色（Banded），`manus/backs/[a-z]_*` 附录默认使用无底色 Open `booktabs`/`longtable`，允许使用条纹底色的正文章节表格可调用 `story.sty` 受保护的 `\tablestyle`、`Light*` 浅色高亮与普通单元格撑杆。支持用 `fig_render.pl table` 渲染紧凑独立预览（或按章 `fig_render.pl onpage --chapter` 预览），负责维护宿主文件中的 `\input{tabs/<owner>_<slug>}` 与首表 `\listoftables`，跨宿主迁移调用 `.agents/scripts/rekey.sh`，同步更新 `notes/{outline,claims,notation}.md` 与非审计 `tasks/`，验证构建与 lint 后按显式路径提交。
 
 ### story-figs-designer
 
-每次运行规划、审计、制作或修订一张可追溯的学位论文图：图包装文件 `manus/figs/<owner>_<slug>.tex`、`manus/figs/srcs/<owner>_<slug>.*`（或多文件目录 `<owner>_<slug>/`）下的成图与可编辑源文件（TikZ、绘图脚本、SVG、PPTX、PDF），以及易检索的证据映射 `manus/figs/srcs/<owner>_<slug>.map.md`，把每个数据点、数字标注与图题比较陈述锚定到已登记的 `mates/` 证据。在无目标审计及同步前运行零 Python 只读 Perl 审计器 `audit_figs.pl`，核查大纲一致性、`.map.md`/`.render.yml` 哈希、`MANIFEST.md` SHA-256、`\input`/`\includegraphics` 与 `<owner>_` 键；维护 `\input{figs/...}` 与首图 `\listoffigures`，构建与 lint 后按显式路径提交（只读审计从不提交）。
+每次运行规划、探索、制作、精修、校对、统一风格、审计或修订一张可追溯的学位论文图，按需加载四份英文 `references/`（`visual-standards.md`、`html-svg-pipeline.md`、`plot-kit.md`、`studio-workflow.md`）。`plan` 模式用 `fig_render.pl measure` 实测当前入口文件的正文宽度，并在 `notes/style.md` 下维护 `## Visual`（与 `story-copy-editor` 按节共管，互不触碰对方节；遵守 `degree/requirements.md` 最高优先级、匹配 `% dissertation_language` 的中英字体搭配、默认 ≥9pt 字号下限、全篇色板锁定、主章节不重复的主/备图表形态、旗舰图/章节结果图/`manus/backs/` 简洁附录分层，以及 `mates/manual/` 参考图池）。支持跨 9 harness 可移植的单文件 `.html`/SVG → 无头 Chrome 矢量 PDF（`fig_render.pl html` 内置纯 Perl `@font-face` 注入，读取 `FIG_FONTS_DIR`/`--fonts`，配 `<!-- src: ... -->`、`.map.md` 与 `.render.yml`，可选 `role: illustrative-only` 示意插图），并与 Python/Matplotlib（`plot-kit.md`，含中文 CFF `.otf` 空白字形避坑）、TikZ、SVG、Draw.io、PPTX 共存。可选工作室模式（`explore`、`refine`、`proof`，以及受 `notes/publications.md` `cleared` 门控且绝不触碰 `as-published` 章节的 STORY 专属 `harmonize` 模式）在被 git 忽略的 `wkdrs/figs_studio/<owner>_<slug>/` 中用无偏置 `fig_render.pl grid` 接触表与冷上下文盲审校对迭代，仅将胜出可编辑源文件与成图晋升到受追踪路径，并把受影响正文句子记为 `tasks/` 交接复选框。通过 `fig_check.pl`（多页、未嵌字体、Type 3 字体、过小字号、裁切、文字重叠或无证据支撑的 `strays` 数值均以退出码 `2` 阻断 `ready`）、可选快速按章预览 `fig_render.pl onpage --chapter` 与 `audit_figs.pl` 校验后，构建、lint 并按显式路径提交（只读审计从不提交）。
 
 ### story-refs-curator
 
@@ -134,7 +134,7 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
 
 ### story-copy-editor
 
-在[学术自然写作契约](writing-workflow-conventions.md#human-writing-contract)下润色单个章节、单个已接线前置/后置文件（含成对双语摘要）或全篇论文（`full`），绝不改变任何事实、数字、公式、引用/交叉引用/标签键、`% src:` 锚点、`\todo{}`、论断强度或归属。编译前必须运行 `check_conservation.pl` 证明所有改动文件的受保护内容完全守恒（退出码 `0`）；对英文稿运行 `fmt.sh`，执行构建与 lint，并用 `style_metrics.pl` 测量中英文文风指标及 `Never`/符号规范违例。`style` 模式按需加载 `references/style-profile.md`，通过访谈、样本文本测量或学位论文预设创建/更新 `notes/style.md` 而不改动正文。按显式路径提交正稿修改与建议性 `tasks/prose.md`（`style` 模式仅提交 `notes/style.md`）。
+在[学术自然写作契约](writing-workflow-conventions.md#human-writing-contract)下润色单个章节、单个已接线前置/后置文件（含成对双语摘要）或全篇论文（`full`），绝不改变任何事实、数字、公式、引用/交叉引用/标签键、`% src:` 锚点、`\todo{}`、论断强度或归属。编译前必须运行 `check_conservation.pl` 证明所有改动文件的受保护内容完全守恒（退出码 `0`）；对英文稿运行 `fmt.sh`，执行构建与 lint，并用 `style_metrics.pl` 测量中英文文风指标及 `Never`/符号规范违例。`style` 模式按需加载 `references/style-profile.md`，通过访谈、样本文本测量或学位论文预设创建/更新 `notes/style.md` 的文字风格节而不改动正文，并原样保留 `story-figs-designer` 拥有的 `## Visual` 节。按显式路径提交正稿修改与建议性 `tasks/prose.md`（`style` 模式仅提交 `notes/style.md`）。
 
 ### story-clms-auditor
 
@@ -154,11 +154,11 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
 
 ### story-defn-builder
 
-仅限显式调用（`†`）。严格依据 `verified` 论断、已登记证据、模拟评审、反馈台账以及 `milestone.yml` 中确认的时长、格式与语言键，为适用的 `pre-defense` 或 `defense` 里程碑规划、构建并检查答辩叙事、可编辑演示文稿（`miles/<slug>/materials/deck.<ext>`）与问答库。LaTeX/Beamer 演示文稿通过 `bash execs/run.sh --main miles/<slug>/materials/deck.tex` 构建至被 git 忽略的 `.build/`，按逻辑帧数对照 `talk_minutes`，并将未核验论断或过期的 `inputs_sha256` 审计明示为答辩风险。仅按显式路径提交 `miles/<slug>/` 下的可编辑源文件（从不提交 `.build/` 或 `wkdrs/`）。
+仅限显式调用（`†`）。严格依据 `verified` 论断、已登记证据、模拟评审、反馈台账以及 `milestone.yml` 中确认的时长、格式与语言键，为适用的 `pre-defense` 或 `defense` 里程碑规划、构建并检查答辩叙事、可编辑演示文稿（`miles/<slug>/materials/deck.<ext>`）与问答库。LaTeX/Beamer 演示文稿通过 `bash execs/run.sh --main miles/<slug>/materials/deck.tex` 构建至被 git 忽略的 `.build/`，按逻辑帧数对照 `talk_minutes`，用 `fig_render.pl pages` 生成逻辑帧多页总览检查节奏与可读性；重绘简化演示图时复用 `html-svg-pipeline.md` 并以 `fig_check.pl --floor 14 --sources` 校验字号与 `strays` 数值不偏离已核验论文证据；将未核验论断或过期的 `inputs_sha256` 审计明示为答辩风险，仅按显式路径提交 `miles/<slug>/` 下的可编辑源文件（从不提交 `.build/` 或 `wkdrs/`）。
 
 ### story-depo-packer
 
-仅限显式调用（`†`）。为**具名** `deposit` 里程碑执行归档关口 1–8 预检——先查关口 8 工作区干净状态，用 `execs/run.sh` 构建，运行确定性的 `bash execs/scpts/lint.sh --deposit`（覆盖构建/lint、定稿叙事、有证贡献、就绪大纲、零 `drafted`/`unsourced` 论断、`mates/` 完整性、已清权限出版物、已确认委员会、零未关闭要求/任务/承诺、由 `audit_inputs.pl` 与 `cite_check.pl` 验证的关口 5 `inputs_sha256` 审计新鲜度、关口 7 无占位符/正式模式以及 PDF 字体/元数据检查），再辅以 `audit_figs.pl` 与 `degree/requirements.md` 定性核对。任一关口失败即路由修复且不修改手稿；全部通过并获作者明确确认后，在 `wkdrs/builds/deposit/<slug>/` 生成带校验和的工作归档包、可选在 `<source commit>` 上创建本地附注冻结 tag、写入 `miles/<slug>/RECORD_<date>.md` 并将 `milestone.yml` 设为 `status: completed`。从不提交、推送、上传或修改正文。
+仅限显式调用（`†`）。为**具名** `deposit` 里程碑执行归档关口 1–8 预检——先查关口 8 工作区干净状态，用 `execs/run.sh` 构建，运行确定性的 `bash execs/scpts/lint.sh --deposit`（覆盖构建/lint、定稿叙事、有证贡献、就绪大纲、零 `drafted`/`unsourced` 论断、`mates/` 完整性、已清权限出版物、已确认委员会、零未关闭要求/任务/承诺、由 `audit_inputs.pl` 与 `cite_check.pl` 验证的关口 5 `inputs_sha256` 审计新鲜度、关口 7 无占位符/正式模式以及 `pdffonts` 全嵌/零 Type 3 字体与 `pdfinfo` 检查），再辅以升级版 `audit_figs.pl`（全图 PDF/字体/Type 3/裁切/重叠/`strays` 硬门控）、可选的 `fig_render.pl pages` 关键页视觉抽检（输出到 `wkdrs/builds/deposit/<slug>/`）与 `degree/requirements.md` 定性核对。任一关口失败即路由修复且不修改手稿；全部通过并获作者明确确认后，在 `wkdrs/builds/deposit/<slug>/` 生成带校验和的工作归档包、可选在 `<source commit>` 上创建本地附注冻结 tag、写入 `miles/<slug>/RECORD_<date>.md` 并将 `milestone.yml` 设为 `status: completed`。从不提交、推送、上传或修改正文。
 
 ### story-flow-status
 
@@ -167,5 +167,5 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
 ## 各处定义在哪
 
 - 共享工作流规范与 § 编号：[writing-workflow-conventions.md](writing-workflow-conventions.md)（英文）—— `§1` 事实源与学位契约、`§3` 记录状态、`§5` 章节命名与学术自然写作契约、`§6` 里程碑与归档关口 1–8、`§7` 授权、语言与 Git 自动提交、`§8` 验证、交接、`story-auto` 与委派/多 Agent 会话、`§9` 技能名册、`§10` 项目记忆、`§11` harness 与多 Agent 适配。
-- 中立 skill 清单、按需加载的英文 `references/*.md` 与零 Python Perl 5 审计器：统一编写于 `.agents/skills/`（Antigravity、Codex 与 Devin 原生加载），再由 `.github/scripts/port.sh` 机械移植到六棵具名 harness 树。
+- 中立 skill 清单、按需加载的英文 `references/*.md` 与七个零 Python 核心 Perl 5 工具（`audit_inputs.pl`、`cite_check.pl`、`check_conservation.pl`、`style_metrics.pl`、`audit_figs.pl`、`fig_render.pl`、`fig_check.pl`）：统一编写于 `.agents/skills/`（Antigravity、Codex 与 Devin 原生加载），再由 `.github/scripts/port.sh` 机械移植到六棵具名 harness 树。
 - 面向用户的总览、快速上手、harness 配置与更新器说明：仓库 [README.zh-CN](../../../README.zh-CN.md)。

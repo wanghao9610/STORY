@@ -84,7 +84,7 @@ STORY/
 │   ├── fronts/                    # Abstract, acknowledgements, declarations
 │   ├── chaps/                     # Numbered chapters: <nn>_<slug>.tex
 │   ├── backs/                     # Appendices and other back matter: <letter>_<slug>.tex
-│   ├── figs/                      # Figure files <owner>_<slug>.tex; figs/srcs/ holds PDFs and editable sources
+│   ├── figs/                      # Figure files <owner>_<slug>.tex; figs/srcs/ holds PDFs & editable sources (.html/.py/...)
 │   ├── tabs/                      # Evidence-backed LaTeX tables: <owner>_<slug>.tex
 │   ├── bibs/                      # reference.bib (created on first use)
 │   └── stys/                      # story.cls, story.sty, story.bst
@@ -103,19 +103,19 @@ STORY/
 │   ├── outline.md                 # Chapter briefs and visual plans
 │   ├── claims.md                  # Claim ledger
 │   ├── notation.md                # Thesis-wide notation
-│   ├── style.md                   # Measurable prose conventions
+│   ├── style.md                   # Measurable prose conventions & ## Visual design system (co-owned)
 │   └── refs/                      # Reading notes and reference index
 ├── miles/                         # Proposal, reviews, examination, defense, deposit
 │   └── <slug>/                    # milestone.yml, feedback/, simulations/, response/, materials/, template/, RECORD_*.md
 ├── tasks/                         # Durable unresolved work and feedback promises
-├── wkdrs/                         # Builds and regenerable reports; gitignored
+├── wkdrs/                         # Builds, regenerable reports, and ephemeral figs_studio/; gitignored
 ├── execs/
 │   ├── run.sh                     # Thesis build entry point
 │   ├── update.sh                  # Sync upstream workflow files; --adopt installs the skeleton
 │   └── scpts/                     # import.sh, lint.sh, fmt.sh, inputs.sh
 ├── docs/                          # Documentation site and workflow guides
 ├── .story/memory/                 # Project memory; local/ is git-ignored
-├── .agents/                       # Neutral skills (+ references/ & 5 Perl auditors), /story, /story-auto, 8-core scripts/ + rekey/refs
+├── .agents/                       # Neutral skills (+ references/ & 7 Perl helpers), /story, /story-auto, 8-core scripts/ + rekey/refs
 ├── .codex/                        # Codex hooks, manifests, and $story / $story-auto plugin
 ├── .claude/ .cursor/ .dsh/        # Harness-specific entry points and hooks
 ├── .kimi-code/ .pi/ .qwen/        # Harness-specific entry points and hooks
@@ -133,7 +133,7 @@ The abbreviated directory names follow STAR and STAGE:
 | `fronts/` | Front matter | Abstract, acknowledgements, declarations, and other preliminary material |
 | `chaps/` | Chapters | One `<nn>_<slug>.tex` file per thesis chapter, keyed in outline order |
 | `backs/` | Back matter | Appendices and other material after the main chapters, `<letter>_<slug>.tex` |
-| `figs/` | Figures | Figure files `<owner>_<slug>.tex`, with rendered graphics and editable sources (PDF, PPTX, …) under `srcs/` |
+| `figs/` | Figures | Figure files `<owner>_<slug>.tex`, with rendered graphics and editable sources (PDF, HTML/SVG, `.py`, PPTX, …) under `srcs/` |
 | `tabs/` | Tables | Evidence-backed tables `<owner>_<slug>.tex` |
 | `bibs/` | Bibliographies | The thesis bibliography |
 | `stys/` | Styles | Reusable class, package, and bibliography style |
@@ -156,7 +156,7 @@ The template separates reusable typesetting from author-owned content and instit
 | --- | --- | --- |
 | Thesis entry point | `manus/main.tex` or `manus/main-zh.tex` | Front/chapter/back order, thesis-wide macros, bibliography activation |
 | The look | `manus/stys/story.cls` | Book layout, page geometry, title page, headings, localization, hyperlinks, citations |
-| The authoring layer | `manus/stys/story.sty` | `\todo`, reference helpers, table columns, and writing macros used by chapters and tables |
+| The authoring layer | `manus/stys/story.sty` | `\todo`, reference helpers, guarded table macros (`\tablestyle`, `Light*` tints), and writing macros used by chapters and tables |
 | Bibliography style | `manus/stys/story.bst` | How bibliography entries are typeset |
 | Degree facts | `degree/profile.tex` | Degree level, thesis language, official title-page fields, confirmed page limit |
 
@@ -254,9 +254,15 @@ STORY_HARNESSES=all
 # Workflow interaction and Markdown/reply language.
 INVOLVE=medium
 STORY_LANG=
+
+# Optional headless Chrome binary and custom figure font folder (.ttf/.otf).
+CHROME=
+FIG_FONTS_DIR=
 ```
 
 `.env` is ignored by Git:
+
+- **`CHROME` and `FIG_FONTS_DIR`:** Optional overrides for `story-figs-designer`'s `fig_render.pl` (`CHROME` overrides Chrome/Chromium auto-detection for HTML/SVG vector PDF rendering and contact sheets; `FIG_FONTS_DIR` supplies custom `.ttf`/`.otf` fonts injected via pure-Perl `@font-face` without placing a `fonts/` directory inside `manus/figs/srcs/`).
 
 - **`STORY_MAIN` and `LATEX_ENGINE`:** `STORY_MAIN` selects the default entry point for build and lint (`--main` overrides it for one command). Leaving `LATEX_ENGINE` empty honors the entry point's `% !TeX program` line (and when `--main` selects a non-default entry such as a defense deck, that file's `% !TeX program` takes precedence over `.env` `LATEX_ENGINE`; `--engine` overrides both).
 - **`INVOLVE=low|medium|high`:** Controls how much unresolved judgment a skill asks about within authorization you already gave (`low` takes the recommended safe option and states it; `medium` asks as documented; `high` asks each consequential choice individually). Existing approval stays valid for its scope, and status, audit, or review requests never start a writing skill afterward. No level skips a confirmation point ([conventions §7](docs/mds/story-workflow/writing-workflow-conventions.md#7-interaction-language-and-provenance)) or an `AGENTS.md` §1 ask-first choice (thesis-wide argument, chapter boundaries, attribution, publication reuse, or a degree requirement).
@@ -339,8 +345,8 @@ After every skill finishes, its report closes with exactly one `Next action:` ha
 | `story-syns-coach` † | The thesis problem, central argument, questions, research arc, or contributions need confirmation | `notes/story.md`, `contributions.md`, `publications.md`, `claims.md` |
 | `story-outl-planner` † | The confirmed thesis story must become a chapter architecture | `notes/outline.md` with chapter briefs, `notation.md`, scaffolds for chapters that have no file |
 | `story-chap-drafter` | One chapter, or one front- or back-matter file, needs evidence-bound drafting or revision in the author's scholarly voice; `trace` adds missing source anchors without redrafting | One `manus/chaps/`, `manus/fronts/`, or `manus/backs/` file and synchronized ledgers |
-| `story-tabs-builder` | One result, comparison, mapping, or synthesis table is needed | One `manus/tabs/<owner>_<slug>.tex` file with a source anchor on every row that carries a number or comparison |
-| `story-figs-designer` | One conceptual, method, result, or synthesis figure is needed | Figure file `manus/figs/<owner>_<slug>.tex` plus its rendered graphic and editable sources under `manus/figs/srcs/` |
+| `story-tabs-builder` | One result, comparison, mapping, or synthesis table is needed | One `manus/tabs/<owner>_<slug>.tex` file (`references/table-design.md`, `degree/requirements.md` precedence, `% src:` per quantitative row, optional `fig_render.pl table` preview) |
+| `story-figs-designer` | A visual system (`plan`) or traceable figure (`explore`/`refine`/`proof`/`harmonize`) is needed | `manus/figs/<owner>_<slug>.tex`, editable sources (`.html`/`.py`/TikZ/…) + `.map.md` under `figs/srcs/`, `notes/style.md` `## Visual`, `fig_render.pl`/`fig_check.pl`/`audit_figs.pl` |
 | `story-refs-curator` | A source must be added, verified, read, deduplicated, or positioned | Bibliography entries and `notes/refs/` reading notes |
 | `story-copy-editor` | Authorial voice, formulaic prose, terminology, transitions, repetition, or notation need polishing in one chapter, one front- or back-matter file, or the whole thesis (`full`) | Manuscript edits, report, advisory `tasks/prose.md`, or `notes/style.md` |
 | `story-clms-auditor` | Numbers, comparisons, and degree-contribution claims need traceability checks, or a number looks wrong | Claim and contribution statuses, a regenerable report, lines in `tasks/audits.md` |
@@ -366,12 +372,12 @@ The common path is:
 3. **Shape the thesis** — `story-syns-coach` turns the research history into one degree-level problem, central argument, research arc, questions, contributions, publication/reuse map, and proposed claims.
 4. **Plan the chapters** — once the author finalizes the story, `story-outl-planner` maps every chapter, drafted ones included, to its purpose, questions, contributions, claims, evidence, visuals, dependencies, and exit condition.
 5. **Build the literature base** — `story-refs-curator` verifies bibliographic identity, reads claim-bearing sources, and creates checkable notes under `notes/refs/`.
-6. **Draft one chapter at a time** — `story-chap-drafter` writes from the confirmed brief and evidence; `story-tabs-builder` and `story-figs-designer` create traceable visuals. Claim, notation, and outline records change in the same edit.
+6. **Draft one chapter at a time** — `story-chap-drafter` writes from the confirmed brief and evidence; `story-tabs-builder` (with `references/table-design.md` and `degree/requirements.md` precedence) and `story-figs-designer` (with `plan` → `notes/style.md` `## Visual`, portable HTML/SVG or Matplotlib `plot-kit.md`, optional `explore`/`refine`/`proof`/`harmonize` studio in `wkdrs/figs_studio/`, and `fig_check.pl` PDF/font/overlap/`strays` gating) create traceable visuals. Claim, notation, and outline records change in the same edit.
 7. **Polish without moving the facts** — `story-copy-editor` removes clustered formulaic prose and harmonizes terminology, authorial voice, transitions, and cross-chapter synthesis while proving protected-content conservation with `check_conservation.pl` and measuring EN/ZH style dials and `Never`/notation compliance via `style_metrics.pl`.
 8. **Audit** — `story-clms-auditor` traces numbers and contribution claims; `story-cite-auditor` checks citation keys, bib hygiene, and literature assertions (`cite_check.pl scan` + `.agents/scripts/refs.sh --scan`). Failures become open lines in `tasks/audits.md` (ticked only by their owning auditor on a passing rerun), and whole-thesis audit freshness binds deterministically to `inputs_sha256` snapshots (`audit_inputs.pl` / `cite_check.pl` over `wkdrs/reports/{CLAIMS,CITES}_*.md`).
 9. **Examine and revise** — `story-exam-reviewer` simulates the applicable degree-level examination; received feedback remains immutable under `feedback/`; `story-revs-resolver` maintains the working point ledger `response/ledger.md` (`R001`+) and formal `response/reply_<date>.md`, records an official outcome, and asks before opening a correction milestone.
-10. **Prepare the defense** — when the confirmed program requires it, `story-defn-builder` creates the narrative, question bank, and editable deck from verified claims and confirmed timing and format rules.
-11. **Pack and freeze the deposit** — `story-depo-packer` preflights every deterministic gate with `bash execs/scpts/lint.sh --deposit` (including Gate 5 `inputs_sha256` checks via `audit_inputs.pl` and `cite_check.pl`) plus `audit_figs.pl` and the qualitative checks of [§6 of the conventions (Deposit gates)](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates), before producing the local bundle and a checksummed RECORD. It never commits, uploads, or submits on the author's behalf, and tags the recorded commit only when you confirm.
+10. **Prepare the defense** — when the confirmed program requires it, `story-defn-builder` creates the narrative, question bank, and editable deck from verified claims and confirmed timing and format rules, verifying redrawn presentation figures with `fig_check.pl --floor 14 --sources` and visual pacing with `fig_render.pl pages`.
+11. **Pack and freeze the deposit** — `story-depo-packer` preflights every deterministic gate with `bash execs/scpts/lint.sh --deposit` (including Gate 5 `inputs_sha256` checks via `audit_inputs.pl` and `cite_check.pl` and Gate 1 embedded/zero-Type 3 `pdffonts` checks) plus upgraded `audit_figs.pl` (hard figure PDF/font/overlap/`strays` gate), optional `fig_render.pl pages` spot-checks, and the qualitative checks of [§6 of the conventions (Deposit gates)](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates), before producing the local bundle and a checksummed RECORD. It never commits, uploads, or submits on the author's behalf, and tags the recorded commit only when you confirm.
 
 `story-flow-status` can be run at any point. Its collector (`scan.sh`, compact by default with `--verbose` for raw dumps) reports the degree profile, evidence integrity (`ok`, `tampered`, `missing`, `unregistered`), ledger status counts, citation/reading-note coverage, whole-thesis claims and citations `inputs_sha256` freshness (`audit_inputs.pl` and `cite_check.pl`), committee confirmation, active milestone and `response/ledger.md` dispositions, blocking vs advisory tasks, visible `\todo` count, build freshness, and full `lint.sh --no-build` diagnostics, then recommends exactly one next action.
 
@@ -513,7 +519,7 @@ An instance can sync later STORY workflow releases without changing its manuscri
 bash execs/update.sh
 ```
 
-The updater manages shared agent instructions, neutral skills (with their `references/` and zero-Python Perl 5 auditors), `.agents/scripts/` (the 8-script hook core, `rekey.sh`, `refs.sh`), the `/story` router and `/story-auto` procedure, selected harness entry trees, Pi extensions/agents, hooks, Codex manifests, router packages, workflow conventions, and every script under `execs/`. It preserves matching symlinks without churn and re-execs itself automatically in one run whenever `execs/update.sh` itself changes upstream. Harness registration files, project configs, and the four writing root configs (`latexmkrc`, `.latexindent.yaml`, `.editorconfig`, `.vscode/settings.json`) are installed when missing on both ordinary updates and `--adopt`, kept on ordinary updates, and overwritten only when `--force` is supplied; both `--diff` and updates inspect kept configs via structural JSON AST checks (`.agents/scripts/json.sh`) and report missing hooks, outdated paths/matchers (such as `.codex/hooks.json` `SessionStart` matchers or `.devin/hooks.v1.json` `UserPromptSubmit`), or missing allow rules. `.gitignore`, `.env.example`, `degree/`, and `manus/` are installed solely via `--adopt` when absent and never overwritten on updates; instance-owned thesis state stays outside the update set.
+The updater manages shared agent instructions, neutral skills (with their `references/` and seven zero-Python core Perl 5 helpers), `.agents/scripts/` (the 8-script hook core, `rekey.sh`, `refs.sh`), the `/story` router and `/story-auto` procedure, selected harness entry trees, Pi extensions/agents, hooks, Codex manifests, router packages, workflow conventions, and every script under `execs/`. It preserves matching symlinks without churn and re-execs itself automatically in one run whenever `execs/update.sh` itself changes upstream. Harness registration files, project configs, and the four writing root configs (`latexmkrc`, `.latexindent.yaml`, `.editorconfig`, `.vscode/settings.json`) are installed when missing on both ordinary updates and `--adopt`, kept on ordinary updates, and overwritten only when `--force` is supplied; both `--diff` and updates inspect kept configs via structural JSON AST checks (`.agents/scripts/json.sh`) and report missing hooks, outdated paths/matchers (such as `.codex/hooks.json` `SessionStart` matchers or `.devin/hooks.v1.json` `UserPromptSubmit`), or missing allow rules. `.gitignore`, `.env.example`, `degree/`, and `manus/` are installed solely via `--adopt` when absent and never overwritten on updates; instance-owned thesis state stays outside the update set.
 
 The general forms are:
 
@@ -576,11 +582,12 @@ The skeleton is meant to carry the thesis's provenance and decisions, not dictat
 
 ## Requirements
 
-- Git 2.25+, Bash 3.2+, and system core Perl 5 (standard modules only; zero CPAN and zero Python dependencies for the five deterministic skill auditors)
+- Git 2.25+, Bash 3.2+, and system core Perl 5 (standard modules only; zero CPAN and zero Python dependencies for the seven deterministic skill helpers: `audit_inputs.pl`, `cite_check.pl`, `check_conservation.pl`, `style_metrics.pl`, `audit_figs.pl`, `fig_render.pl`, `fig_check.pl`)
 - A reasonably complete TeX Live or MacTeX installation with `latexmk`
 - `latexindent` for manuscript formatting
 - CTeX plus XeLaTeX or LuaLaTeX for the Simplified Chinese template and for a Chinese abstract under the `cjk` option
-- `pdfinfo` for page counts: `run.sh` reports one only with it, and lint otherwise reads the build log and warns when neither gives a count
+- Poppler CLI tools (`pdfinfo`, `pdffonts`, `pdftotext`, `pdftoppm`) for page counts, deposit font/Type 3 checks, `fig_check.pl` PDF/overlap/`strays` verification, and 3× PNG previews (absent Poppler degrades cleanly with explicit notes)
+- Optional headless Chrome or Chromium (`CHROME=` in `.env`) for `fig_render.pl html`, `grid`, and `pages` vector rendering and contact sheets
 - `texcount` for optional word counts
 - `curl` for adoption and upstream updates
 - `shasum` or `sha256sum` for evidence fingerprints

@@ -1,6 +1,6 @@
 ---
 description: "Build one traceable thesis figure"
-argument-hint: "[FIGURE | new] [DESCRIPTION] [involve=low]"
+argument-hint: "[FIGURE | new | plan | explore FIGURE | refine FIGURE | proof FIGURE | harmonize FIGURE] [DESCRIPTION] [involve=low]"
 ---
 
 Read `.pi/skills/story-figs-designer/SKILL.md` in full and follow it as this run's instructions.

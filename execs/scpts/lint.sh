@@ -1769,20 +1769,41 @@ if [[ "${DEPOSIT}" == true ]]; then
     # PDF font embedding & metadata checks (when tools are installed).
     if [[ "${BUILD_USABLE}" == true && -f "${PDF_FILE}" ]]; then
         if command -v pdffonts >/dev/null 2>&1; then
-            unembedded="$({ LC_ALL=C pdffonts "${PDF_FILE}" 2>/dev/null || true; } | LC_ALL=C awk '
+            font_counts="$({ LC_ALL=C pdffonts "${PDF_FILE}" 2>/dev/null || true; } | LC_ALL=C awk '
                 NR <= 2 { next }
                 NF >= 5 {
                     # Columns: name type encoding emb sub uni object ID
-                    # Font name can have spaces only rarely, so inspect from right: $(NF-4) is emb.
-                    emb = $(NF - 4)
-                    if (emb == "no") bad++
+                    # Locate emb/sub/uni (yes|no) triplet from the right so long or spaced font names stay safe.
+                    emb_idx = 0
+                    if (NF >= 5 && ($(NF - 4) == "yes" || $(NF - 4) == "no") && ($(NF - 3) == "yes" || $(NF - 3) == "no") && ($(NF - 2) == "yes" || $(NF - 2) == "no")) {
+                        emb_idx = NF - 4
+                    } else if (NF >= 4 && ($(NF - 3) == "yes" || $(NF - 3) == "no") && ($(NF - 2) == "yes" || $(NF - 2) == "no") && ($(NF - 1) == "yes" || $(NF - 1) == "no")) {
+                        emb_idx = NF - 3
+                    }
+                    if (emb_idx > 0) {
+                        if ($(emb_idx) == "no") unemb++
+                        # Standard layout before emb: ... <type> <encoding> <emb>
+                        # Detect "Type 3" (2 tokens) or "Type3" (1 token) right before encoding.
+                        if ((emb_idx >= 4 && $(emb_idx - 3) == "Type" && $(emb_idx - 2) == "3") || (emb_idx >= 3 && $(emb_idx - 2) == "Type3")) {
+                            type3++
+                        }
+                    } else {
+                        emb = $(NF - 4)
+                        if (emb == "no") unemb++
+                    }
                 }
-                END { print bad + 0 }
+                END { printf "%d %d\n", unemb + 0, type3 + 0 }
             ')"
+            read -r unembedded type3_fonts <<< "${font_counts:-0 0}"
             if (( ${unembedded:-0} > 0 )); then
                 warn "Deposit PDF check: ${unembedded} font(s) in ${PDF_FILE} are not embedded (inspect with pdffonts)."
             else
                 log 'Deposit PDF check: all fonts embedded (pdffonts).'
+            fi
+            if (( ${type3_fonts:-0} > 0 )); then
+                deposit_or_warn "Deposit Gate 1: ${type3_fonts} Type 3 font(s) detected in ${PDF_FILE} (inspect with pdffonts; replace Type 3/bitmap glyphs before deposit)."
+            else
+                log 'Deposit PDF check: no Type 3 fonts (pdffonts).'
             fi
         fi
         if command -v pdfinfo >/dev/null 2>&1; then

@@ -780,9 +780,24 @@ for ref_file in \
     .agents/skills/story-refs-curator/references/venue-tiers.md \
     .agents/skills/story-refs-curator/references/source-policy.md \
     .agents/skills/story-refs-curator/references/refs-index-template.md \
-    .agents/skills/story-copy-editor/references/style-profile.md; do
+    .agents/skills/story-copy-editor/references/style-profile.md \
+    .agents/skills/story-figs-designer/references/visual-standards.md \
+    .agents/skills/story-figs-designer/references/html-svg-pipeline.md \
+    .agents/skills/story-figs-designer/references/plot-kit.md \
+    .agents/skills/story-figs-designer/references/studio-workflow.md \
+    .agents/skills/story-tabs-builder/references/table-design.md; do
     [[ -f "${ref_file}" ]] || { fail "missing shared English reference: ${ref_file}"; deployment_errors=1; }
 done
+for fig_ref in visual-standards.md html-svg-pipeline.md plot-kit.md studio-workflow.md; do
+    grep -qF "references/${fig_ref}" .agents/skills/story-figs-designer/SKILL.md || {
+        fail ".agents/skills/story-figs-designer/SKILL.md does not point to references/${fig_ref}"
+        deployment_errors=1
+    }
+done
+grep -qF 'references/table-design.md' .agents/skills/story-tabs-builder/SKILL.md || {
+    fail '.agents/skills/story-tabs-builder/SKILL.md does not point to references/table-design.md'
+    deployment_errors=1
+}
 while IFS= read -r ref_path; do
     [[ -n "${ref_path}" ]] || continue
     ref_base="$(basename -- "${ref_path}")"
@@ -1422,8 +1437,10 @@ for pl_script in \
     .agents/skills/story-cite-auditor/scripts/cite_check.pl \
     .agents/skills/story-copy-editor/scripts/check_conservation.pl \
     .agents/skills/story-copy-editor/scripts/style_metrics.pl \
-    .agents/skills/story-figs-designer/scripts/audit_figs.pl; do
-    [[ -x "${pl_script}" ]] || { fail "missing or non-executable auditor: ${pl_script}"; script_errors=1; continue; }
+    .agents/skills/story-figs-designer/scripts/audit_figs.pl \
+    .agents/skills/story-figs-designer/scripts/fig_render.pl \
+    .agents/skills/story-figs-designer/scripts/fig_check.pl; do
+    [[ -x "${pl_script}" ]] || { fail "missing or non-executable Perl helper: ${pl_script}"; script_errors=1; continue; }
     perl -c "${pl_script}" >/dev/null 2>&1 || { fail "perl syntax: ${pl_script}"; script_errors=1; }
 done
 while IFS= read -r pl_test; do

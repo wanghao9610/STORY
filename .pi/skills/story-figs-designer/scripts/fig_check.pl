@@ -1,0 +1,1 @@
+../../../../.agents/skills/story-figs-designer/scripts/fig_check.pl

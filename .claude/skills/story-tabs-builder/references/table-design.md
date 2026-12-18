@@ -1,0 +1,1 @@
+../../../../.agents/skills/story-tabs-builder/references/table-design.md

@@ -1,0 +1,1 @@
+../../../../.agents/skills/story-figs-designer/references/visual-standards.md

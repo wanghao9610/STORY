@@ -28,6 +28,9 @@ my $CITE_CHECK    = "$ROOT/.agents/skills/story-cite-auditor/scripts/cite_check.
 my $CONSERVATION  = "$ROOT/.agents/skills/story-copy-editor/scripts/check_conservation.pl";
 my $STYLE_METRICS = "$ROOT/.agents/skills/story-copy-editor/scripts/style_metrics.pl";
 my $AUDIT_FIGS    = "$ROOT/.agents/skills/story-figs-designer/scripts/audit_figs.pl";
+my $FIG_CHECK     = "$ROOT/.agents/skills/story-figs-designer/scripts/fig_check.pl";
+my $FIG_RENDER    = "$ROOT/.agents/skills/story-figs-designer/scripts/fig_render.pl";
+my $LINT_SH       = "$ROOT/execs/scpts/lint.sh";
 my $PERL_BIN      = File::Spec->file_name_is_absolute($^X) ? $^X : (which_exe($^X) // '/usr/bin/perl');
 
 my @CLEANUP_DIRS;
@@ -246,6 +249,97 @@ sub fx_make_stub_bin {
     write_text($stub, "#!/usr/bin/env bash\n$body");
     chmod 0755, $stub;
     return $bindir;
+}
+
+sub fx_install_poppler_stubs {
+    my ($fx, %opt) = @_;
+    my $pages    = $opt{pages}    // 1;
+    my $width    = $opt{width}    // 412.0;
+    my $height   = $opt{height}   // 240.0;
+    my $fonts    = $opt{fonts}    // "AAAAAA+RobotoSerif                   CID TrueType      Identity-H       yes yes yes      4  0\n";
+    my $bbox_xml = $opt{bbox_xml} // <<'XML';
+<!DOCTYPE html><html><body><doc>
+  <page width="412.000000" height="240.000000">
+    <flow><block><line>
+      <word xMin="20.0" yMin="20.0" xMax="60.0" yMax="30.5">Ours</word>
+      <word xMin="66.0" yMin="20.0" xMax="92.0" yMax="30.5">54.6</word>
+    </line></block></flow>
+  </page>
+</doc></body></html>
+XML
+    my $bindir = fx_make_stub_bin($fx, 'pdfinfo', <<"SH");
+cat <<'EOF'
+Pages:          $pages
+Page size:      $width x $height pts
+Page rot:       0
+EOF
+SH
+    fx_make_stub_bin($fx, 'pdffonts', <<"SH");
+cat <<'EOF'
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+$fonts
+EOF
+SH
+    fx_make_stub_bin($fx, 'pdftotext', <<"SH");
+cat <<'EOF'
+$bbox_xml
+EOF
+SH
+    return $bindir;
+}
+
+sub make_minimal_png {
+    my ($w, $h) = @_;
+    return "\x89PNG\r\n\x1a\n" . pack('N a4 N N C5 N', 13, 'IHDR', $w, $h, 8, 2, 0, 0, 0, 0);
+}
+
+sub make_minimal_sfnt_ttf {
+    my (%opt) = @_;
+    my $weight       = $opt{weight}       // 400;
+    my $fs_selection = $opt{fs_selection} // 0;
+    my $italic_angle = $opt{italic_angle} // 0;
+    my $records      = $opt{names}        // [
+        [ 3, 1, 0x0409, 1,  encode('UTF-16BE', 'FallbackFam') ],
+        [ 3, 1, 0x0409, 16, encode('UTF-16BE', 'PreferredFam') ],
+    ];
+
+    # Build 'name' table
+    my $str_pool = '';
+    my $rec_bin  = '';
+    for my $r (@$records) {
+        my ($plat, $enc, $lang, $nid, $raw) = @$r;
+        my $soff = length($str_pool);
+        $str_pool .= $raw;
+        $rec_bin  .= pack('n n n n n n', $plat, $enc, $lang, $nid, length($raw), $soff);
+    }
+    my $str_offset = 6 + length($rec_bin);
+    my $name_tbl   = pack('n n n', 0, scalar(@$records), $str_offset) . $rec_bin . $str_pool;
+
+    # Build 'OS/2' table (64 bytes minimum: version, xAvgCharWidth, usWeightClass at offset 4, fsSelection at offset 62)
+    my $os2_tbl = pack('n n n', 4, 500, $weight) . ("\x00" x 56) . pack('n', $fs_selection);
+
+    # Build 'post' table (32 bytes: version + italicAngle at offset 4)
+    my $post_tbl = pack('N N', 0x00020000, $italic_angle) . ("\x00" x 24);
+
+    my @tbls = (
+        [ 'OS/2', $os2_tbl  ],
+        [ 'name', $name_tbl ],
+        [ 'post', $post_tbl ],
+    );
+    my $num_t   = scalar @tbls;
+    my $header  = "\x00\x01\x00\x00" . pack('n n n n', $num_t, 32, 1, 16);
+    my $dir_len = 12 + 16 * $num_t;
+    my $dir_bin = '';
+    my $body    = '';
+    for my $t (@tbls) {
+        my ($tag, $data) = @$t;
+        my $off = $dir_len + length($body);
+        $dir_bin .= pack('a4 N N N', $tag, 0, $off, length($data));
+        my $pad = (4 - (length($data) % 4)) % 4;
+        $body .= $data . ("\x00" x $pad);
+    }
+    return $header . $dir_bin . $body;
 }
 
 # =====================================================================
@@ -978,6 +1072,8 @@ TEX
 # =====================================================================
 sub seed_clean_story_figs_2digit {
     my ($fx) = @_;
+    my $bindir = fx_install_poppler_stubs($fx);
+    $fx->{env}{PATH} = "$bindir:" . ($fx->{env}{PATH} // '');
     my $ev      = fx_write($fx, 'mates/exp/results.md', "# Results\nmIoU: 54.6\n");
     my $ev_sha  = sha256_hex(read_bytes($ev));
     my $imp_fig = fx_write_bytes($fx, 'mates/exp/ext_plot.pdf', "%PDF-1.4 ext\n");
@@ -1066,6 +1162,15 @@ sub figs_test_clean_2digit_appendix_and_root_option {
 
 sub figs_test_clean_1digit_chapters_and_width_mismatch {
     my $fx = new_fx();
+    my $bindir = fx_install_poppler_stubs($fx, bbox_xml => <<'XML');
+<!DOCTYPE html><html><body><doc>
+  <page width="412.0" height="240.0"><flow><block><line>
+    <word xMin="20.0" yMin="20.0" xMax="60.0" yMax="30.5">Overview</word>
+    <word xMin="66.0" yMin="20.0" xMax="76.0" yMax="30.5">1</word>
+  </line></block></flow></page>
+</doc></body></html>
+XML
+    $fx->{env}{PATH} = "$bindir:" . ($fx->{env}{PATH} // '');
     my $ev     = fx_write($fx, 'mates/exp/r.md', "val: 1\n");
     my $ev_sha = sha256_hex(read_bytes($ev));
     fx_write($fx, 'mates/MANIFEST.md', "# Manifest\n\n## exp/r.md\n- sha256: $ev_sha\n");
@@ -1195,6 +1300,636 @@ sub figs_test_inactive_rows_and_fifo_escaping_symlink_fail_fast {
 }
 
 # =====================================================================
+# 6. FigCheckTests (story-figs-designer/scripts/fig_check.pl)
+# =====================================================================
+sub figcheck_test_clean_and_graded_warnings {
+    my $fx  = new_fx();
+    my $pdf = fx_write_bytes($fx, 'manus/figs/srcs/03_arch.pdf', "%PDF-1.4 clean\n");
+    my $src = fx_write($fx, 'mates/exp/res.md', "mIoU: 54.58\nRecall: 0.9421\n");
+
+    # Clean PDF with rounded 54.6, x100 percentage 94.2%, small int 3, identifier ResNet50, halo text
+    my $bindir = fx_install_poppler_stubs($fx, width => 412.0, height => 240.0, bbox_xml => <<'XML');
+<!DOCTYPE html><html><body><doc>
+  <page width="412.0" height="240.0">
+    <flow><block>
+      <line>
+        <word xMin="20.0" yMin="20.0" xMax="80.0" yMax="30.2">ResNet50</word>
+        <word xMin="86.0" yMin="20.0" xMax="120.0" yMax="30.2">54.6</word>
+        <word xMin="126.0" yMin="20.0" xMax="165.0" yMax="30.2">94.2%</word>
+        <word xMin="172.0" yMin="20.0" xMax="180.0" yMax="30.2">3</word>
+        <word xMin="186.0" yMin="20.0" xMax="220.0" yMax="30.2">2026</word>
+      </line>
+      <line><word xMin="20.0" yMin="60.0" xMax="90.0" yMax="71.0">HaloLabel</word></line>
+      <line><word xMin="20.0" yMin="60.0" xMax="90.0" yMax="71.0">HaloLabel</word></line>
+    </block></flow>
+  </page>
+</doc></body></html>
+XML
+    my %env = (%{ $fx->{env} }, PATH => "$bindir:" . ($fx->{env}{PATH} // ''));
+    my $ok = fx_run_pl($fx, $FIG_CHECK, [$pdf, '--width', '412', '--sources', $src, '--allow-numbers', '2026'], env => \%env);
+    assert_num_eq($ok->{rc}, 0, $ok->{stdout} . $ok->{stderr});
+    assert_in('0 error(s), 0 warning(s), 0 degraded', $ok->{stdout});
+
+    # Near-floor type (8.2 pt for 9.0 floor), mild width drift (417 vs 412), and crowded touch (0.5 pt^2) -> WARN exit 0
+    my $b_warn = fx_install_poppler_stubs($fx, width => 417.0, height => 240.0, bbox_xml => <<'XML');
+<!DOCTYPE html><html><body><doc>
+  <page width="417.0" height="240.0">
+    <flow><block>
+      <line><word xMin="20.0" yMin="20.0" xMax="60.0" yMax="28.2">SmallNote</word></line>
+      <line><word xMin="20.0" yMin="50.0" xMax="60.0" yMax="60.0">TopWord</word></line>
+      <line><word xMin="58.9" yMin="55.0" xMax="98.9" yMax="65.0">BotWord</word></line>
+    </block></flow>
+  </page>
+</doc></body></html>
+XML
+    my %env_w = (%{ $fx->{env} }, PATH => "$b_warn:" . ($fx->{env}{PATH} // ''));
+    my $rw = fx_run_pl($fx, $FIG_CHECK, [$pdf, '--width', '412'], env => \%env_w);
+    assert_num_eq($rw->{rc}, 0, $rw->{stdout} . $rw->{stderr});
+    assert_in('WARN  [pdf-width-drift]', $rw->{stdout});
+    assert_in('WARN  [pdf-type-small]', $rw->{stdout});
+    assert_in('WARN  [pdf-text-crowded]', $rw->{stdout});
+    assert_in('0 error(s)', $rw->{stdout});
+
+    # Defense slide floor override (--floor 14) turns 10pt text into hard [pdf-type-tiny]
+    my $r_def = fx_run_pl($fx, $FIG_CHECK, [$pdf, '--floor', '14'], env => \%env_w);
+    assert_num_eq($r_def->{rc}, 2, $r_def->{stdout} . $r_def->{stderr});
+    assert_in('ERROR [pdf-type-tiny]', $r_def->{stdout});
+}
+
+sub figcheck_test_all_hard_findings_and_strays {
+    my $fx  = new_fx();
+    my $pdf = fx_write_bytes($fx, 'manus/figs/srcs/03_bad.pdf', "%PDF-1.4 bad\n");
+    my $src = fx_write($fx, 'mates/exp/res.md', "mIoU: 54.6\n");
+
+    my $fonts = join("\n",
+        "Times-Roman                          Type 1            Standard         no  no  no      12  0",
+        "BAAAAA+VeryLongCustomFontNameExceeding36Cols Type 3    Custom           yes yes yes      6  0",
+        "[none]                               Type 3            Custom           yes no  no       9  0",
+    );
+    my $bindir = fx_install_poppler_stubs($fx, pages => 2, width => 250.0, height => 120.0, fonts => $fonts, bbox_xml => <<'XML');
+<!DOCTYPE html><html><body><doc>
+  <page width="250.0" height="120.0">
+    <flow><block>
+      <line><word xMin="20.0" yMin="20.0" xMax="60.0" yMax="25.5">TinyText</word></line>
+      <line><word xMin="230.0" yMin="30.0" xMax="260.0" yMax="41.0">ClippedEdge</word></line>
+      <line><word xMin="20.0" yMin="50.0" xMax="90.0" yMax="61.0">AlphaOne</word></line>
+      <line><word xMin="30.0" yMin="52.0" xMax="100.0" yMax="63.0">BetaTwo</word></line>
+      <line><word xMin="20.0" yMin="80.0" xMax="120.0" yMax="91.0">准确率99.1%</word></line>
+      <line><word xMin="130.0" yMin="80.0" xMax="165.0" yMax="91.0">420</word></line>
+    </block></flow>
+  </page>
+</doc></body></html>
+XML
+    my %env = (%{ $fx->{env} }, PATH => "$bindir:" . ($fx->{env}{PATH} // ''));
+    my $res = fx_run_pl($fx, $FIG_CHECK, [$pdf, '--width', '412', '--sources', $src], env => \%env);
+    assert_num_eq($res->{rc}, 2, $res->{stdout} . $res->{stderr});
+    for my $tag (
+        'ERROR [pdf-page-count]',
+        'ERROR [pdf-width-severe]',
+        'ERROR [pdf-font-unembedded]',
+        'ERROR [pdf-font-type3]',
+        'ERROR [pdf-type-tiny]',
+        'ERROR [pdf-text-clipped]',
+        'ERROR [pdf-text-overlap]',
+        'ERROR [stray-number]',
+    ) {
+        assert_in($tag, $res->{stdout}, "missing $tag");
+    }
+    assert_in('99.1', $res->{stdout});
+    assert_in('420',  $res->{stdout});
+
+    # --no-strays suppresses [stray-number] while keeping print errors
+    my $r_ns = fx_run_pl($fx, $FIG_CHECK, [$pdf, '--sources', $src, '--no-strays'], env => \%env);
+    assert_num_eq($r_ns->{rc}, 2, $r_ns->{stdout} . $r_ns->{stderr});
+    assert_not_in('[stray-number]', $r_ns->{stdout});
+    assert_in('[pdf-font-type3]', $r_ns->{stdout});
+}
+
+sub figcheck_test_degraded_missing_poppler_zero_words_and_fifo {
+    my $fx  = new_fx();
+    my $pdf = fx_write_bytes($fx, 'manus/figs/srcs/03_deg.pdf', "%PDF-1.4 deg\n");
+
+    # Empty PATH (no Poppler tools) -> exit 0 with explicit DEGRADED notes
+    my %env_empty = (%{ $fx->{env} }, PATH => "$fx->{base}/emptybin");
+    make_path("$fx->{base}/emptybin");
+    my $r_deg = fx_run_pl($fx, $FIG_CHECK, [$pdf], env => \%env_empty);
+    assert_num_eq($r_deg->{rc}, 0, $r_deg->{stdout} . $r_deg->{stderr});
+    assert_in('DEGRADED pdfinfo not installed',   $r_deg->{stdout});
+    assert_in('DEGRADED pdffonts not installed',  $r_deg->{stdout});
+    assert_in('DEGRADED pdftotext not installed', $r_deg->{stdout});
+
+    # 0 extracted words -> exit 0 with DEGRADED note
+    my $b_zero = fx_install_poppler_stubs($fx, bbox_xml => '<html><body><doc><page width="412" height="240"></page></doc></body></html>');
+    my %env_z  = (%{ $fx->{env} }, PATH => "$b_zero:" . ($fx->{env}{PATH} // ''));
+    my $r_zero = fx_run_pl($fx, $FIG_CHECK, [$pdf], env => \%env_z);
+    assert_num_eq($r_zero->{rc}, 0, $r_zero->{stdout} . $r_zero->{stderr});
+    assert_in('DEGRADED pdftotext extracted 0 words', $r_zero->{stdout});
+
+    # FIFO fail-fast -> exit 1
+    my $fifo = "$fx->{thesis}/manus/figs/srcs/03_fifo.pdf";
+    make_path(dirname($fifo));
+    mkfifo($fifo, 0600) or die "mkfifo: $!\n";
+    my $r_fifo = fx_run_pl($fx, $FIG_CHECK, [$fifo], timeout => 10);
+    assert_num_eq($r_fifo->{rc}, 1, $r_fifo->{stdout} . $r_fifo->{stderr});
+    unlink $fifo;
+}
+
+# =====================================================================
+# 7. FigRenderTests (story-figs-designer/scripts/fig_render.pl)
+# =====================================================================
+sub figrender_test_sfnt_font_injection_html_cleanup_and_render_yml {
+    my $fx = new_fx();
+    my $font_dir = "$fx->{thesis}/mates/manual/fonts";
+    make_path($font_dir);
+
+    # Synthesize two minimal valid SFNT TTF binaries: UTF-16BE Bold Italic (ID 16) + MacRoman Normal (ID 1)
+    write_bytes("$font_dir/MockSerif-BoldItalic.ttf", make_minimal_sfnt_ttf(
+        weight       => 700,
+        fs_selection => 1,
+        names        => [
+            [ 3, 1, 0x0409, 1,  encode('UTF-16BE', 'MockSerifBase') ],
+            [ 3, 1, 0x0409, 16, encode('UTF-16BE', 'Mock Serif') ],
+        ],
+    ));
+    write_bytes("$font_dir/MacSans-Regular.ttf", make_minimal_sfnt_ttf(
+        weight       => 400,
+        fs_selection => 0,
+        names        => [
+            [ 1, 0, 0, 1, 'MacSans' ],
+        ],
+    ));
+
+    my $html = fx_write($fx, 'manus/figs/srcs/03_arch.html',
+        "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><svg></svg></body></html>\n");
+    my $capture_html = "$fx->{base}/captured_injected.html";
+    my $capture_ppm  = "$fx->{base}/captured_ppm.args";
+
+    my $bindir = fx_install_poppler_stubs($fx, width => 412.0, height => 220.0);
+    fx_make_stub_bin($fx, 'fake-chrome', <<"SH");
+out_pdf=""
+in_uri=""
+for a in "\$@"; do
+  case "\$a" in
+    --print-to-pdf=*) out_pdf="\${a#--print-to-pdf=}" ;;
+    file://*) in_uri="\$a" ;;
+  esac
+done
+in_path="\${in_uri#file://}"
+cp "\$in_path" "$capture_html"
+printf '%%PDF-1.4 mock-rendered\\n' > "\$out_pdf"
+SH
+    fx_make_stub_bin($fx, 'pdftoppm', <<"SH");
+printf '%s\\n' "\$*" > "$capture_ppm"
+prefix="\${!#}"
+printf '\\x89PNG\\r\\n\\x1a\\n' > "\${prefix}.png"
+SH
+
+    my %env = (
+        %{ $fx->{env} },
+        PATH   => "$bindir:" . ($fx->{env}{PATH} // ''),
+        CHROME => "$bindir/fake-chrome",
+    );
+    my $out_pdf = "$fx->{thesis}/manus/figs/srcs/03_arch.pdf";
+    my $out_yml = "$fx->{thesis}/manus/figs/srcs/03_arch.render.yml";
+    my $res = fx_run_pl($fx, $FIG_RENDER,
+        ['html', $html, $out_pdf, '--fonts', $font_dir, '--scale', '3', '--render-yml', $out_yml],
+        env => \%env);
+    assert_num_eq($res->{rc}, 0, $res->{stdout} . $res->{stderr});
+    assert_true(-f $out_pdf, 'expected output PDF');
+    assert_true(-f "$fx->{thesis}/manus/figs/srcs/03_arch.png", 'expected 3x PNG');
+    assert_true(-f $out_yml, 'expected .render.yml');
+
+    my $injected = read_text($capture_html);
+    assert_in('@font-face{font-family:"Mock Serif";font-weight:700;font-style:italic;src:url("file://', $injected);
+    assert_in('@font-face{font-family:"MacSans";font-weight:400;font-style:normal;src:url("file://', $injected);
+    assert_in('-r 216', read_text($capture_ppm));
+
+    # Temp sibling HTML must have been cleaned up
+    opendir my $dh, "$fx->{thesis}/manus/figs/srcs" or die $!;
+    my @leftover = grep { /^\.tmp\./ } readdir($dh);
+    closedir $dh;
+    assert_num_eq(scalar(@leftover), 0, "leftover temp html: @leftover");
+
+    # Verify .render.yml hashes match source and output bytes
+    my $yml = read_text($out_yml);
+    assert_in('source_sha256: ' . sha256_hex(read_bytes($html)),    $yml);
+    assert_in('output_sha256: ' . sha256_hex(read_bytes($out_pdf)), $yml);
+    assert_in('renderer: chrome-headless', $yml);
+}
+
+sub figrender_test_measure_table_onpage_grid_and_missing_chrome {
+    my $fx = new_fx();
+    fx_write($fx, 'degree/profile.tex', "% dissertation_language: en\n\\title{T}\n");
+    fx_write($fx, 'manus/main.tex', "% !TeX program = pdflatex\n\\documentclass{book}\n\\input{../degree/profile}\n\\begin{document}\n\\mainmatter\n\\input{chaps/01_intro}\n\\input{chaps/03_method}\n\\end{document}\n");
+    fx_write($fx, 'manus/main-zh.tex', "% !TeX program = xelatex\n\\documentclass[zh]{ctexbook}\n\\input{../degree/profile}\n\\begin{document}\n\\end{document}\n");
+    fx_write($fx, 'manus/chaps/01_intro.tex', "\\chapter{Intro}\n");
+    fx_write($fx, 'manus/chaps/03_method.tex', "\\chapter{Method}\n\\input{figs/03_arch}\n");
+    fx_write($fx, 'manus/figs/03_arch.tex', "\\begin{figure}\\includegraphics{figs/srcs/03_arch}\\caption{Arch.}\\label{fig:arch}\\end{figure}\n");
+    my $tab_src = fx_write($fx, 'manus/tabs/03_res.tex',
+        "\\begin{table}[t]\n\\caption{Caption with \\textbf{bold}.}\n\\label{tab:res}\n\\begin{tabular}{lc}\nA & 1 \\\\\n\\end{tabular}\n\\end{table}\n");
+
+    my $log_capture = "$fx->{base}/latexmk.log";
+    my $bindir = fx_install_poppler_stubs($fx, pages => 4, width => 320.0, height => 80.0);
+    fx_make_stub_bin($fx, 'latexmk', <<"SH");
+printf '%s\\n' "\$*" >> "$log_capture"
+tex="\${!#}"
+base="\${tex%.tex}"
+if [[ "\$tex" == "__measure_probe.tex" ]]; then
+  test -f ../degree/profile.tex || { echo "missing ../degree/profile.tex" >&2; exit 1; }
+  if grep -q '\\[twocolumn\\]' "\$tex"; then
+    echo "STORY_MEASURE: textwidth=487.82pt columnwidth=234.88pt" | tee "\${base}.log"
+  else
+    echo "STORY_MEASURE: textwidth=434.90pt columnwidth=434.90pt columns=1" | tee "\${base}.log"
+  fi
+  printf '%%PDF-1.4 measure\\n' > "\${base}.pdf"
+elif [[ "\$tex" == "picture.tex" ]]; then
+  grep -q '\\\\setbox0=\\\\vbox{\\\\hsize=320pt' "\$tex" || { echo "missing hsize" >&2; exit 1; }
+  if grep -q '\\\\begin{table}' "\$tex" || grep -q '\\\\caption{' "\$tex"; then
+    echo "table float was not unwrapped" >&2; exit 1
+  fi
+  printf '%%PDF-1.4 table\\n' > "picture.pdf"
+else
+  # onpage build: verify unrelated chapter was trimmed and physical page hook injected
+  grep -q '% \\[onpage-trimmed\\] \\\\input{chaps/01_intro}' "\$tex" || { echo "chapter not trimmed" >&2; exit 1; }
+  grep -q '\\\\storyOnPageMark{fig:arch}' figs/03_arch.tex || { echo "missing phys page mark" >&2; exit 1; }
+  printf '\\\\newlabel{fig:arch}{{3.1}{1}}\\n\\\\storyonpage{fig:arch}{4}\\n' > "\${base}.aux"
+  printf 'Output written\\n' > "\${base}.log"
+  printf '%%PDF-1.4 onpage\\n' > "\${base}.pdf"
+fi
+SH
+    my $ppm_args = "$fx->{base}/ppm.args";
+    fx_make_stub_bin($fx, 'pdftoppm', <<"SH");
+printf '%s\\n' "\$*" > "$ppm_args"
+prefix="\${!#}"
+printf '\\x89PNG\\r\\n\\x1a\\n' > "\${prefix}.png"
+SH
+
+    my %env = (%{ $fx->{env} }, PATH => "$bindir:" . ($fx->{env}{PATH} // ''));
+
+    # 1. measure (1-col EN + ZH xelatex)
+    my $m1 = fx_run_pl($fx, $FIG_RENDER, ['measure'], env => \%env);
+    assert_num_eq($m1->{rc}, 0, $m1->{stdout} . $m1->{stderr});
+    assert_in('textwidth_pt: 434.90',   $m1->{stdout});
+    assert_in('columnwidth_pt: 434.90', $m1->{stdout});
+    assert_in('columns: 1',             $m1->{stdout});
+    assert_in('engine: pdflatex',       $m1->{stdout});
+
+    my $m_zh = fx_run_pl($fx, $FIG_RENDER, ['measure', '--main', 'manus/main-zh.tex'], env => \%env);
+    assert_num_eq($m_zh->{rc}, 0, $m_zh->{stdout} . $m_zh->{stderr});
+    assert_in('engine: xelatex', $m_zh->{stdout});
+    assert_in('-xelatex', read_text($log_capture));
+
+    # 2. measure 2-column inference
+    fx_write($fx, 'manus/main_2col.tex', "\\documentclass[twocolumn]{article}\n\\begin{document}\n\\end{document}\n");
+    my $m2 = fx_run_pl($fx, $FIG_RENDER, ['measure', '--main', 'manus/main_2col.tex'], env => \%env);
+    assert_num_eq($m2->{rc}, 0, $m2->{stdout} . $m2->{stderr});
+    assert_in('textwidth_pt: 487.82',   $m2->{stdout});
+    assert_in('columnwidth_pt: 234.88', $m2->{stdout});
+    assert_in('columns: 2',             $m2->{stdout});
+
+    # 3. table unwrapping & render
+    my $tab_pdf = "$fx->{base}/tab_out.pdf";
+    my $rt = fx_run_pl($fx, $FIG_RENDER, ['table', $tab_src, $tab_pdf, '--width', '320', '--main', 'manus/main-zh.tex'], env => \%env);
+    assert_num_eq($rt->{rc}, 0, $rt->{stdout} . $rt->{stderr});
+    assert_true(-f $tab_pdf, 'expected table PDF');
+    assert_true(-f "$fx->{base}/tab_out.png", 'expected table PNG');
+
+    # 4. onpage with --chapter trimming & physical page resolution (pdf page 4)
+    my $asset_pdf = fx_write_bytes($fx, 'manus/figs/srcs/03_arch.pdf', "%PDF-1.4 new\n");
+    my $onpage_png = "$fx->{base}/onpage.png";
+    my $ro = fx_run_pl($fx, $FIG_RENDER,
+        ['onpage', $asset_pdf, $onpage_png, '--label', 'fig:arch', '--chapter', 'manus/chaps/03_method.tex', '--dpi', '120'],
+        env => \%env);
+    assert_num_eq($ro->{rc}, 0, $ro->{stdout} . $ro->{stderr});
+    assert_in('pdf page 4', $ro->{stdout});
+    assert_in('-f 4 -l 4', read_text($ppm_args));
+    assert_true(-f $onpage_png, 'expected onpage PNG');
+
+    # 5. grid HTML assembly + pages subcommand
+    my $grid_html_cap = "$fx->{base}/grid_captured.html";
+    fx_make_stub_bin($fx, 'fake-chrome', <<"SH");
+out_pdf=""
+in_uri=""
+for a in "\$@"; do
+  case "\$a" in
+    --print-to-pdf=*) out_pdf="\${a#--print-to-pdf=}" ;;
+    file://*) in_uri="\$a" ;;
+  esac
+done
+cp "\${in_uri#file://}" "$grid_html_cap"
+printf '%%PDF-1.4 grid\\n' > "\$out_pdf"
+SH
+    my $img1 = write_bytes("$fx->{base}/a.png", make_minimal_png(400, 300));
+    my $img2 = write_bytes("$fx->{base}/b.png", make_minimal_png(400, 200));
+    my $sheet = "$fx->{base}/sheet.png";
+    my %env_c = (%env, CHROME => "$bindir/fake-chrome");
+    my $rg = fx_run_pl($fx, $FIG_RENDER, ['grid', $sheet, "Cand <1>=$img1", "Cand 2=$img2", '--per-row', '2', '--width', '1200'], env => \%env_c);
+    assert_num_eq($rg->{rc}, 0, $rg->{stdout} . $rg->{stderr});
+    assert_true(-f $sheet, 'expected grid sheet PNG');
+    my $ghtml = read_text($grid_html_cap);
+    assert_in('@page { size: 600.00pt', $ghtml);
+    assert_in('Cand &lt;1&gt;', $ghtml);
+    assert_in('Cand 2', $ghtml);
+
+    my $pages_png = "$fx->{base}/pages.png";
+    my $rp = fx_run_pl($fx, $FIG_RENDER, ['pages', $asset_pdf, $pages_png, '--range', '1-2', '--per-row', '2'], env => \%env_c);
+    assert_num_eq($rp->{rc}, 0, $rp->{stdout} . $rp->{stderr});
+    assert_true(-f $pages_png, 'expected pages contact sheet PNG');
+
+    # 6. Graceful failure when Chrome is missing
+    my $empty_bin = "$fx->{base}/nochrome_bin";
+    make_path($empty_bin);
+    my %env_nochrome = (
+        %{ $fx->{env} },
+        PATH                         => $empty_bin,
+        FIG_RENDER_NO_DEFAULT_CHROME => '1',
+    );
+    delete $env_nochrome{CHROME};
+    my $html_f = fx_write($fx, 'manus/figs/srcs/03_nc.html', "<html><body>hi</body></html>\n");
+    my $r_nc = fx_run_pl($fx, $FIG_RENDER, ['html', $html_f, "$fx->{base}/nc.pdf"], env => \%env_nochrome);
+    assert_num_eq($r_nc->{rc}, 1, $r_nc->{stdout} . $r_nc->{stderr});
+    assert_in('No Chrome or Chromium found', $r_nc->{stderr});
+}
+
+# =====================================================================
+# 8. AuditFigsHtmlAndPdfTests (audit_figs.pl HTML + fig_check integration)
+# =====================================================================
+sub auditfigs_test_html_render_yml_and_pdf_check_propagation {
+    my $fx = new_fx();
+    my $ev     = fx_write($fx, 'mates/exp/results.md', "# Results\nmIoU: 54.6\n");
+    my $ev_sha = sha256_hex(read_bytes($ev));
+    fx_write($fx, 'mates/MANIFEST.md', "# Manifest\n\n## exp/results.md\n- sha256: $ev_sha\n");
+
+    # Visual design dials in notes/style.md (sets floor=10pt and slot width=412pt)
+    fx_write($fx, 'notes/style.md', <<'MD');
+---
+updated: 2026-12-18
+---
+## Visual
+
+### Visual dials
+| Dial | Setting | Notes |
+|---|---|---|
+| min figure type | 10pt | thesis requirement |
+| target slot widths | 1col=412pt | measured via fig_render.pl measure |
+MD
+
+    # Data figure F001 (.html + <!-- src: ... --> + .map.md + .render.yml + .pdf)
+    my $html1 = fx_write($fx, 'manus/figs/srcs/03_plot.html',
+        "<!-- src: mates/exp/results.md#main sha256: $ev_sha -->\n<html><body>54.6</body></html>\n");
+    my $pdf1  = fx_write_bytes($fx, 'manus/figs/srcs/03_plot.pdf', "%PDF-1.4 plot\n");
+    fx_write($fx, 'manus/figs/srcs/03_plot.map.md', "- Bar: % src: mates/exp/results.md#main sha256: $ev_sha\n");
+    fx_write($fx, 'manus/figs/srcs/03_plot.render.yml',
+        "source: 03_plot.html\noutput: 03_plot.pdf\n"
+      . "source_sha256: " . sha256_hex(read_bytes($html1)) . "\n"
+      . "output_sha256: " . sha256_hex(read_bytes($pdf1)) . "\n");
+    fx_write($fx, 'manus/figs/03_plot.tex',
+        "\\begin{figure}\\includegraphics{figs/srcs/03_plot}\\caption{Result 54.6.}\\label{fig:plot}\\end{figure}\n");
+
+    # Pure conceptual diagram F002 (no mates/ data anchors -> must skip strays automatically!)
+    my $html2 = fx_write($fx, 'manus/figs/srcs/03_concept.html', "<html><body>128 layers</body></html>\n");
+    my $pdf2  = fx_write_bytes($fx, 'manus/figs/srcs/03_concept.pdf', "%PDF-1.4 concept\n");
+    fx_write($fx, 'manus/figs/srcs/03_concept.render.yml',
+        "source: 03_concept.html\noutput: 03_concept.pdf\n"
+      . "source_sha256: " . sha256_hex(read_bytes($html2)) . "\n"
+      . "output_sha256: " . sha256_hex(read_bytes($pdf2)) . "\n");
+    fx_write($fx, 'manus/figs/03_concept.tex',
+        "\\begin{figure}\\includegraphics{figs/srcs/03_concept}\\caption{Pipeline overview.}\\label{fig:concept}\\end{figure}\n");
+
+    fx_write($fx, 'notes/outline.md', <<'MD');
+## Chapters
+| Chapter | File | Purpose | Status |
+|---|---|---|---|
+| 03 | `manus/chaps/03_method.tex` | Method | in-progress |
+
+## Figures
+| ID | File | Purpose | Claims | Evidence | Chapter | Status |
+|---|---|---|---|---|---|---|
+| F001 | `manus/figs/03_plot.tex` | Data plot | C001 | `mates/exp/results.md#main` | `manus/chaps/03_method.tex` | ready |
+| F002 | `manus/figs/03_concept.tex` | Conceptual diagram | none | none | `manus/chaps/03_method.tex` | ready |
+MD
+    fx_write($fx, 'manus/chaps/03_method.tex', "\\input{figs/03_plot}\n\\input{figs/03_concept}\n");
+
+    # Stub pdftotext prints "54.6" for 03_plot.pdf and "128" (unbacked number) for 03_concept.pdf
+    my $bindir = fx_install_poppler_stubs($fx, width => 412.0, height => 220.0);
+    fx_make_stub_bin($fx, 'pdftotext', <<'SH');
+pdf="$2"
+case "$pdf" in
+  *03_concept.pdf)
+    cat <<'EOF'
+<html><body><doc><page width="412" height="220"><flow><block><line>
+  <word xMin="20" yMin="20" xMax="60" yMax="31">128</word>
+  <word xMin="66" yMin="20" xMax="120" yMax="31">layers</word>
+</line></block></flow></page></doc></body></html>
+EOF
+    ;;
+  *)
+    cat <<'EOF'
+<html><body><doc><page width="412" height="220"><flow><block><line>
+  <word xMin="20" yMin="20" xMax="60" yMax="31">Ours</word>
+  <word xMin="66" yMin="20" xMax="95" yMax="31">54.6</word>
+</line></block></flow></page></doc></body></html>
+EOF
+    ;;
+esac
+SH
+    my %env = (%{ $fx->{env} }, PATH => "$bindir:" . ($fx->{env}{PATH} // ''));
+
+    # Clean pass: F001 passes strays (54.6 in mates/), F002 skips strays (conceptual diagram)
+    my $ok = fx_run_pl($fx, $AUDIT_FIGS, [], env => \%env);
+    assert_num_eq($ok->{rc}, 0, $ok->{stdout} . $ok->{stderr});
+    assert_in('0 finding(s)', $ok->{stdout});
+
+    # Mutate HTML source -> .render.yml hash mismatch caught
+    write_text($html1, "<!-- src: mates/exp/results.md#main sha256: $ev_sha -->\n<html><body>edited</body></html>\n");
+    my $bad_hash = fx_run_pl($fx, $AUDIT_FIGS, [], env => \%env);
+    assert_num_eq($bad_hash->{rc}, 2, $bad_hash->{stdout} . $bad_hash->{stderr});
+    assert_in('[render-source-hash-mismatch]', $bad_hash->{stdout});
+
+    # Restore HTML and inject Type 3 font + stray number 99.9 into 03_plot.pdf -> hard findings propagated
+    write_text($html1, "<!-- src: mates/exp/results.md#main sha256: $ev_sha -->\n<html><body>54.6</body></html>\n");
+    fx_make_stub_bin($fx, 'pdffonts', <<'SH');
+cat <<'EOF'
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+BAAAAA+BadBitmap                     Type 3            Custom           yes yes yes      5  0
+EOF
+SH
+    fx_make_stub_bin($fx, 'pdftotext', <<'SH');
+cat <<'EOF'
+<html><body><doc><page width="412" height="220"><flow><block><line>
+  <word xMin="20" yMin="20" xMax="60" yMax="31">Ours</word>
+  <word xMin="66" yMin="20" xMax="95" yMax="31">99.9</word>
+</line></block></flow></page></doc></body></html>
+EOF
+SH
+    my $bad_pdf = fx_run_pl($fx, $AUDIT_FIGS, [], env => \%env);
+    assert_num_eq($bad_pdf->{rc}, 2, $bad_pdf->{stdout} . $bad_pdf->{stderr});
+    assert_in('[pdf-font-type3]', $bad_pdf->{stdout});
+    assert_in('[stray-number]',   $bad_pdf->{stdout});
+    assert_in('99.9',             $bad_pdf->{stdout});
+
+    # --no-pdf-check bypasses fig_check.pl cleanly
+    my $skip_pdf = fx_run_pl($fx, $AUDIT_FIGS, ['--no-pdf-check'], env => \%env);
+    assert_num_eq($skip_pdf->{rc}, 0, $skip_pdf->{stdout} . $skip_pdf->{stderr});
+}
+
+# =====================================================================
+# 9. StyleMetricsVisualCoexistenceTests (notes/style.md ## Visual)
+# =====================================================================
+sub style_visual_test_coexistence {
+    my $fx = new_fx();
+    fx_write($fx, 'degree/profile.tex', "% degree_level: doctoral\n% dissertation_language: en\n");
+    fx_write($fx, 'notes/style.md', <<'MD');
+---
+updated: 2026-12-18
+---
+## Dials
+| Dial | Setting | Notes |
+|---|---|---|
+| sentence length | short | |
+
+## Never
+| Never | Use instead |
+|---|---|
+| delve into | examine |
+
+## Visual
+
+### Visual dials
+| Dial | Setting | Notes |
+|---|---|---|
+| figure typefaces | Roboto Serif + Lexend | headings / body |
+| min figure type | 9pt | thesis default |
+| target slot widths | 1col=434.90pt | measured |
+
+### Palette
+| Role / Entity | Hex | Depth / Usage |
+|---|---|---|
+| Ours (primary) | #1f5561 | deep primary |
+| Baseline A | #c85a32 | contrasting secondary |
+
+### Display plan
+| ID | Conclusion | Primary form | Backup form | Span / Width | Tier |
+|---|---|---|---|---|---|
+| F001 | Overview pipeline | architecture | block diagram | 434.90pt | flagship |
+MD
+
+    # Prose uses words appearing in ## Visual (Roboto, Baseline, #1f5561, flagship) -> zero false Never hits
+    my $clean = fx_write($fx, 'manus/chaps/01_intro.tex',
+        "\\chapter{Intro}\nWe compare our flagship Baseline against Roboto rendering.\n");
+    my $r_ok = fx_run_pl($fx, $STYLE_METRICS, [$clean]);
+    assert_num_eq($r_ok->{rc}, 0, $r_ok->{stdout} . $r_ok->{stderr});
+    assert_in('Never violations', $r_ok->{stdout});
+    assert_not_in('"Roboto', $r_ok->{stdout});
+
+    # Prose using an actual ## Never phrase still triggers exit 2
+    my $bad = fx_write($fx, 'manus/chaps/02_bad.tex',
+        "\\chapter{Bad}\nWe delve into every detail.\n");
+    my $r_bad = fx_run_pl($fx, $STYLE_METRICS, [$bad]);
+    assert_num_eq($r_bad->{rc}, 2, $r_bad->{stdout} . $r_bad->{stderr});
+    assert_in('"delve into"', $r_bad->{stdout});
+}
+
+# =====================================================================
+# 10. DepositType3Tests (execs/scpts/lint.sh --deposit Type 3 gate)
+# =====================================================================
+sub deposit_test_type3_font_hard_gate {
+    my $fx = new_fx();
+    my $t  = $fx->{thesis};
+    make_path("$t/execs/scpts", "$t/degree", "$t/manus/chaps", "$t/manus/fronts",
+        "$t/manus/backs", "$t/mates/manual", "$t/notes", "$t/tasks",
+        "$t/miles/def/response", "$t/wkdrs/builds", "$t/wkdrs/reports",
+        "$t/.agents/skills/story-clms-auditor/scripts",
+        "$t/.agents/skills/story-cite-auditor/scripts");
+
+    write_bytes("$t/execs/scpts/lint.sh",   read_bytes($LINT_SH));
+    write_bytes("$t/execs/scpts/inputs.sh", read_bytes("$ROOT/execs/scpts/inputs.sh"));
+    write_bytes("$t/.agents/skills/story-clms-auditor/scripts/audit_inputs.pl", read_bytes($AUDIT_INPUTS));
+    write_bytes("$t/.agents/skills/story-cite-auditor/scripts/cite_check.pl",   read_bytes($CITE_CHECK));
+    write_text("$t/execs/scpts/fmt.sh", "#!/usr/bin/env bash\nexit 0\n");
+    chmod 0755, "$t/execs/scpts/lint.sh", "$t/execs/scpts/fmt.sh",
+        "$t/.agents/skills/story-clms-auditor/scripts/audit_inputs.pl",
+        "$t/.agents/skills/story-cite-auditor/scripts/cite_check.pl";
+
+    fx_write($fx, 'degree/profile.tex',
+        "% degree_level: doctoral\n% dissertation_language: en\n"
+      . "\\title{Verified Thesis}\n\\submissionstatement{Submitted for}\n\\degree{PhD}\n"
+      . "\\author{Jane Doe}\n\\university{Example U}\n\\department{CS}\n"
+      . "\\advisor{Prof. A}\n\\graduationdate{May 2026}\n\\copyrightyear{2026}\n");
+    fx_write($fx, 'degree/committee.md', "| Role | Name | Confirmed |\n|---|---|---|\n| Advisor | Prof. A | yes |\n");
+    fx_write($fx, 'degree/requirements.md', "- [x] Format confirmed\n");
+
+    my $ev = fx_write($fx, 'mates/manual/m.csv', "score,95.2\n");
+    my $ev_sha = sha256_hex(read_bytes($ev));
+    fx_write($fx, 'mates/MANIFEST.md', "# Manifest\n\n## manual/m.csv\n- sha256: $ev_sha\n");
+
+    fx_write($fx, 'manus/main.tex',
+        "\\documentclass{stys/story}\n\\begin{document}\n\\input{fronts/abstract}\n\\input{chaps/01_intro}\n\\end{document}\n");
+    fx_write($fx, 'manus/fronts/abstract.tex', "Verified abstract text.\n");
+    fx_write($fx, 'manus/chaps/01_intro.tex', "% src: mates/manual/m.csv\n\\chapter{Intro}\nScore is 95.2.\n");
+    fx_write($fx, 'notes/story.md', "---\nstatus: finalized\n---\n");
+    fx_write($fx, 'notes/contributions.md', "| ID | Contribution | Status |\n|---|---|---|\n| C1 | Result | evidenced |\n");
+    fx_write($fx, 'notes/outline.md', "---\nprovisional: false\n---\n| Chapter | File | Status |\n|---|---|---|\n| 1 | `manus/chaps/01_intro.tex` | ready |\n");
+    fx_write($fx, 'notes/claims.md', "| ID | Evidence | Status | Notes |\n|---|---|---|---|\n| CLM-1 | `mates/manual/m.csv` | verified | ok |\n");
+    fx_write($fx, 'notes/publications.md', "| ID | Venue | Status |\n|---|---|---|\n| P1 | Conf | cleared |\n");
+    fx_write($fx, 'miles/def/milestone.yml', "kind: defense\nstatus: active\n");
+    fx_write($fx, 'miles/def/response/ledger.md', "| ID | Disposition |\n|---|---|\n| R1 | done |\n");
+    fx_write($fx, 'tasks/audits.md', "- [x] Done\n");
+
+    fx_git($fx, ['init', '-q']);
+    fx_git($fx, ['add', 'degree', 'manus', 'mates', 'notes', 'tasks', 'miles', 'execs', '.agents']);
+    fx_git($fx, ['commit', '-qm', 'base']);
+
+    my $clms_snap = fx_run_pl($fx, "$t/.agents/skills/story-clms-auditor/scripts/audit_inputs.pl", ['snapshot']);
+    my $cites_snap = fx_run_pl($fx, "$t/.agents/skills/story-cite-auditor/scripts/cite_check.pl", ['snapshot']);
+    fx_write($fx, 'wkdrs/reports/CLAIMS_2026-05-01.md', "---\nscope: all\n" . $clms_snap->{stdout} . "---\n");
+    fx_write($fx, 'wkdrs/reports/CITES_2026-05-01.md',  "---\nscope: all\n" . $cites_snap->{stdout} . "---\n");
+
+    fx_write($fx, 'wkdrs/builds/main.fls',
+        "PWD $t/manus\nINPUT main.tex\nINPUT fronts/abstract.tex\nINPUT chaps/01_intro.tex\n");
+    fx_write($fx, 'wkdrs/builds/main.log', '');
+    fx_write_bytes($fx, 'wkdrs/builds/main.pdf', "%PDF-1.4 thesis\n");
+    my $old_t = time() - 3600;
+    my $new_t = time();
+    utime($old_t, $old_t, "$t/manus/main.tex", "$t/manus/fronts/abstract.tex", "$t/manus/chaps/01_intro.tex");
+    utime($new_t, $new_t, "$t/wkdrs/builds/main.pdf");
+
+    my $bindir = fx_make_stub_bin($fx, 'pdfinfo', <<'SH');
+cat <<'EOF'
+Title:          Verified Thesis
+Author:         Jane Doe
+Pages:          10
+EOF
+SH
+    fx_make_stub_bin($fx, 'pdffonts', <<'SH');
+cat <<'EOF'
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+AAAAAA+LMRoman12-Regular             Type 1            Custom           yes yes yes      4  0
+EOF
+SH
+    my %env = (%{ $fx->{env} }, PATH => "$bindir:" . ($fx->{env}{PATH} // ''));
+    my $ok = run_proc(cmd => ['bash', 'execs/scpts/lint.sh', '--no-build', '--deposit'], cwd => $t, env => \%env);
+    assert_num_eq($ok->{rc}, 0, $ok->{stdout} . $ok->{stderr});
+    assert_in('Deposit PDF check: no Type 3 fonts (pdffonts).', $ok->{stdout});
+
+    # Now inject two Type 3 fonts -> must hard-fail under --deposit (exit 1)
+    fx_make_stub_bin($fx, 'pdffonts', <<'SH');
+cat <<'EOF'
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+AAAAAA+LMRoman12-Regular             Type 1            Custom           yes yes yes      4  0
+BAAAAA+VeryLongPingFangSCFontExceeding36Cols Type 3    Custom           yes yes yes      6  0
+[none]                               Type 3            Custom           yes no  no       9  0
+EOF
+SH
+    my $bad = run_proc(cmd => ['bash', 'execs/scpts/lint.sh', '--no-build', '--deposit'], cwd => $t, env => \%env);
+    assert_num_eq($bad->{rc}, 1, $bad->{stdout} . $bad->{stderr});
+    assert_in('Deposit Gate 1: 2 Type 3 font(s) detected', $bad->{stderr});
+}
+
+# =====================================================================
 # Suite Registry & Runner
 # =====================================================================
 my @SUITES = (
@@ -1226,6 +1961,24 @@ my @SUITES = (
         ['test_clean_1digit_chapters_and_width_mismatch', \&figs_test_clean_1digit_chapters_and_width_mismatch],
         ['test_detects_orphans_missing_map_tamper_unplanned_and_key_drift', \&figs_test_detects_orphans_missing_map_tamper_unplanned_and_key_drift],
         ['test_inactive_rows_and_fifo_escaping_symlink_fail_fast', \&figs_test_inactive_rows_and_fifo_escaping_symlink_fail_fast],
+    ]],
+    ['FigCheckTests', [
+        ['test_clean_and_graded_warnings', \&figcheck_test_clean_and_graded_warnings],
+        ['test_all_hard_findings_and_strays', \&figcheck_test_all_hard_findings_and_strays],
+        ['test_degraded_missing_poppler_zero_words_and_fifo', \&figcheck_test_degraded_missing_poppler_zero_words_and_fifo],
+    ]],
+    ['FigRenderTests', [
+        ['test_sfnt_font_injection_html_cleanup_and_render_yml', \&figrender_test_sfnt_font_injection_html_cleanup_and_render_yml],
+        ['test_measure_table_onpage_grid_and_missing_chrome', \&figrender_test_measure_table_onpage_grid_and_missing_chrome],
+    ]],
+    ['AuditFigsHtmlAndPdfTests', [
+        ['test_html_render_yml_and_pdf_check_propagation', \&auditfigs_test_html_render_yml_and_pdf_check_propagation],
+    ]],
+    ['StyleMetricsVisualCoexistenceTests', [
+        ['test_coexistence', \&style_visual_test_coexistence],
+    ]],
+    ['DepositType3Tests', [
+        ['test_type3_font_hard_gate', \&deposit_test_type3_font_hard_gate],
     ]],
 );
 

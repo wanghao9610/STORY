@@ -1,12 +1,16 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{stys/story}[2026/12/17 v0.3 STORY authoring layer]
+\ProvidesPackage{stys/story}[2026/12/18 v0.4 STORY authoring layer]
 
 \RequirePackage{xcolor}
 \RequirePackage{amssymb}
 \RequirePackage{xspace}
+\@ifpackageloaded{booktabs}{}{\RequirePackage{booktabs}}
 \RequirePackage{tabularx}
 \RequirePackage{array}
 \RequirePackage{multirow}
+\@ifclassloaded{beamer}{}{%
+  \@ifpackageloaded{colortbl}{}{\RequirePackage{colortbl}}%
+}
 \@ifclassloaded{beamer}{}{\RequirePackage{enumitem}}
 
 %% Guard caption/subcaption so swapping stys/story.cls for an institutional
@@ -113,7 +117,24 @@
 \providecommand{\eqnref}[1]{\story@eqnref{#1}}
 \providecommand{\appref}[1]{\story@appref{#1}}
 
+%% Optional table helpers (strictly opt-in; degree/requirements.md monochrome
+%% three-line table rules always take precedence when required by an institution).
+\providecommand{\tablestyle}[2]{\setlength{\tabcolsep}{#1}\renewcommand{\arraystretch}{#2}\centering\small}
+
+\@ifundefined{NC@find@x}{\newcolumntype{x}[1]{>{\centering\arraybackslash}p{#1pt}}}{}
+\@ifundefined{NC@find@y}{\newcolumntype{y}[1]{>{\raggedright\arraybackslash}p{#1pt}}}{}
+\@ifundefined{NC@find@z}{\newcolumntype{z}[1]{>{\raggedleft\arraybackslash}p{#1pt}}}{}
 \@ifundefined{NC@find@Y}{\newcolumntype{Y}{>{\raggedright\arraybackslash}X}}{}
 \@ifundefined{NC@find@P}{\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}}{}
+
+%% Optional subtle row tints for banded tables (guarded via \providecolor so
+%% institutional classes or preambles keep precedence).
+\providecolor{LightYellow}{HTML}{FEFBE8}
+\providecolor{LightGreen}{HTML}{EAF6EE}
+\providecolor{LightRed}{HTML}{FDECEA}
+\providecolor{LightCyan}{HTML}{E6F6FA}
+\providecolor{LightBlue}{HTML}{EAF1FB}
+\providecolor{LightIndigo}{HTML}{EEF0FB}
+\providecolor{LightGray}{HTML}{F2F4F7}
 
 \endinput

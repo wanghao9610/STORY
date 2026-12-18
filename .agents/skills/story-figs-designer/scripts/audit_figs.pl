@@ -25,8 +25,11 @@ use Cwd qw(getcwd realpath);
 use Digest::SHA ();
 use Encode qw(decode encode FB_DEFAULT);
 use Fcntl qw(S_ISREG O_RDONLY O_NONBLOCK);
+use File::Basename qw(dirname);
 use File::Spec ();
 use Getopt::Long qw(GetOptionsFromArray :config no_ignore_case bundling);
+use IPC::Open3 qw(open3);
+use Symbol qw(gensym);
 
 binmode(STDOUT, ':encoding(UTF-8)');
 binmode(STDERR, ':encoding(UTF-8)');
@@ -54,13 +57,21 @@ my %CFG = (
     owner_key_re          => qr/\A(\d{1,2}|[a-z])_/,
     chapter_file_key_re   => qr/(?:^|\/)(\d{1,2}|[a-z])_[^\/]+\.tex\z/,
     graphic_exts          => [ '.pdf', '.png', '.jpg', '.jpeg', '.eps', '.svg', '.mps' ],
-    editable_exts         => [ '.pptx', '.py', '.r', '.jl', '.tex', '.drawio', '.svg', '.fig', '.odp', '.key' ],
-    text_source_exts      => [ '.py', '.r', '.jl', '.tex', '.drawio', '.svg' ],
+    editable_exts         => [ '.html', '.pptx', '.py', '.r', '.jl', '.tex', '.drawio', '.svg', '.fig', '.odp', '.key' ],
+    text_source_exts      => [ '.html', '.py', '.r', '.jl', '.tex', '.drawio', '.svg' ],
     slide_source_ext      => '.pptx',
+    html_source_ext       => '.html',
     map_suffix            => '.map.md',
     legacy_sources_suffix => '.sources.md',
     render_meta_suffix    => '.render.yml',
     render_default_ext    => '.pdf',
+    style_path            => 'notes/style.md',
+    default_floor_pt      => 9.0,
+    binary_evidence_exts  => [
+        '.pdf', '.png', '.jpg', '.jpeg', '.eps', '.gif', '.tif', '.tiff', '.bmp', '.webp',
+        '.pptx', '.key', '.odp', '.zip', '.gz', '.tar', '.bin', '.npy', '.npz', '.pt', '.pth',
+        '.ckpt', '.h5', '.hdf5', '.parquet',
+    ],
 );
 
 my @GRAPHIC_EXTS  = @{ $CFG{graphic_exts} };
@@ -368,6 +379,166 @@ sub is_absent_sentinel {
     my ($val) = @_;
     my $s = lc(strip_ws_bt($val // ''));
     return ($s eq '' || $s eq "\x{2014}" || $s eq '-' || $s eq 'none' || $s eq 'n/a') ? 1 : 0;
+}
+
+sub run_cmd {
+    my ($cmd, %opts) = @_;
+    my $timeout = $opts{timeout} // 60;
+    my ($in, $out);
+    my $err    = gensym();
+    my @fs_cmd = map { fs_path($_) } @$cmd;
+    my $pid    = open3($in, $out, $err, @fs_cmd);
+    close($in);
+    binmode($out);
+    binmode($err);
+
+    my $stdout_bytes = '';
+    my $stderr_bytes = '';
+    my $out_open     = 1;
+    my $err_open     = 1;
+    my $deadline     = time() + $timeout;
+    my $timed_out    = 0;
+
+    while ($out_open || $err_open) {
+        my $rem = $deadline - time();
+        if ($rem <= 0) {
+            $timed_out = 1;
+            last;
+        }
+        my $rin = '';
+        vec($rin, fileno($out), 1) = 1 if $out_open;
+        vec($rin, fileno($err), 1) = 1 if $err_open;
+        my $nfound = select(my $rout = $rin, undef, undef, $rem);
+        if ($nfound < 0) {
+            next if $!{EINTR};
+            last;
+        }
+        if ($nfound == 0) {
+            $timed_out = 1;
+            last;
+        }
+        if ($out_open && vec($rout, fileno($out), 1)) {
+            my $buf = '';
+            my $n   = sysread($out, $buf, 65536);
+            if (!defined $n) {
+                next if $!{EINTR};
+                $out_open = 0;
+            } elsif ($n == 0) {
+                $out_open = 0;
+            } else {
+                $stdout_bytes .= $buf;
+            }
+        }
+        if ($err_open && vec($rout, fileno($err), 1)) {
+            my $buf = '';
+            my $n   = sysread($err, $buf, 65536);
+            if (!defined $n) {
+                next if $!{EINTR};
+                $err_open = 0;
+            } elsif ($n == 0) {
+                $err_open = 0;
+            } else {
+                $stderr_bytes .= $buf;
+            }
+        }
+    }
+    close($out);
+    close($err);
+    if ($timed_out) {
+        kill('KILL', $pid);
+        waitpid($pid, 0);
+        return (124, decode('UTF-8', $stdout_bytes, FB_DEFAULT),
+                decode('UTF-8', $stderr_bytes, FB_DEFAULT) . "\n[timed out after ${timeout}s]");
+    }
+    waitpid($pid, 0);
+    my $status = $?;
+    my $rc = ($status == -1) ? 1 : (($status & 127) ? (128 + ($status & 127)) : ($status >> 8));
+    return (
+        $rc,
+        decode('UTF-8', $stdout_bytes, FB_DEFAULT),
+        decode('UTF-8', $stderr_bytes, FB_DEFAULT),
+    );
+}
+
+sub parse_visual_style {
+    my ($root) = @_;
+    my %res = (
+        floor_pt     => undef,
+        named_widths => {},
+        single_width => undef,
+        id_widths    => {},
+    );
+    my $style_path = join_path($root, $CFG{style_path});
+    return \%res unless path_exists_or_symlink($style_path);
+    my $text = safe_read_text($style_path, $root);
+
+    my $in_visual = 0;
+    my $subsec    = '';
+    my $headers;
+    for my $raw (split_lines($text)) {
+        my $line = $raw;
+        $line =~ s/\r\z//;
+        if ($line =~ /\A##\s+(.*)\z/) {
+            my $h = lc(trim($1));
+            $in_visual = ($h =~ /\Avisual\b/) ? 1 : 0;
+            $subsec    = '';
+            $headers   = undef;
+            next;
+        }
+        next unless $in_visual;
+        if ($line =~ /\A###\s+(.*)\z/) {
+            $subsec  = lc(trim($1));
+            $headers = undef;
+            next;
+        }
+        my $cells = split_md_row($line);
+        if (!defined $cells) {
+            $headers = undef;
+            next;
+        }
+        next if is_md_separator($cells);
+        if (!defined $headers) {
+            $headers = [ map { lc(trim($_)) } @$cells ];
+            next;
+        }
+        my %row;
+        my $lim = @$headers < @$cells ? scalar(@$headers) : scalar(@$cells);
+        for my $i (0 .. $lim - 1) {
+            $row{ $headers->[$i] } = $cells->[$i];
+        }
+
+        if ($subsec eq '' || $subsec =~ /visual\s+dials|dials/) {
+            my $dial = lc(strip_ws_bt($row{dial} // ''));
+            my $set  = strip_ws_bt($row{setting} // '');
+            if ($dial =~ /min\s+(?:figure\s+)?type|font\s+floor/) {
+                if ($set =~ /(\d+(?:\.\d+)?)\s*pt/i || $set =~ /\A(\d+(?:\.\d+)?)\z/) {
+                    $res{floor_pt} = $1 + 0.0 if ($1 + 0.0) > 0;
+                }
+            } elsif ($dial =~ /target\s+slot\s+width|slot\s+width|textwidth/) {
+                my %named;
+                while ($set =~ /([A-Za-z0-9_-]+)\s*=\s*(\d+(?:\.\d+)?)\s*pt/gi) {
+                    $named{ lc($1) } = $2 + 0.0 if ($2 + 0.0) > 0;
+                }
+                if (%named) {
+                    $res{named_widths} = \%named;
+                    my @vals = values %named;
+                    $res{single_width} = $vals[0] if @vals == 1;
+                } elsif ($set =~ /(\d+(?:\.\d+)?)\s*pt/i) {
+                    $res{single_width} = $1 + 0.0 if ($1 + 0.0) > 0;
+                }
+            }
+        } elsif ($subsec =~ /display\s+plan/) {
+            my $id = uc(strip_ws_bt($row{id} // ''));
+            my $sw = strip_ws_bt($row{'span / width'} // $row{'span/width'} // $row{width} // '');
+            next if $id eq '' || $sw eq '';
+            if ($sw =~ /(\d+(?:\.\d+)?)\s*pt/i) {
+                $res{id_widths}{$id} = $1 + 0.0 if ($1 + 0.0) > 0;
+            } elsif (exists $res{named_widths}{ lc($sw) }) {
+                $res{id_widths}{$id} = $res{named_widths}{ lc($sw) };
+            }
+        }
+    }
+    return \%res;
 }
 
 # ==============================================================================
@@ -888,7 +1059,8 @@ sub extract_evidence_mates_paths {
 # ==============================================================================
 sub audit_src_anchors {
     my ($root, $rel_path, $manifest, $disk_sha_cache, $require_sha) = @_;
-    my (@findings, @unchecked);
+    my (@findings, @unchecked, @cited_mates);
+    my %cited_seen;
     my $text = safe_read_text(join_path($root, $rel_path), $root);
 
     my $lno = 0;
@@ -929,6 +1101,9 @@ sub audit_src_anchors {
                         "[missing-evidence-file] $rel_path:$lno: $EV_PREFIX$mrel is missing on disk";
                     next;
                 }
+                if (!$cited_seen{$mrel}++) {
+                    push @cited_mates, $mrel;
+                }
                 if (!exists $disk_sha_cache->{$mrel}) {
                     $disk_sha_cache->{$mrel} = sha256_file($disk_path, $root);
                 }
@@ -957,7 +1132,7 @@ sub audit_src_anchors {
             }
         }
     }
-    return (\@findings, \@unchecked);
+    return (\@findings, \@unchecked, \@cited_mates);
 }
 
 sub find_rendered_graphics_for_stem {
@@ -1131,7 +1306,8 @@ sub check_render_yml {
 }
 
 sub run_audit {
-    my ($root) = @_;
+    my ($root, %opts) = @_;
+    my $no_pdf_check = $opts{no_pdf_check} ? 1 : 0;
     my $outline_path = join_path($root, $CFG{outline_path});
     if (!path_exists_or_symlink($outline_path)) {
         die "$CFG{outline_path} is absent ($CFG{outline_missing_hint})\n";
@@ -1142,20 +1318,28 @@ sub run_audit {
     my $front_key         = detect_front_owner_key($root, $chapter_rows);
     my $resolve_owner_key = build_owner_key_resolver($chapter_rows, $front_key);
     my $manifest          = parse_manifest($root);
+    my $visual_style      = parse_visual_style($root);
     my %disk_sha_cache;
+
+    my $self_abs = realpath(fs_path($0));
+    my $fig_check_bin = defined($self_abs)
+        ? join_path(dirname(dec_utf8($self_abs)), 'fig_check.pl')
+        : undef;
 
     my $figs_dir = join_path($root, $CFG{figs_dir});
     my $srcs_dir = join_path($root, $CFG{srcs_dir});
 
-    my (@findings, @unchecked_notes, @row_reports);
+    my (@findings, @unchecked_notes, @pdf_warnings, @pdf_degraded, @row_reports);
     my %audited_src_files;
     my (%planned_files, %planned_stems, %mates_origin_stems);
 
     my $slide_ext      = $CFG{slide_source_ext};
+    my $html_ext       = $CFG{html_source_ext};
     my $map_suf        = $CFG{map_suffix};
     my $render_yml_suf = $CFG{render_meta_suffix};
     my $render_def_ext = $CFG{render_default_ext};
     my $text_src_exts  = $CFG{text_source_exts};
+    my $bin_ev_exts    = $CFG{binary_evidence_exts};
 
     for my $row (@$figure_rows) {
         my $fid           = strip_ws_bt($row->{id} // '') || '?';
@@ -1190,6 +1374,7 @@ sub run_audit {
         }
 
         # 2. Evidence column verification (STORY `Evidence` column)
+        my %row_cited_mates;
         my $has_evidence   = !is_absent_sentinel($evidence_cell);
         my @ev_mates_paths = extract_evidence_mates_paths($evidence_cell);
         for my $mrel (@ev_mates_paths) {
@@ -1211,6 +1396,7 @@ sub run_audit {
                     push @row_issues, "[missing-evidence-file] $fid: $EV_PREFIX$mrel absent on disk";
                 }
             } else {
+                $row_cited_mates{$mrel} = 1;
                 if (!exists $disk_sha_cache{$mrel}) {
                     $disk_sha_cache{$mrel} = sha256_file($mpath, $root);
                 }
@@ -1230,8 +1416,9 @@ sub run_audit {
             my $fig_text = safe_read_text($fig_path, $root);
             my (undef, $fig_graphics, $inline_flag) = extract_tex_commands($fig_text);
             $has_inline_drawing = $inline_flag;
-            my ($f_src_issues) = audit_src_anchors($root, $file_rel, $manifest, \%disk_sha_cache, 0);
+            my ($f_src_issues, undef, $f_cited) = audit_src_anchors($root, $file_rel, $manifest, \%disk_sha_cache, 0);
             push @row_issues, @$f_src_issues;
+            $row_cited_mates{$_} = 1 for @$f_cited;
             $audited_src_files{$file_rel} = 1;
             if (!@$fig_graphics && !$has_inline_drawing && $is_active) {
                 push @row_issues, "[figure-without-graphic] $fid ($file_rel): no \\includegraphics or inline drawing";
@@ -1263,9 +1450,10 @@ sub run_audit {
         for my $mp (@maps) {
             my $m_rel = rel_to_root($mp, $root);
             next if $audited_src_files{$m_rel};
-            my ($m_issues, $m_unchk) = audit_src_anchors($root, $m_rel, $manifest, \%disk_sha_cache, 1);
+            my ($m_issues, $m_unchk, $m_cited) = audit_src_anchors($root, $m_rel, $manifest, \%disk_sha_cache, 1);
             push @row_issues,      @$m_issues;
             push @unchecked_notes, @$m_unchk;
+            $row_cited_mates{$_} = 1 for @$m_cited;
             $audited_src_files{$m_rel} = 1;
         }
 
@@ -1277,9 +1465,10 @@ sub run_audit {
         for my $ed (@editables) {
             my $e_rel = rel_to_root($ed, $root);
             if (endswith_any($e_rel, $text_src_exts) && !$audited_src_files{$e_rel}) {
-                my ($e_issues, $e_unchk) = audit_src_anchors($root, $e_rel, $manifest, \%disk_sha_cache, 1);
+                my ($e_issues, $e_unchk, $e_cited) = audit_src_anchors($root, $e_rel, $manifest, \%disk_sha_cache, 1);
                 push @row_issues,      @$e_issues;
                 push @unchecked_notes, @$e_unchk;
+                $row_cited_mates{$_} = 1 for @$e_cited;
                 $audited_src_files{$e_rel} = 1;
             }
         }
@@ -1298,6 +1487,7 @@ sub run_audit {
                         push @row_issues, "[missing-source] $fid: $source_rel absent on disk";
                     }
                 } else {
+                    $row_cited_mates{$mates_key} = 1;
                     if (!exists $disk_sha_cache{$mates_key}) {
                         $disk_sha_cache{$mates_key} = sha256_file($mpath, $root);
                     }
@@ -1343,15 +1533,73 @@ sub run_audit {
             if ($source_rel ne '' && index($source_rel, $EV_PREFIX) != 0) {
                 $exp_src = join_path($root, $source_rel);
             } else {
-                # Prefer .pptx, then other editable sources for this stem
+                # Prefer .html, then .pptx, then other editable sources for this stem
+                my $html_cand = join_path($srcs_dir, $stem . $html_ext);
                 my $pptx_cand = join_path($srcs_dir, $stem . $slide_ext);
-                if (path_exists_or_symlink($pptx_cand)) {
+                if (path_exists_or_symlink($html_cand)) {
+                    $exp_src = $html_cand;
+                } elsif (path_exists_or_symlink($pptx_cand)) {
                     $exp_src = $pptx_cand;
                 } elsif (@editables) {
                     $exp_src = $editables[0];
                 }
             }
             push @row_issues, check_render_yml($root, $render_yml, $exp_src, $pdf_path);
+        }
+
+        # 4b. Integrated PDF print-quality & strays check via sibling fig_check.pl
+        if (!$no_pdf_check && $is_active && defined($fig_check_bin) && -f fs_path($fig_check_bin)) {
+            my @pdf_renders = grep { lc(posix_suffix($_)) eq '.pdf' } @renders;
+            if (@pdf_renders) {
+                my @text_mates_paths;
+                for my $mrel (sort keys %row_cited_mates) {
+                    next if endswith_any($mrel, $bin_ev_exts);
+                    my $mp = join_path($root, $EV_ROOT, $mrel);
+                    if (path_exists_or_symlink($mp)) {
+                        ensure_regular_file($mp, $root);
+                        push @text_mates_paths, $mp;
+                    }
+                }
+                my $floor_pt = $visual_style->{floor_pt} // $CFG{default_floor_pt};
+                my $slot_w   = $visual_style->{id_widths}{ uc($fid) } // $visual_style->{single_width};
+
+                for my $pdf_p (@pdf_renders) {
+                    ensure_regular_file($pdf_p, $root);
+                    my $pdf_rel = rel_to_root($pdf_p, $root);
+                    my @cmd = ($^X, $fig_check_bin, $pdf_p, '--floor', $floor_pt, '--quiet');
+                    push @cmd, ('--width', $slot_w) if defined $slot_w;
+                    if (@text_mates_paths) {
+                        push @cmd, '--strays';
+                        for my $sp (@text_mates_paths) {
+                            push @cmd, ('--sources', $sp);
+                        }
+                        push @cmd, ('--sources', $fig_path) if $fig_exists;
+                    } else {
+                        push @cmd, '--no-strays';
+                    }
+
+                    my ($frc, $fout, $ferr) = run_cmd(\@cmd, timeout => 60);
+                    my $saw_err = 0;
+                    for my $fl (split_lines($fout)) {
+                        my $l = trim($fl);
+                        next if $l eq '';
+                        if ($l =~ /\AERROR\s+(\[[^\]]+\])\s*(.*)\z/) {
+                            $saw_err = 1;
+                            push @row_issues, "$1 $fid ($pdf_rel): $2";
+                        } elsif ($l =~ /\AWARN\s+(\[[^\]]+\])\s*(.*)\z/) {
+                            push @pdf_warnings, "$1 $fid ($pdf_rel): $2";
+                        } elsif ($l =~ /\ADEGRADED\s+(.*)\z/) {
+                            push @pdf_degraded, "$fid ($pdf_rel): $1";
+                        }
+                    }
+                    if ($frc == 2 && !$saw_err) {
+                        push @row_issues, "[pdf-check-failed] $fid ($pdf_rel): fig_check.pl exited 2";
+                    } elsif ($frc != 0 && $frc != 2) {
+                        my $msg = trim($ferr || $fout || "exit $frc");
+                        push @row_issues, "[pdf-check-error] $fid ($pdf_rel): $msg";
+                    }
+                }
+            }
         }
 
         push @findings,    @row_issues;
@@ -1435,7 +1683,7 @@ sub run_audit {
                 my $has_mates_origin = ($mates_origin_stems{$stem} || $manifest_basenames{$name}) ? 1 : 0;
                 if (!$has_local_origin && !$has_mates_origin) {
                     push @findings,
-                        "[orphan-graphic] $rel: no local editable source ($stem.{pptx,py,r,jl,tex,drawio,svg}) "
+                        "[orphan-graphic] $rel: no local editable source ($stem.{html,pptx,py,r,jl,tex,drawio,svg}) "
                         . "and no registered $CFG{manifest_path} origin";
                 }
                 if (!exists $planned_stems{$stem}) {
@@ -1579,10 +1827,11 @@ sub run_audit {
     }
 
     # Deduplicate while keeping deterministic sorted order
-    my %f_seen;
-    @findings = sort grep { !$f_seen{$_}++ } @findings;
-    my %u_seen;
+    my (%f_seen, %u_seen, %w_seen, %d_seen);
+    @findings        = sort grep { !$f_seen{$_}++ } @findings;
     @unchecked_notes = sort grep { !$u_seen{$_}++ } @unchecked_notes;
+    @pdf_warnings    = sort grep { !$w_seen{$_}++ } @pdf_warnings;
+    @pdf_degraded    = sort grep { !$d_seen{$_}++ } @pdf_degraded;
 
     print "# Figure Audit\n";
     printf "Summary: %d outline row(s), %d %s/*.tex, %d graphic(s) in %s/, %d finding(s), %d unchecked src line(s)\n",
@@ -1610,6 +1859,20 @@ sub run_audit {
         }
     }
 
+    if (@pdf_warnings) {
+        print "\n## Warnings\n";
+        for my $item (@pdf_warnings) {
+            print "- WARN: $item\n";
+        }
+    }
+
+    if (@pdf_degraded) {
+        print "\n## Degraded checks\n";
+        for my $item (@pdf_degraded) {
+            print "- DEGRADED: $item\n";
+        }
+    }
+
     if (@unchecked_notes) {
         print "\n## Unchecked src entries (no sha256 recorded)\n";
         for my $item (@unchecked_notes) {
@@ -1622,22 +1885,25 @@ sub run_audit {
 
 sub print_usage {
     my ($fh) = @_;
-    print {$fh} "usage: $CFG{prog_name} [-h] [--root DIR]\n\n"
+    print {$fh} "usage: $CFG{prog_name} [-h] [--root DIR] [--no-pdf-check]\n\n"
         . "Read-only audit of $CFG{outline_path} Figures against $CFG{figs_dir}/, $CFG{srcs_dir}/,\n"
-        . "$CFG{manifest_path}, and manuscript includes.\n\n"
+        . "$CFG{manifest_path}, manuscript includes, and PDF print/stray checks.\n\n"
         . "options:\n"
-        . "  --root DIR  thesis root directory (default: current working directory)\n"
-        . "  -h, --help  show this help message and exit\n";
+        . "  --root DIR      thesis root directory (default: current working directory)\n"
+        . "  --no-pdf-check  skip sibling fig_check.pl PDF print-quality and strays checks\n"
+        . "  -h, --help      show this help message and exit\n";
 }
 
 sub main {
     my @argv = map { dec_utf8($_) } @_;
-    my $help = 0;
+    my $help         = 0;
+    my $no_pdf_check = 0;
     my $root_arg;
     my $ok = GetOptionsFromArray(
         \@argv,
-        'root=s' => \$root_arg,
-        'h|help' => \$help,
+        'root=s'       => \$root_arg,
+        'no-pdf-check' => \$no_pdf_check,
+        'h|help'       => \$help,
     );
     if (!$ok) {
         print_usage(\*STDERR);
@@ -1666,7 +1932,7 @@ sub main {
 
     my $rc;
     my $ok_run = eval {
-        $rc = run_audit($root);
+        $rc = run_audit($root, no_pdf_check => $no_pdf_check);
         1;
     };
     if (!$ok_run) {

@@ -84,7 +84,7 @@ STORY/
 │   ├── fronts/                    # 摘要、致谢、声明等前置部分
 │   ├── chaps/                     # 编号章节：<nn>_<slug>.tex
 │   ├── backs/                     # 附录等后置部分：<letter>_<slug>.tex
-│   ├── figs/                      # 图文件 <owner>_<slug>.tex；figs/srcs/ 保存 PDF 与可编辑源文件
+│   ├── figs/                      # 图文件 <owner>_<slug>.tex；figs/srcs/ 保存 PDF 与可编辑源文件（.html/.py/...）
 │   ├── tabs/                      # 有证据支持的 LaTeX 表格：<owner>_<slug>.tex
 │   ├── bibs/                      # reference.bib（首次使用时创建）
 │   └── stys/                      # story.cls、story.sty、story.bst
@@ -103,19 +103,19 @@ STORY/
 │   ├── outline.md                 # 章节简报与视觉计划
 │   ├── claims.md                  # 论断记录表
 │   ├── notation.md                # 全文符号约定
-│   ├── style.md                   # 可衡量的文字风格约定
+│   ├── style.md                   # 可衡量的文字风格约定与 ## Visual 视觉体系（按节共管）
 │   └── refs/                      # 阅读笔记与参考文献索引
 ├── miles/                         # 开题、考核、外审、答辩、归档
 │   └── <slug>/                    # milestone.yml、feedback/、simulations/、response/、materials/、template/、RECORD_*.md
 ├── tasks/                         # 持久化未解决工作与反馈承诺
-├── wkdrs/                         # 构建产物和可再生成报告，git 忽略
+├── wkdrs/                         # 构建产物、可再生成报告与临时 figs_studio/，git 忽略
 ├── execs/
 │   ├── run.sh                     # 学位论文构建入口
 │   ├── update.sh                  # 同步上游工作流；--adopt 安装骨架
 │   └── scpts/                     # import.sh、lint.sh、fmt.sh、inputs.sh
 ├── docs/                          # 文档网站与工作流指南
 ├── .story/memory/                 # 项目记忆；local/ 被 git 忽略
-├── .agents/                       # 中立 skill（含 references/ 与 5 个 Perl 审计器）、/story、/story-auto、8 核 scripts/ 与 rekey/refs
+├── .agents/                       # 中立 skill（含 references/ 与 7 个 Perl 工具）、/story、/story-auto、8 核 scripts/ 与 rekey/refs
 ├── .codex/                        # Codex hook、manifest 与 $story / $story-auto 插件
 ├── .claude/ .cursor/ .dsh/        # 各 harness 的入口与 hook
 ├── .kimi-code/ .pi/ .qwen/        # 各 harness 的入口与 hook
@@ -133,7 +133,7 @@ STORY/
 | `fronts/` | Front matter | 摘要、致谢、声明等前置材料 |
 | `chaps/` | Chapters | 每章一个 `<nn>_<slug>.tex` 文件，按大纲顺序编键 |
 | `backs/` | Back matter | 正文章节后的附录及其他材料，`<letter>_<slug>.tex` |
-| `figs/` | Figures | 图文件 `<owner>_<slug>.tex`；`srcs/` 保存成图与可编辑源文件（PDF、PPTX 等） |
+| `figs/` | Figures | 图文件 `<owner>_<slug>.tex`；`srcs/` 保存成图与可编辑源文件（PDF、HTML/SVG、`.py`、PPTX 等） |
 | `tabs/` | Tables | 有证据支持的表格 `<owner>_<slug>.tex` |
 | `bibs/` | Bibliographies | 学位论文参考文献 |
 | `stys/` | Styles | 可复用 class、package 与参考文献样式 |
@@ -156,7 +156,7 @@ STORY/
 | --- | --- | --- |
 | 学位论文入口 | `manus/main.tex` 或 `manus/main-zh.tex` | 前置/章节/后置顺序、全文宏、参考文献启用 |
 | 外观层 | `manus/stys/story.cls` | book 布局、页面尺寸、标题页、标题、本地化、链接与引用 |
-| 写作层 | `manus/stys/story.sty` | 章节和表格使用的 `\todo`、交叉引用辅助、表格列与写作宏 |
+| 写作层 | `manus/stys/story.sty` | 章节和表格使用的 `\todo`、交叉引用辅助、受保护表格宏（`\tablestyle`、`Light*` 高亮色）与写作宏 |
 | 参考文献样式 | `manus/stys/story.bst` | 参考文献条目的排版方式 |
 | 学位事实 | `degree/profile.tex` | 学位层级、论文语言、正式标题页字段、经确认页数上限 |
 
@@ -254,9 +254,15 @@ STORY_HARNESSES=all
 # 工作流交互程度，以及 Markdown/回复语言。
 INVOLVE=medium
 STORY_LANG=
+
+# 可选的无头 Chrome 路径与自定义图字体目录（.ttf/.otf）。
+CHROME=
+FIG_FONTS_DIR=
 ```
 
 `.env` 已被 Git 忽略：
+
+- **`CHROME` 与 `FIG_FONTS_DIR`：** `story-figs-designer` 中 `fig_render.pl` 的可选覆写项（`CHROME` 指定用于 HTML/SVG 矢量 PDF 渲染和接触表的 Chrome/Chromium 可执行路径；`FIG_FONTS_DIR` 提供由纯 Perl 自动注入 `@font-face` 的自定义 `.ttf`/`.otf` 字体目录，切勿在 `manus/figs/srcs/` 下直接放置 `fonts/` 目录）。
 
 - **`STORY_MAIN` 与 `LATEX_ENGINE`：** `STORY_MAIN` 为构建与 lint 选择默认入口（单次命令中的 `--main` 优先）。`LATEX_ENGINE` 留空时遵循入口文件的 `% !TeX program` 行；当 `--main` 显式指向非默认入口（例如答辩演示文稿）时，该文件的 `% !TeX program` 优先于 `.env` 中的 `LATEX_ENGINE`（`--engine` 优先级最高）。
 - **`INVOLVE=low|medium|high`：** 决定 skill 在你已给出的授权范围内，对尚未决定的裁量事项询问多少（`low` 采用推荐稳妥选项并说明；`medium` 按各 skill 写明的方式询问；`high` 对每个有影响的选择单独询问）。已有批准在其范围内持续有效；状态、审计或模拟评审请求绝不接着启动写入型 skill。任何参与度都不会跳过确认点（[规约 §7](docs/mds/story-workflow/writing-workflow-conventions.md#7-interaction-language-and-provenance)，英文）或 `AGENTS.md` §1 规定须先询问的选择（论文整体论证、章节边界、归属、出版物复用或学位要求）。
@@ -339,8 +345,8 @@ bash execs/scpts/fmt.sh --check
 | `story-syns-coach` † | 需要确认论文问题、中心论点、研究问题、主线或贡献 | `notes/story.md`、`contributions.md`、`publications.md`、`claims.md` |
 | `story-outl-planner` † | 已确认的论文总叙事需要转化为章节结构 | 带章节简报的 `notes/outline.md`、`notation.md`、尚无文件的章节的骨架 |
 | `story-chap-drafter` | 一个章节或一份前置/后置部分文件需要以作者的学术声音依据证据起草或修改；`trace` 只补充缺失的来源锚点，不重写正文 | 一个 `manus/chaps/`、`manus/fronts/` 或 `manus/backs/` 文件及同步台账 |
-| `story-tabs-builder` | 需要一张结果、比较、映射或综合表格 | 一个 `manus/tabs/<owner>_<slug>.tex` 文件，每个带数值或比较的行都有来源锚点 |
-| `story-figs-designer` | 需要一张概念、方法、结果或综合图 | 图文件 `manus/figs/<owner>_<slug>.tex` 与 `manus/figs/srcs/` 下的成图及可编辑源文件 |
+| `story-tabs-builder` | 需要一张结果、比较、映射或综合表格 | `manus/tabs/<owner>_<slug>.tex`（`references/table-design.md`、`degree/requirements.md` 优先、每数据行 `% src:`、可选 `fig_render.pl table` 预览） |
+| `story-figs-designer` | 需要规划视觉体系（`plan`）或制作/精修图（`explore`/`refine`/`proof`/`harmonize`） | `manus/figs/<owner>_<slug>.tex`、`figs/srcs/` 下可编辑源文件（`.html`/`.py`/TikZ 等）与 `.map.md`、`notes/style.md` `## Visual`、`fig_render.pl`/`fig_check.pl`/`audit_figs.pl` |
 | `story-refs-curator` | 需要添加、核验、阅读、去重或定位一项来源 | 参考文献条目与 `notes/refs/` 阅读笔记 |
 | `story-copy-editor` | 一个章节、一份前置/后置部分文件或整篇论文（`full`）需要润色作者声音、公式化表达、术语、衔接、重复或符号一致性 | 手稿修改、报告、建议性的 `tasks/prose.md` 或 `notes/style.md` |
 | `story-clms-auditor` | 数值、比较和学位贡献论断需要可追溯性检查，或某个数字看起来有误 | 论断与贡献状态、可重新生成的报告、`tasks/audits.md` 中的条目 |
@@ -366,12 +372,12 @@ slug 为缩写：`proj` 项目（project），`evid` 证据（evidence），`syn
 3. **塑造学位论文**——`story-syns-coach` 把研究历史组织成一个适合当前学位层级的问题、中心论点、研究主线、研究问题、贡献、出版/复用映射和候选论断。
 4. **规划章节**——作者把总叙事定稿后，`story-outl-planner` 为每一章（包括已起草的章节）映射目的、研究问题、贡献、论断、证据、视觉材料、依赖和退出条件。
 5. **建立文献基础**——`story-refs-curator` 核验书目身份，阅读承载论断的来源，并在 `notes/refs/` 下创建可检查的笔记。
-6. **逐章起草**——`story-chap-drafter` 依据已确认简报和证据写作；`story-tabs-builder` 与 `story-figs-designer` 创建可追溯视觉材料；同一次修改同步更新论断、符号与提纲记录。
+6. **逐章起草**——`story-chap-drafter` 依据已确认简报和证据写作；`story-tabs-builder`（遵循 `references/table-design.md` 与 `degree/requirements.md` 最高优先级）与 `story-figs-designer`（支持 `plan` → `notes/style.md` `## Visual`、可移植 HTML/SVG 或 Matplotlib `plot-kit.md`、位于 `wkdrs/figs_studio/` 的可选 `explore`/`refine`/`proof`/`harmonize` 工作室以及 `fig_check.pl` PDF/字体/重叠/`strays` 门控）创建可追溯视觉材料；同一次修改同步更新论断、符号与提纲记录。
 7. **润色而不改动事实**——`story-copy-editor` 删除集中出现的公式化表达，统一术语、作者声音、衔接与跨章节综合，通过 `check_conservation.pl` 证明受保护内容完全守恒，并用 `style_metrics.pl` 测量中英文风格指标及 `Never`/符号规范合规性。
 8. **审计**——`story-clms-auditor` 追溯数值和贡献论断；`story-cite-auditor` 检查引用键、书目卫生与文献断言（`cite_check.pl scan` 配合 `.agents/scripts/refs.sh --scan`）。失败项成为 `tasks/audits.md` 中未勾选的条目（仅由负责审计的 skill 在复审通过时勾选），全文审计新鲜度通过 `inputs_sha256` 快照确定性绑定（`audit_inputs.pl` / `cite_check.pl` 校验 `wkdrs/reports/{CLAIMS,CITES}_*.md`）。
 9. **评审与修改**——`story-exam-reviewer` 模拟适用于当前学位层级的评审；收到的反馈在 `feedback/` 下保持不变；`story-revs-resolver` 维护工作台账 `response/ledger.md`（点号 `R001` 起）与正式回复信 `response/reply_<date>.md`，记录正式结果，并在开启修改里程碑前先询问。
-10. **准备答辩**——培养项目确认要求答辩时，`story-defn-builder` 依据已核验论断以及已确认时长和格式规则创建叙事、问答库与可编辑演示文稿。
-11. **打包并冻结归档**——`story-depo-packer` 通过 `bash execs/scpts/lint.sh --deposit` 执行全部确定性预检（含由 `audit_inputs.pl` 与 `cite_check.pl` 验证的关口 5 `inputs_sha256` 检查），并结合 `audit_figs.pl` 核验[规约 §6（Deposit gates）](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates)（英文）中的其余关口，再生成本地归档包与带校验和的 RECORD。它绝不代替作者提交 commit、上传或递交，只有在你确认后才给记录的 commit 打 tag。
+10. **准备答辩**——培养项目确认要求答辩时，`story-defn-builder` 依据已核验论断以及已确认时长和格式规则创建叙事、问答库与可编辑演示文稿，并用 `fig_check.pl --floor 14 --sources` 校验重绘演示图、用 `fig_render.pl pages` 检查整体视觉节奏。
+11. **打包并冻结归档**——`story-depo-packer` 通过 `bash execs/scpts/lint.sh --deposit` 执行全部确定性预检（含由 `audit_inputs.pl` 与 `cite_check.pl` 验证的关口 5 `inputs_sha256` 检查，以及关口 1 的 `pdffonts` 全嵌与零 Type 3 字体检查），并结合升级版 `audit_figs.pl`（全图 PDF/字体/重叠/`strays` 硬门控）、可选 `fig_render.pl pages` 抽检核验[规约 §6（Deposit gates）](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates)（英文）中的其余关口，再生成本地归档包与带校验和的 RECORD。它绝不代替作者提交 commit、上传或递交，只有在你确认后才给记录的 commit 打 tag。
 
 任何阶段都可以运行 `story-flow-status`。其收集脚本（`scan.sh`，默认输出高密度摘要，`--verbose` 输出原文）汇报学位档案、证据完整性（`ok`、`tampered`、`missing`、`unregistered`）、各台账状态计数、文献阅读笔记覆盖率、全篇论断与引用审计的 `inputs_sha256` 新鲜度（`audit_inputs.pl` 与 `cite_check.pl`）、委员会确认情况、当前里程碑与 `response/ledger.md` 处置分布、阻塞/建议任务、可见 `\todo` 数量、构建是否最新，以及完整的 `lint.sh --no-build` 诊断，然后只推荐一个下一步行动。
 
@@ -513,7 +519,7 @@ agent 会先询问是否记录记忆；`INVOLVE=low` 把它改为先记录再说
 bash execs/update.sh
 ```
 
-更新器管理共享 agent 指令、中立 skill（含 `references/` 与 5 个零 Python Perl 5 审计器）、`.agents/scripts/`（8 脚本 hook 核心、`rekey.sh`、`refs.sh`）、`/story` 分流器与 `/story-auto` 流程、所选 harness 的入口树、Pi 扩展/代理、hook、Codex manifest、分流器包、工作流规约，以及 `execs/` 下的全部脚本。它在内容一致时保留已有软链（不制造无谓变动），并在 `execs/update.sh` 自身有上游更新时单趟自动重执行完成同步。harness 注册文件、项目配置与四份写作根目录配置（`latexmkrc`、`.latexindent.yaml`、`.editorconfig`、`.vscode/settings.json`）在普通更新与 `--adopt` 时若缺失会自动安装，已有配置在普通更新时保持不变，仅在传入 `--force` 时覆盖；`--diff` 与更新均会用 `.agents/scripts/json.sh` 进行结构化 JSON AST 检查并报告缺失 hook、过时路径/matcher（例如 `.codex/hooks.json` `SessionStart` matcher 或 `.devin/hooks.v1.json` `UserPromptSubmit`）或缺失的 allow 规则。`.gitignore`、`.env.example`、`degree/` 与 `manus/` 仅在 `--adopt` 且目标缺失时安装，普通更新从不覆盖；实例拥有的学位论文状态不在更新范围内。
+更新器管理共享 agent 指令、中立 skill（含 `references/` 与 7 个零 Python 核心 Perl 5 工具）、`.agents/scripts/`（8 脚本 hook 核心、`rekey.sh`、`refs.sh`）、`/story` 分流器与 `/story-auto` 流程、所选 harness 的入口树、Pi 扩展/代理、hook、Codex manifest、分流器包、工作流规约，以及 `execs/` 下的全部脚本。它在内容一致时保留已有软链（不制造无谓变动），并在 `execs/update.sh` 自身有上游更新时单趟自动重执行完成同步。harness 注册文件、项目配置与四份写作根目录配置（`latexmkrc`、`.latexindent.yaml`、`.editorconfig`、`.vscode/settings.json`）在普通更新与 `--adopt` 时若缺失会自动安装，已有配置在普通更新时保持不变，仅在传入 `--force` 时覆盖；`--diff` 与更新均会用 `.agents/scripts/json.sh` 进行结构化 JSON AST 检查并报告缺失 hook、过时路径/matcher（例如 `.codex/hooks.json` `SessionStart` matcher 或 `.devin/hooks.v1.json` `UserPromptSubmit`）或缺失的 allow 规则。`.gitignore`、`.env.example`、`degree/` 与 `manus/` 仅在 `--adopt` 且目标缺失时安装，普通更新从不覆盖；实例拥有的学位论文状态不在更新范围内。
 
 命令的通用形式是：
 
@@ -576,11 +582,12 @@ bash execs/update.sh --prune-retired
 
 ## 环境要求
 
-- Git 2.25+、Bash 3.2+ 与系统核心 Perl 5（仅用标准库；五个确定性 skill 审计器零 CPAN、零 Python 依赖）
+- Git 2.25+、Bash 3.2+ 与系统核心 Perl 5（仅用标准库；七个确定性 skill 工具 `audit_inputs.pl`、`cite_check.pl`、`check_conservation.pl`、`style_metrics.pl`、`audit_figs.pl`、`fig_render.pl`、`fig_check.pl` 零 CPAN、零 Python 依赖）
 - 带 `latexmk` 的较完整 TeX Live 或 MacTeX
 - 用于手稿格式化的 `latexindent`
 - 简体中文模板以及 `cjk` 选项下的中文摘要所需的 CTeX，以及 XeLaTeX 或 LuaLaTeX
-- 用于读取页数的 `pdfinfo`：`run.sh` 只有在它可用时才报告页数；没有它时，lint 改读构建日志，两者都读不到页数时发出警告
+- Poppler 命令行工具（`pdfinfo`、`pdffonts`、`pdftotext`、`pdftoppm`），用于页数统计、归档字体与 Type 3 检查、`fig_check.pl` 的 PDF/重叠/`strays` 核验与 3× PNG 预览（缺失时显式降级并给出说明）
+- 可选无头 Chrome 或 Chromium（`.env` 中可配置 `CHROME=`），用于 `fig_render.pl html`/`grid`/`pages` 矢量渲染与接触表生成
 - 用于可选字数统计的 `texcount`
 - 用于接入和上游更新的 `curl`
 - 用于证据指纹的 `shasum` 或 `sha256sum`

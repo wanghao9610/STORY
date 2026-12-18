@@ -24,20 +24,22 @@ bash .github/scripts/check_all.sh
 - **English-only kebab-case `references/`:** Optional on-demand skill references live under `.agents/skills/<skill>/references/*.md`, strictly in English with lowercase kebab-case filenames (zero `*_zh.md` files). `port.sh` symlinks them into all six named harness trees, and `check_consistency.sh` enforces kebab-case naming and zero `*_zh.md` references.
 - **Zero Python anywhere in STORY:** STORY ships **zero `.py` files** (outside user-created figure plotting scripts in a thesis's `manus/figs/srcs/`). All runtime scripts, hooks, porting, auditors, and tests use **Bash 3.2 + POSIX awk + core Perl 5** (standard library only, zero CPAN, zero `jq`, zero Python), plus Node.js 24 strictly for testing TypeScript/JS Pi extensions and the DSH router. `check_all.sh` enforces this by shadowing `jq`, `python`, and `python3` with failing PATH stubs for every Shell/Perl suite.
 
-## Shared 8-script `.agents/scripts/` core and 5 deterministic Perl auditors
+## Shared 8-script `.agents/scripts/` core and 7 zero-Python Perl 5 helpers
 
 - **Canonical 8-script core (`.agents/scripts/`):** All nine harnesses ship thin hook adapters (`story_commit_guard.sh`, `story_memory.sh`, `story_model_id.sh`, plus `story_involve_gate.sh` in five harnesses, `story_bash_gate.sh` in Claude Code and Devin, and `story_involve_record.sh` in Devin) that source the eight shared Bash 3.2 / POSIX awk core files:
   - `json.awk`, `json.sh`, `shell_heredoc.sh`, `commit_guard.sh`, `bash_gate.sh`, `involve.sh`, `memory.sh`, `model_id.sh`
   - Plus STORY's two cross-skill mechanical helpers: `rekey.sh` (conflict-free chapter/appendix/asset rekeying) and `refs.sh` (`--scan`, `--sync-index`, boundary-safe `--rename`).
   - Obsolete `*_core.sh`, `*_common.sh`, and `*_index.sh` scripts are rejected by `check_consistency.sh` and cleaned downstream via `execs/update.sh --prune-retired`.
 - **Pi extensions and agents:** `.pi/extensions/` ships `story-hooks/index.ts`, `story-permission-gate.ts`, `story-questionnaire.ts`, `story-plan-mode/`, and `story-subagent/`, paired with three named agents under `.pi/agents/` (`story-auditor.md`, `story-collector.md`, `story-implementer.md`).
-- **Five shared zero-Python Perl 5 skill auditors:**
+- **Seven shared zero-Python core Perl 5 skill helpers:**
   - `.agents/skills/story-clms-auditor/scripts/audit_inputs.pl` (`snapshot` / `check [--has-current-all]`, `inputs_sha256` binding `wkdrs/reports/CLAIMS_*.md`);
   - `.agents/skills/story-cite-auditor/scripts/cite_check.pl` (`scan` / `snapshot` / `check [--has-current-all]`, natbib + biblatex citation/hygiene/note audit and `inputs_sha256` binding `wkdrs/reports/CITES_*.md`);
   - `.agents/skills/story-copy-editor/scripts/check_conservation.pl` (exact conservation of numbers, math, keys, `% src:`, `\todo{}`, and float bodies);
-  - `.agents/skills/story-copy-editor/scripts/style_metrics.pl` (EN/ZH prose dial measurement and `Never`/notation-canon checks);
-  - `.agents/skills/story-figs-designer/scripts/audit_figs.pl` (outline, `manus/figs/`, `figs/srcs/`, `.map.md`/`.render.yml`, `MANIFEST.md` SHA-256, and `<owner>_` key audit).
-  - All five follow exit codes `0` (clean/current), `2` (findings/stale), `1` (error/unknown) and are symlinked into all six named harness trees by `port.sh`.
+  - `.agents/skills/story-copy-editor/scripts/style_metrics.pl` (EN/ZH prose dial measurement and `Never`/notation-canon checks, ignoring `## Visual`);
+  - `.agents/skills/story-figs-designer/scripts/audit_figs.pl` (outline, `manus/figs/`, `figs/srcs/` including `.html`, `.map.md`/`.render.yml`, `MANIFEST.md` SHA-256, `<owner>_` key audit, and batch `fig_check.pl` PDF gate);
+  - `.agents/skills/story-figs-designer/scripts/fig_render.pl` (`html` headless Chrome vector PDF + pure-Perl `@font-face` injector, `table` tight preview, fast chapter-scoped `onpage`, `grid`/`pages` contact sheets, and TeX `measure`);
+  - `.agents/skills/story-figs-designer/scripts/fig_check.pl` (graded Poppler PDF check for page count, slot width, embedded fonts, Type 3 fonts, type floor, edge clipping, text-on-text overlap, and `strays` unbacked numbers).
+  - All seven follow exit codes `0` (clean/current), `2` (findings/stale/hard-blocker), `1` (error/unknown) and are symlinked into all six named harness trees by `port.sh`. Zero bundled `.ttf`/`.otf`/`.png` binaries ship in STORY; custom fonts load via `.env` `FIG_FONTS_DIR`, `--fonts`, or per-figure folders.
 - **Four-script runtime ceiling (`execs/scpts/`):** `execs/scpts/` stays strictly at four scripts (`inputs.sh`, `lint.sh`, `fmt.sh`, `import.sh`), with `inputs.sh` providing the shared shell foundation for `run.sh`, `lint.sh`, `import.sh`, `fmt.sh`, `scan.sh`, `rekey.sh`, and `refs.sh`.
 
 ## Test suites, `check_all.sh`, `pre-push`, and CI

@@ -41,6 +41,13 @@ Four dials are judgment-only by design: never present a judgment dial as a deter
 
 An existing `notes/style.md` is updated in place and never overwritten with a scaffold.
 
+## Section-level co-ownership (`## Visual`)
+
+`notes/style.md` is shared at the section level between prose and visual craft:
+- **`story-copy-editor style`** owns the prose sections (`## Dials`, `## Thesis voice and conventions`, `## Prefer / Avoid`, `## Never`, `## Samples`) and **must preserve any existing `## Visual` section untouched**.
+- **`story-figs-designer`** owns `## Visual` (`### Visual dials`, `### Palette`, `### Display plan`, `### Visual references`) and may lazily initialize `notes/style.md` with frontmatter + `## Visual` before `story-copy-editor style` runs; it **must preserve all prose sections untouched**.
+- `style_metrics.pl` parses strictly by top-level `^##\s+` heading and ignores `## Visual` cleanly.
+
 ## Schema (`notes/style.md`)
 
 ```markdown
