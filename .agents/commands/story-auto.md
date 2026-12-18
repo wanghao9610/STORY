@@ -56,6 +56,15 @@ Open with one line stating the check and the resolved level, and repeat it as th
 4. After each run ends, take the next action its `Next action:` line names — under this grant, the six `†` skills are taken through step 2 just as the ten unmarked skills are — passing every action through the goal filter, the four guards, and step 2. Where it names none, or names `none`, run `story-flow-status` again.
 5. An action that failed is not retried on the same target. The fix a failure routes to, such as a missing reading note to `story-refs-curator` or a failed build to the chapter whose source broke, is itself a next action, taken once through step 2. When that fails too, stop.
 
+### Parallel and multi-agent coordination
+
+When the current session is already running in a collaborative multi-agent mode, or when the goal decomposes into multiple independent units whose prerequisites are already met and whose target files do not overlap (disjoint chapters, sibling tables/figures for a chapter, batched literature reading notes, or chapter-scoped read-only audits), the coordinator may advance those units in parallel under conventions §8 (Delegation and collaborative multi-agent sessions):
+
+- Each parallel unit still counts as one start against the 2-start cap per `(skill, target, mode, trigger)` and propagates the resolved `involve=<level>`, language, `STORY_MAIN`, and any per-target Q&A ledger (never passing the parent session's model-resolver command).
+- Single-writer ownership holds throughout: workers edit only their assigned disjoint files (or an isolated workspace landed back before cleanup); the coordinator integrates shared ledgers (`notes/*`, active entry point, `manus/bibs/reference.bib`, `tasks/*`), runs `bash execs/run.sh` and `bash execs/scpts/lint.sh --no-build`, and handles explicit-path commits.
+- Independent audits and mock examination (`story-clms-auditor`, `story-cite-auditor`, `story-exam-reviewer`) run in fresh, blind context without reusing drafting discussion chatter; every rule in `What a goal run never does` (including `mates/`, `degree/`, `miles/*/feedback/`, Deposit Gates 1–8, dirty-ledger protection, read-only goal guard, and mandatory author confirmations) stays unchanged, and any local peer loop that stalls for 2–3 rounds without convergence escalates to the coordinator or author.
+- When no parallel units exist or the host provides no delegation or multi-agent capability, fall back to the sequential loop above.
+
 ## What a goal run never does
 
 These stay outside the grant whatever the goal says and whatever level resolves. The run stops at the first one it would need and names it as its `Next action:` instead of taking it:

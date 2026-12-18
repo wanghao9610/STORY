@@ -337,6 +337,23 @@ printf '%s\n' '{"type":"event_msg","payload":{"type":"user_message","message":"$
 out="$(cd "${PROJ}" && printf '%s' "$(codex_patch_payload "${patch_rel}" "${CODEX_TR}")" | bash "${PROJ}/.codex/hooks/story_involve_gate.sh" 2>/dev/null)"
 [[ "${out}" == *'"behavior":"allow"'* ]] || fail "Codex edit gate did not restore .env low after bare command"
 
+printf 'INVOLVE=medium\n' > "${PROJ}/.env"
+printf '%s\n' '{"type":"event_msg","payload":{"type":"user_message","message":"/swarm draft chapter 3 involve=low"}}' > "${CODEX_TR}"
+out="$(cd "${PROJ}" && printf '%s' "$(codex_patch_payload "${patch_rel}" "${CODEX_TR}")" | bash "${PROJ}/.codex/hooks/story_involve_gate.sh" 2>/dev/null)"
+[[ "${out}" == *'"behavior":"allow"'* ]] || fail "Codex edit gate ignored /swarm involve=low over .env medium"
+printf '%s\n' '{"type":"event_msg","payload":{"type":"user_message","message":"/swarm draft chapter 4"}}' >> "${CODEX_TR}"
+out="$(cd "${PROJ}" && printf '%s' "$(codex_patch_payload "${patch_rel}" "${CODEX_TR}")" | bash "${PROJ}/.codex/hooks/story_involve_gate.sh" 2>/dev/null)"
+[[ -z "${out}" ]] || fail "Codex edit gate did not reset to .env medium on tokenless /swarm"
+printf '%s\n' '{"type":"event_msg","payload":{"type":"user_message","message":"/teamwork audit chapter 3 involve=low"}}' >> "${CODEX_TR}"
+out="$(cd "${PROJ}" && printf '%s' "$(codex_patch_payload "${patch_rel}" "${CODEX_TR}")" | bash "${PROJ}/.codex/hooks/story_involve_gate.sh" 2>/dev/null)"
+[[ "${out}" == *'"behavior":"allow"'* ]] || fail "Codex edit gate ignored /teamwork involve=low over .env medium"
+for prot_rel in 'mates/MANIFEST.md' 'degree/profile.tex' 'miles/defense/feedback/comments.md' '.env'; do
+    prot_patch="$(printf '*** Begin Patch\n*** Update File: %s\n@@\n-a\n+b\n*** End Patch' "${prot_rel}")"
+    out="$(cd "${PROJ}" && printf '%s' "$(codex_patch_payload "${prot_patch}" "${CODEX_TR}")" | bash "${PROJ}/.codex/hooks/story_involve_gate.sh" 2>/dev/null)"
+    [[ -z "${out}" ]] || fail "Codex edit gate allowed protected path ${prot_rel} under /teamwork involve=low"
+done
+printf 'INVOLVE=low\n' > "${PROJ}/.env"
+
 QWEN_TR="${WORK_DIR}/qwen-chat.jsonl"
 printf '%s\n' '{"type":"user","message":{"role":"user","parts":[{"text":"/story-chap-drafter 3 involve=high"}]}}' > "${QWEN_TR}"
 out="$(run_hook .qwen/hooks/story_involve_gate.sh "$(edit_payload "${PROJ}/manus/chaps/01_intro.tex" "${QWEN_TR}")" QWEN_PROJECT_DIR="${PROJ}")"
@@ -345,6 +362,12 @@ printf 'INVOLVE=medium\n' > "${PROJ}/.env"
 printf '%s\n' '{"type":"user","message":{"role":"user","parts":[{"text":"/story-chap-drafter 3 involve=low"}]}}' >> "${QWEN_TR}"
 out="$(run_hook .qwen/hooks/story_involve_gate.sh "$(edit_payload "${PROJ}/manus/chaps/01_intro.tex" "${QWEN_TR}")" QWEN_PROJECT_DIR="${PROJ}")"
 [[ "${out}" == *"${allow_word}"* ]] || fail "Qwen edit gate ignored transcript involve=low over .env medium"
+printf '%s\n' '{"type":"user","message":{"role":"user","parts":[{"text":"/swarm draft chapter 3"}]}}' >> "${QWEN_TR}"
+out="$(run_hook .qwen/hooks/story_involve_gate.sh "$(edit_payload "${PROJ}/manus/chaps/01_intro.tex" "${QWEN_TR}")" QWEN_PROJECT_DIR="${PROJ}")"
+[[ -z "${out}" ]] || fail "Qwen edit gate did not reset to .env medium on tokenless /swarm"
+printf '%s\n' '{"type":"user","message":{"role":"user","parts":[{"text":"/teamwork /story-auto chapter 3 involve=low"}]}}' >> "${QWEN_TR}"
+out="$(run_hook .qwen/hooks/story_involve_gate.sh "$(edit_payload "${PROJ}/manus/chaps/01_intro.tex" "${QWEN_TR}")" QWEN_PROJECT_DIR="${PROJ}")"
+[[ "${out}" == *"${allow_word}"* ]] || fail "Qwen edit gate ignored /teamwork /story-auto involve=low over .env medium"
 printf 'INVOLVE=low\n' > "${PROJ}/.env"
 
 # Devin UserPromptSubmit session state (story_involve_record.sh) overrides .env
@@ -370,6 +393,30 @@ printf 'INVOLVE=low\n' > "${PROJ}/.env"
 run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/goal /story-auto chapter 3 involve=high' 'devin-sess-1')" TMPDIR="${DEVIN_TMP}" >/dev/null
 out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-1')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
 [[ -z "${out}" ]] || fail 'Devin UserPromptSubmit wrapped involve=high did not override .env low'
+printf 'INVOLVE=medium\n' > "${PROJ}/.env"
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/swarm draft chapter 3 involve=low' 'devin-sess-2')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-2')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ "${out}" == *'"decision":"approve"'* ]] || fail 'Devin UserPromptSubmit /swarm involve=low did not override .env medium'
+for prot_rel in 'mates/MANIFEST.md' 'degree/profile.tex' 'miles/defense/feedback/comments.md' '.env'; do
+    out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/${prot_rel}" 'devin-sess-2')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+    [[ -z "${out}" ]] || fail "Devin edit gate allowed protected path ${prot_rel} under /swarm involve=low"
+done
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload 'please use swarm involve=high' 'devin-sess-2')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-2')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ "${out}" == *'"decision":"approve"'* ]] || fail 'Devin UserPromptSubmit non-command swarm prose overwrote recorded involve=low'
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/swarm new task without token' 'devin-sess-2')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-2')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ -z "${out}" ]] || fail 'Devin UserPromptSubmit tokenless /swarm did not reset to .env medium'
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/teamwork audit chapter 3 involve=low' 'devin-sess-2')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-2')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ "${out}" == *'"decision":"approve"'* ]] || fail 'Devin UserPromptSubmit /teamwork involve=low did not override .env medium'
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/swarm draft ch3 stop=mentions involve=low here' 'devin-sess-2')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-2')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ -z "${out}" ]] || fail 'Devin UserPromptSubmit /swarm stop= clause leaked involve=low'
+run_hook .devin/hooks/story_involve_record.sh "$(devin_prompt_payload '/swarm /story-auto chapter 3 involve=low' 'devin-sess-2')" TMPDIR="${DEVIN_TMP}" >/dev/null
+out="$(run_hook .devin/hooks/story_involve_gate.sh "$(devin_edit_sid_payload "${PROJ}/manus/chaps/01_intro.tex" 'devin-sess-2')" DEVIN_PROJECT_DIR="${PROJ}" TMPDIR="${DEVIN_TMP}")"
+[[ "${out}" == *'"decision":"approve"'* ]] || fail 'Devin UserPromptSubmit /swarm /story-auto involve=low did not override .env medium'
+printf 'INVOLVE=low\n' > "${PROJ}/.env"
 
 # Strict .env INVOLVE parsing: invalid values fall back to medium; `export` and
 # leading spaces are accepted across every gate.
@@ -450,6 +497,24 @@ expect_level low 'a skill the goal run starts without a token keeps the typed le
 printf '%s\n' '{"type":"user","isSidechain":false,"message":{"content":"<command-name>/story-x</command-name>' >> "${TRANSCRIPT}"
 typed /story-flow-status >> "${TRANSCRIPT}"
 expect_level medium 'a malformed transcript line hides no later typed command'
+typed /swarm 'draft chapter 3 involve=low' >> "${TRANSCRIPT}"
+expect_level low 'a typed /swarm involve=low sets the level'
+chat 'please use swarm involve=high and /teamwork involve=high' >> "${TRANSCRIPT}"
+expect_level low 'non-command swarm prose resets nothing'
+typed /swarm 'new task without token' >> "${TRANSCRIPT}"
+expect_level medium 'a tokenless /swarm resets to .env'
+typed /teamwork 'audit chapter 3 involve=low' >> "${TRANSCRIPT}"
+expect_level low 'a typed /teamwork involve=low sets the level'
+typed /swarm '/story-auto chapter 3 stop=mentions involve=low here' >> "${TRANSCRIPT}"
+expect_level medium 'a /swarm command respects the stop= boundary and resets to .env'
+typed /swarm '/story-auto chapter 3 involve=low' >> "${TRANSCRIPT}"
+expect_level low 'a wrapped /swarm /story-auto involve=low sets the level'
+out="$(run_hook .claude/hooks/story_involve_gate.sh "$(edit_payload "${PROJ}/manus/main.tex" "${TRANSCRIPT}")" CLAUDE_PROJECT_DIR="${PROJ}")"
+[[ "${out}" == *"${allow_word}"* ]] || fail 'Claude edit gate ignores /swarm /story-auto involve=low over .env medium'
+for prot_rel in 'mates/MANIFEST.md' 'degree/profile.tex' 'miles/defense/feedback/comments.md' '.env'; do
+    out="$(run_hook .claude/hooks/story_involve_gate.sh "$(edit_payload "${PROJ}/${prot_rel}" "${TRANSCRIPT}")" CLAUDE_PROJECT_DIR="${PROJ}")"
+    [[ -z "${out}" ]] || fail "Claude edit gate allowed protected path ${prot_rel} under /swarm involve=low"
+done
 
 # ...and a gate follows the resolved level, not .env alone.
 typed /story-chap-drafter '3 involve=low' > "${TRANSCRIPT}"

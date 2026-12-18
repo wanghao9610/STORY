@@ -17,4 +17,6 @@ Adapt only its invocation spelling for Kimi Code:
 For an unmarked skill, start it with the Skill tool and follow the Kimi-owned copy from the current project's available skills.
 For a skill marked `†`, this `/story-auto` invocation is the author's explicit grant: announce one line first (what matched, which target), then dispatch one subagent that reads `.kimi-code/skills/<name>/SKILL.md` in full and follows it with the resolved `involve=<level>` token, resolved language, and any per-target Q&A ledger, logging `what matched -> what ran -> what it wrote` in the decisions record, as the shared file says.
 
+In an `AgentSwarm` session, coordinate disjoint independent units under conventions §8 & §11, keeping blind audits and mock examinations isolated from drafting chatter, shared ledgers and commits single-writer under the coordinator, and every confirmation and `†` boundary intact.
+
 If `.agents/commands/story-auto.md` is missing, report that the project does not contain the STORY goal-run procedure instead of guessing from the plugin package.

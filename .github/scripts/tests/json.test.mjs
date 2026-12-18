@@ -203,6 +203,96 @@ test("story_json_models and story_json_invocations reverse-scan files identicall
     }
 });
 
+test("story_json_invocations recognizes /swarm and /teamwork across agy, codex, qwen, and claude (reverse and forward)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "story-json-swarm-"));
+    try {
+        const cases = [
+            {
+                mode: "agy",
+                lines: [
+                    '{"type":"USER_INPUT","content":"<USER_REQUEST>\\n/swarm draft ch3 involve=low\\n</USER_REQUEST>"}',
+                    '{"type":"USER_INPUT","content":"<USER_REQUEST>\\nplease use swarm involve=high\\n</USER_REQUEST>"}',
+                    '{"type":"USER_INPUT","content":"<USER_REQUEST>\\n/swarming involve=high\\n</USER_REQUEST>"}',
+                ],
+                expected: "T\tdraft ch3 involve=low",
+            },
+            {
+                mode: "agy",
+                lines: [
+                    '{"type":"USER_INPUT","content":"<USER_REQUEST>\\n/swarm draft ch3 involve=low\\n</USER_REQUEST>"}',
+                    '{"type":"USER_INPUT","content":"<USER_REQUEST>\\n/teamwork\\n</USER_REQUEST>"}',
+                ],
+                expected: "T\t",
+            },
+            {
+                mode: "agy",
+                lines: [
+                    '{"type":"USER_INPUT","content":"<USER_REQUEST>\\n/swarm /story-auto chapter 3 involve=low\\n</USER_REQUEST>"}',
+                ],
+                expected: "T\tchapter 3 involve=low",
+            },
+            {
+                mode: "codex",
+                lines: [
+                    '{"type":"event_msg","payload":{"type":"user_message","message":"/swarm draft ch3 involve=low"}}',
+                    '{"type":"event_msg","payload":{"type":"user_message","message":"plain mention of /teamwork involve=high"}}',
+                ],
+                expected: "T\tdraft ch3 involve=low",
+            },
+            {
+                mode: "codex",
+                lines: [
+                    '{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"/teamwork audit ch3 involve=low"}]}}',
+                ],
+                expected: "T\taudit ch3 involve=low",
+            },
+            {
+                mode: "qwen",
+                lines: [
+                    '{"type":"user","message":{"parts":[{"text":"/swarm draft ch3 involve=low"}]}}',
+                    '{"type":"user","message":{"parts":[{"text":"please use teamwork involve=high"}]}}',
+                ],
+                expected: "T\tdraft ch3 involve=low",
+            },
+            {
+                mode: "qwen",
+                lines: [
+                    '{"type":"user","message":{"parts":[{"text":"<command-name>/teamwork</command-name><command-args>audit ch3 involve=low</command-args>"}]}}',
+                ],
+                expected: "T\taudit ch3 involve=low",
+            },
+            {
+                mode: "claude",
+                lines: [
+                    '{"type":"user","message":{"content":"<command-name>/swarm</command-name><command-args>draft ch3 involve=low</command-args>"}}',
+                    '{"type":"user","message":{"content":"please use /teamwork involve=high"}}',
+                ],
+                expected: "T\tdraft ch3 involve=low",
+            },
+            {
+                mode: "claude",
+                lines: [
+                    '{"type":"user","message":{"content":"<command-name>/goal</command-name><command-args>/teamwork audit ch3 involve=low</command-args>"}}',
+                ],
+                expected: "T\t/teamwork audit ch3 involve=low",
+            },
+        ];
+        cases.forEach(({ mode, lines, expected }, idx) => {
+            const file = join(dir, `case-${idx}-${mode}.jsonl`);
+            writeFileSync(file, lines.join("\n") + "\n");
+            const rev = spawnSync("bash", ["-c", 'set -euo pipefail; source "$1"; story_json_invocations "$2" < "$3"', "_", helper, mode, file], { encoding: "utf8" });
+            const fwd = spawnSync("bash", ["-c", 'set -euo pipefail; source "$1"; STORY_JSON_REV=none story_json_invocations "$2" < "$3"', "_", helper, mode, file], { encoding: "utf8" });
+            const pipe = spawnSync("bash", ["-c", 'set -euo pipefail; source "$1"; cat "$3" | story_json_invocations "$2"', "_", helper, mode, file], { encoding: "utf8" });
+            for (const res of [rev, fwd, pipe]) {
+                assert.equal(res.status, 0, `${mode}#${idx}: ${res.stderr}`);
+                assert.equal(res.stdout.replace(/\n$/, ""), expected, `${mode}#${idx}`);
+            }
+        });
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 test("story_json_read and a(i) numeric coercion handle 10+ args, fallback chains, and multiline values", () => {
     const objRes = spawnSync(
         "bash",

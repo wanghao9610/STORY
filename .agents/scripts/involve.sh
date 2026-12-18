@@ -104,11 +104,12 @@ story_involve_token() { # $1 = command-args text -> low | medium | high | empty
     printf '%s' "${found}"
 }
 
-# Parse a typed user prompt: exit 1 if not a leading /story* command (or a
-# single slash-command wrapper such as `/goal /story-auto ...`), else print its
-# involve token (or empty if none) and exit 0.
+# Parse a typed user prompt: exit 1 if not a leading /story*, /swarm, or
+# /teamwork command (or a single slash-command wrapper such as
+# `/goal /story-auto ...` or `/swarm /story-auto ...`), else print its involve
+# token (or empty if none) and exit 0.
 story_involve_prompt_token() { # $1 = prompt text
-    local text="$1" args re='^(/[a-z0-9_-]+[[:space:]]+)?/story(-[a-z0-9-]+)?([[:space:]]|$)'
+    local text="$1" args re='^(/[a-z0-9_-]+[[:space:]]+)?/(story(-[a-z0-9-]+)?|swarm|teamwork)([[:space:]]|$)'
     text="${text#"${text%%[![:space:]]*}"}"
     [[ "${text}" =~ ${re} ]] || return 1
     args="${text#"${BASH_REMATCH[0]}"}"

@@ -380,7 +380,7 @@ if (@errs) { print "$_\n" for @errs; exit 1; }
     fail "${CONVENTIONS}: Section loading map line ranges drifted from actual headings"
     conv_errors=1
 fi
-for pinned in '5|Human-writing contract' '8|Completion handoff' '8|Goal runs' '11|Invocation and tags' '11|Hooks and model provenance'; do
+for pinned in '5|Human-writing contract' '8|Completion handoff' '8|Goal runs' '8|Delegation and collaborative multi-agent sessions' '11|Invocation and tags' '11|Hooks and model provenance' '11|Multi-agent adapters'; do
     if ! awk -v want="${pinned}" '
         /^## [0-9]+\. / { n = $2; sub(/\.$/, "", n) }
         /^### / { h = substr($0, 5); if (n "|" h == want) found = 1 }
@@ -392,13 +392,46 @@ done
 for rule in 'Preserve the record.' 'Match the writer.' 'Review pattern clusters, not words.' 'Rewrite and verify.'; do
     grep -qF "**${rule}**" "${CONVENTIONS}" || { fail "${CONVENTIONS}: the human-writing contract (§5) lost its '${rule}' rule"; conv_errors=1; }
 done
-HARNESS_WORDS='antigravity|claude|codex|cursor|devin|kimi|qwen|(^|[^[:alnum:]_])(agy|pi|dsh)([^[:alnum:]_]|$)|spawn_agent|reasoning_effort|AgentSwarm|SessionStart|SubagentStart|default_effort|UserPromptSubmit|PreToolUse|PermissionRequest|beforeShellExecution|before_agent_start|model_select|tool_call|openai\.yaml|allow_implicit_invocation|disable-model-invocation|hooks\.json|hooks\.v1\.json|skills\.json|settings\.json|\$story-|/skill:'
+HARNESS_WORDS='antigravity|claude|codex|cursor|devin|kimi|qwen|(^|[^[:alnum:]_])(agy|pi|dsh)([^[:alnum:]_]|$)|spawn_agent|reasoning_effort|AgentSwarm|SessionStart|SubagentStart|default_effort|UserPromptSubmit|PreToolUse|PermissionRequest|beforeShellExecution|before_agent_start|model_select|tool_call|openai\.yaml|allow_implicit_invocation|disable-model-invocation|hooks\.json|hooks\.v1\.json|skills\.json|settings\.json|\$story-|/skill:|/swarm|/teamwork|run_workflow|Agent Teams|story_subagent|invoke_subagent|define_subagent'
 harness_hits="$(awk '/^## 11\. /{exit} {print}' "${CONVENTIONS}" | grep -niE "${HARNESS_WORDS}" || true)"
 if [[ -n "${harness_hits}" ]]; then
     fail "${CONVENTIONS}: harness-specific wording before §11 (harness adapters), the one section allowed to carry it:"
     printf '%s\n' "${harness_hits}" | sed 's/^/      /'
     conv_errors=1
 fi
+for neutral_doc in AGENTS.md .agents/commands/story-auto.md; do
+    neutral_hits="$(grep -niE "${HARNESS_WORDS}" "${neutral_doc}" || true)"
+    if [[ -n "${neutral_hits}" ]]; then
+        fail "${neutral_doc}: harness-specific wording violates adapter boundary:"
+        printf '%s\n' "${neutral_hits}" | sed 's/^/      /'
+        conv_errors=1
+    fi
+done
+if ! grep -qF '**Collaborative multi-agent sessions:**' AGENTS.md; then
+    fail 'AGENTS.md: missing multi-agent collaboration guardrails in §7'
+    conv_errors=1
+fi
+if ! grep -qF '### Parallel and multi-agent coordination' .agents/commands/story-auto.md; then
+    fail '.agents/commands/story-auto.md: missing parallel and multi-agent coordination section'
+    conv_errors=1
+fi
+PARALLEL_SKILLS=(story-chap-drafter story-cite-auditor story-clms-auditor story-copy-editor story-exam-reviewer story-figs-designer story-refs-curator story-tabs-builder)
+while IFS= read -r skill; do
+    [[ -n "${skill}" ]] || continue
+    want_del=false
+    case " ${PARALLEL_SKILLS[*]} " in *" ${skill} "*) want_del=true ;; esac
+    for root in "${ROOTS[@]}"; do
+        has_del=false
+        grep -qF '**Delegation.**' "${root}/${skill}/SKILL.md" 2>/dev/null && has_del=true
+        if [[ "${want_del}" == true && "${has_del}" != true ]]; then
+            fail "${root}/${skill}/SKILL.md: missing **Delegation.** cue (conventions §8)"
+            conv_errors=1
+        elif [[ "${want_del}" == false && "${has_del}" == true ]]; then
+            fail "${root}/${skill}/SKILL.md: serialized/gate skill must not carry a **Delegation.** cue"
+            conv_errors=1
+        fi
+    done
+done <<< "${BASE}"
 if ! awk '/^## 11\. /{f=1;next} f&&NF{print;exit}' "${CONVENTIONS}" | grep -Fq 'This is the one section of this file that names a harness'; then
     fail "${CONVENTIONS}: §11 (harness adapters) no longer opens by claiming the harness names"
     conv_errors=1
