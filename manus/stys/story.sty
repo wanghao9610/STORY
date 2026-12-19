@@ -22,6 +22,7 @@
 \@ifpackageloaded{amssymb}{}{\RequirePackage{amssymb}}
 \@ifpackageloaded{mathtools}{}{\RequirePackage{mathtools}}
 \RequirePackage{xspace}
+\@ifpackageloaded{url}{}{\RequirePackage{url}}
 \@ifpackageloaded{booktabs}{}{\RequirePackage{booktabs}}
 \RequirePackage{tabularx}
 \RequirePackage{array}
@@ -119,7 +120,7 @@
 %% \chapref..\appref wrap \cref when cleveref is loaded (before or after this
 %% package) and fall back cleanly to \ref under classes that do not load cleveref.
 \ifstory@sty@chinese
-  \newcommand{\story@fallback@chapref}[1]{第~\ref{#1}~章}
+  \newcommand{\story@fallback@chapref}[1]{第\ref{#1}章}
   \newcommand{\story@fallback@figref}[1]{图~\ref{#1}}
   \newcommand{\story@fallback@tabref}[1]{表~\ref{#1}}
   \newcommand{\story@fallback@eqnref}[1]{式~(\ref{#1})}
@@ -174,10 +175,12 @@
     \fi
   }%
   \AtBeginDocument{%
-    \DeclareRobustCommand{\algref}[1]{%
-      \def\story@alg@target{#1}%
-      \futurelet\story@next\story@algref@check
-    }%
+    \@ifundefined{algref}{%
+      \DeclareRobustCommand{\algref}[1]{%
+        \def\story@alg@target{#1}%
+        \futurelet\story@next\story@algref@check
+      }%
+    }{}%
   }%
 }{}
 
