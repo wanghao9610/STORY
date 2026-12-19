@@ -1,3 +1,8 @@
+> **Nanjing University (`nju`) Thesis Branch:** This branch adapts STORY to Nanjing University's LaTeX thesis class [`njuthesis`](https://github.com/nju-lug/NJUThesis) (built into TeX Live 2025, LPPL 1.3c).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/font/bibliography switches, `degree/profile.tex` metadata mapping, and `execs/update.sh` compatibility.
+> Build with `bash execs/run.sh` (XeLaTeX) and check with `bash execs/scpts/lint.sh`.
+> For the generic university-neutral STORY template, switch to the [`main`](https://github.com/wanghao9610/STORY) branch.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

@@ -29,7 +29,7 @@
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
-% official_template:
+% official_template: https://github.com/nju-lug/NJUThesis
 
 %% Allowed values: empty | stable https:// URL | repository-relative path.（合法值：留空 | 稳定的 https:// URL | 仓库相对路径。）
 %% Record the primary official source here and additional sources in degree/requirements.md.（此处记录首要正式来源；其他来源写入 degree/requirements.md。）
@@ -55,7 +55,7 @@
 \author{\storylocalized{Author Name}{作者姓名}}
 
 %% Value: \storylocalized{<official English institution>}{<official Chinese institution>}.（值格式：\storylocalized{<学校正式英文名>}{<学校正式中文名>}。）
-\university{\storylocalized{University Name}{学校名称}}
+\university{\storylocalized{Nanjing University}{南京大学}}
 
 %% Value: \storylocalized{<official English unit>}{<official Chinese unit>}.（值格式：\storylocalized{<培养单位正式英文名>}{<培养单位正式中文名>}。）
 %% The unit may be a department, school, faculty, or program, as the template requires.（按模板要求填写院、系、学部或培养项目等单位。）
@@ -63,7 +63,7 @@
 
 %% Value: \storylocalized{<official English statement>}{<official Chinese statement>}, printed above the degree name.（值格式：\storylocalized{<正式英文提交说明>}{<正式中文提交说明>}，印在学位名称上方。）
 %% Use the official template's exact statement, or \submissionstatement{} when the template prints none.（使用正式模板中的原文；模板不印此说明时写 \submissionstatement{}。）
-\submissionstatement{\storylocalized{Submission Statement}{提交说明}}
+\submissionstatement{}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
 %% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
@@ -87,3 +87,42 @@
 
 %% Allowed values: \the\year while drafting | a confirmed four-digit year, for example 2027.（合法值：起草时使用 \the\year | 经确认的四位年份，例如 2027。）
 \copyrightyear{\the\year}
+
+%% ==============================================================================
+%% NJU-SPECIFIC METADATA (forwarded to \njusetup[info]{...} by stys/story-nju.sty)
+%% 南京大学模板附加元数据（由 stys/story-nju.sty 转发至 \njusetup[info]{...}）
+%% ==============================================================================
+%% - Standard STORY fields above (\title, \author, \department, \degree, \advisor,
+%%   \graduationdate) automatically populate njuthesis's title/title*, author/author*,
+%%   department/department*, degree/degree*, supervisor/supervisor*, and submit-date.
+%% - supervisor-title is combined with the Chinese \advisor name into njuthesis's
+%%   supervisor={姓名, 职称} pair (unless \advisor already includes a comma or
+%%   supervisor={...} is set explicitly here).
+%% - Dates in YYYY-MM-DD format generate both Chinese and English dates automatically;
+%%   set submit-date={} for blank underlined date lines on the cover.
+%% - For degree=professional, major accepts {封面专业学位类别(领域), 摘要专业}.
+\storyunivsetup{
+  student-id       = {DG0000000},
+  grade            = {20XX},
+  major            = {专业名称},
+  major*           = {Major Name},
+  field            = {研究方向},
+  field*           = {Research Field},
+  supervisor-title = {教授},
+  keywords         = {关键词一, 关键词二, 关键词三},
+  keywords*        = {Keyword one, Keyword two, Keyword three},
+  clc              = {},
+  udc              = {},
+  secret-level     = {},
+  % supervisor-ii      = {第二导师姓名, 教授},
+  % supervisor-ii*     = {Professor Co-Advisor Name},
+  % submit-date        = {2027-05-20},
+  % defend-date        = {2027-06-01},
+  % confer-date        = {2027-06-20},
+  % bottom-date        = {2027-06-20},
+  % chairman           = {答辩主席~教授},
+  % reviewer           = {评阅人一~教授, 评阅人二~副教授},
+  % email              = {author@smail.nju.edu.cn},
+  % supervisor-contact = {所在院系 仙林大道 163 号 210046},
+  % school-code        = {10284},
+}

@@ -1,55 +1,78 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
-%% Build: bash execs/run.sh
-%% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY 南京大学学位论文入口（基于 TeX Live 内置 njuthesis 文档类）。
+%% 构建：bash execs/run.sh
+%% 检查：bash execs/scpts/lint.sh
+%%
+%% 常用文档类选项切换示例（完整说明见仓库根目录 TEMPLATE.md）：
+%%   学位类型：type=doctor（博士，默认）| type=master（硕士）| type=bachelor（本科）| type=postdoc（博士后）
+%%   学位类别：degree=academic（学术学位，默认）| degree=professional（专业学位）
+%%   声明页：  decl-page=true（生成原创性声明与出版授权书/诚信承诺书）| decl-page=false（关闭）
+%%   盲审模式：anonymous（隐藏个人与导师信息；如需同时隐藏南大校徽/校名，见下方 \njusetup[anonymous-mode]）
+%%   单双面：  twoside（默认，适合双面印刷）| oneside（单面电子版）
+%%   字体集：  fontset=fandol（默认，跨 macOS/Linux/Windows 零系统字体依赖）| fontset=mac | fontset=macoffice | fontset=win
+%%   国图封面：nl-cover=true（仅研究生，单独生成国家图书馆封面）
+%%
+%% 硕士学术学位示例：
+%% \documentclass[type=master,decl-page=true,biblatex=false,fontset=fandol]{njuthesis}
+%% 硕士专业学位示例：
+%% \documentclass[type=master,degree=professional,decl-page=true,biblatex=false,fontset=fandol]{njuthesis}
+%% 本科毕业论文示例：
+%% \documentclass[type=bachelor,decl-page=true,biblatex=false,fontset=fandol]{njuthesis}
+%% 盲审版示例：
+%% \documentclass[type=doctor,anonymous,biblatex=false,fontset=fandol]{njuthesis}
+%% 如需使用 njuthesis 原生 biblatex + biber（GB/T 7714-2015），请移除下方的 biblatex=false，
+%% 取消导言区 \addbibresource 与文末 \printbibliography 注释，并保持 BibTeX 两行注释状态。
+\documentclass[type=doctor,decl-page=true,biblatex=false,fontset=fandol]{njuthesis}
+\usepackage{stys/story-nju}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% 学位与封面元数据以 degree/profile.tex 为唯一事实源。
+\storyloadprofile{../degree/profile}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% 如需在盲审模式下同时隐藏校徽、校名与学校代码，取消下一行注释：
+% \njusetup[anonymous-mode]{no-nju=true}
 
-%% Thesis-wide notation belongs here and in notes/notation.md.
-% \newcommand{\method}{MethodName\xspace}
+%% 如需启用 njuthesis 内置定理环境（theorem, lemma, definition, corollary, proof 等），取消注释：
+% \njusetup[theorem]{define}
+
+%% 如已移除上方 biblatex=false 改用原生 biblatex + biber（需要可用的 biber 程序）：
+% \njusetup[bib]{style=numeric} % 可选 numeric（顺序编码）| author-year（著者-出版年）
+% \addbibresource{bibs/reference.bib}
+
+%% 全文统一使用的符号命令写在这里，并同步登记到 notes/notation.md。
+% \newcommand{\method}{方法名称\xspace}
 
 \begin{document}
 
 \hypersetup{pageanchor=false}
 \maketitle
 \hypersetup{pageanchor=true}
+
 \frontmatter
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
-%% Uncomment when the thesis contains figures or tables.
+%% 论文包含图或表后再取消相应注释。
 % \listoffigures
 % \listoftables
 
 \mainmatter
-%% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
-%% input each one here in outline order.
+%% 按 notes/outline.md 的顺序加载已确认的章节。
 % \input{chaps/01_introduction}
 
 \appendix
-%% Uncomment once an appendix holds real supporting material; an empty appendix
-%% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
+%% 附录写入实质补充材料后再取消注释；空附录无法通过归档门控 7（Deposit Gate 7）。
+% \input{backs/a_supporting-material-zh}
 
 \backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
+%% manus/bibs/reference.bib 至少包含一条记录且正文已有引用后再取消注释。
+%% 默认 BibTeX + gbt7714（GB/T 7714-2015 顺序编码；著者-出版年制可改为 gbt7714-author-year）：
+% \bibliographystyle{gbt7714-numerical}
 % \bibliography{bibs/reference}
+%% 若已切换为上方 njuthesis 原生 biblatex + biber，则改为取消下一行注释：
+% \printbibliography
+
+%% 撰写致谢后再取消注释（归档门控 7 要求已接线的致谢不含占位文字）。
+% \input{fronts/acknowledgements-zh}
 
 \end{document}

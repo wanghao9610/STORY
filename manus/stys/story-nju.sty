@@ -1,0 +1,481 @@
+%% manus/stys/story-nju.sty — STORY bridge for Nanjing University (njuthesis).
+%%
+%% Load after \documentclass[...]{njuthesis} in manus/main.tex:
+%%   \usepackage{stys/story-nju}
+%%   \storyloadprofile{../degree/profile}
+%%
+%% Responsibilities:
+%%   1. Load STORY's authoring layer (stys/story) cleanly alongside njuthesis
+%%      without triggering unicode-math vs amssymb/amsfonts package conflicts.
+%%   2. Configure BibTeX + gbt7714 automatically when njuthesis is loaded with
+%%      biblatex=false, aligning the bibliography heading with njuthesis's
+%%      \njuchapter{\bibname} (centered unnumbered chapter, TOC entry, PDF
+%%      bookmark, and running header); leave njuthesis's native biblatex+biber
+%%      pipeline untouched when biblatex=true.
+%%   3. Provide \storyloadprofile{<path>} and \storyunivsetup{<keyvals>} so
+%%      degree/profile.tex remains STORY's single source of truth: capture
+%%      STORY's 1-arg metadata macros, extract raw EN/ZH token lists from
+%%      \storylocalized{EN}{ZH} without expanding fragile commands (\\, \&,
+%%      \LaTeX, etc.), restore native commands, and forward all fields via
+%%      \expanded{\noexpand\njusetup...}.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesExplPackage{stys/story-nju}{2026/12/19}{0.1}
+  {STORY bridge for Nanjing University njuthesis}
+
+\@ifclassloaded{njuthesis}{}
+  {
+    \PackageWarning{stys/story-nju}
+      {Expected document class `njuthesis'; some metadata mappings may be inactive}
+  }
+
+%% Explicitly signal Chinese mode to stys/story (matches njuthesis's Chinese
+%% headings/layout even if a user overrides ctex scheme).
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\story@chinesetrue
+
+%% Load STORY's authoring layer. manus/stys/story.sty guards amssymb when
+%% unicode-math is loaded, avoiding njuthesis's unicode-math conflict warnings.
+\RequirePackage{stys/story}
+
+%% Avoid mktextfm / missfont.log churn for STZhongsong when using cross-platform
+%% Fandol fonts without an explicit font-path; win/macoffice/font-path still use
+%% njuthesis's native STZhongsong lookup unchanged.
+\bool_if_exist:NT \g__nju_font_path_bool
+  {
+    \bool_lazy_and:nnT
+      { ! \g__nju_font_path_bool }
+      { \str_if_eq_p:Vn \g__nju_font_cjk_tl { fandol } }
+      {
+        \cs_if_exist:NT \__nju_loadfont_stzhongs:
+          {
+            \cs_set_protected:Npn \__nju_loadfont_stzhongs:
+              { \cs_set_eq:NN \__nju_stzhongs: \rmfamily }
+          }
+      }
+  }
+
+%% TeX Live 2024/2025 latex-firstaid defines \firstaid@cref@updatelabeldata
+%% without \expandafter before \endcsname, which breaks ctexbook's 1-arg
+%% \p@chapter / \p@section macros with "! Extra \endcsname", and drops the
+%% appendix alias after \appendix. Guarded so older/newer TeX Live stays safe.
+\ExplSyntaxOff
+\@ifpackageloaded{cleveref}{%
+  \@ifundefined{firstaid@cref@updatelabeldata}{}{%
+    \renewcommand{\firstaid@cref@updatelabeldata}[1]{%
+      \cref@constructprefix{#1}{\cref@result}%
+      \@ifundefined{cref@#1@alias}%
+        {\def\@tempa{#1}}%
+        {\def\@tempa{\csname cref@#1@alias\endcsname}}%
+      \protected@xdef\cref@gcurrentlabel@temp{%
+        [\@tempa][\arabic{#1}][\cref@result]%
+        \csname p@#1\expandafter\endcsname\csname the#1\endcsname}%
+      \aftergroup\firstaid@cref@smugglelabel
+    }%
+  }%
+  \@ifundefined{appendix}{}{%
+    \g@addto@macro\appendix{\crefalias{chapter}{appendix}}%
+  }%
+}{}
+\ExplSyntaxOn
+
+%% When njuthesis is loaded with biblatex=false (the cross-platform BibTeX
+%% default), load gbt7714 for GB/T 7714-2015 citations and align its section
+%% heading with njuthesis's \njuchapter{\bibname}.
+\bool_if_exist:NT \g__nju_opt_load_blx_bool
+  {
+    \bool_if:NF \g__nju_opt_load_blx_bool
+      {
+        \@ifpackageloaded{gbt7714}{}{\RequirePackage{gbt7714}}
+        \AtBeginDocument
+          {
+            \@ifpackageloaded{natbib}
+              {
+                \cs_if_exist:NT \njuchapter
+                  { \renewcommand{\bibsection}{\njuchapter{\bibname}} }
+              }{}
+          }
+      }
+  }
+
+%% ---- Token-list storage for STORY's degree/profile.tex fields --------------
+\tl_new:N \g__story_nju_title_en_tl
+\tl_new:N \g__story_nju_title_zh_tl
+\tl_new:N \g__story_nju_author_en_tl
+\tl_new:N \g__story_nju_author_zh_tl
+\tl_new:N \g__story_nju_university_en_tl
+\tl_new:N \g__story_nju_university_zh_tl
+\tl_new:N \g__story_nju_department_en_tl
+\tl_new:N \g__story_nju_department_zh_tl
+\tl_new:N \g__story_nju_substmt_en_tl
+\tl_new:N \g__story_nju_substmt_zh_tl
+\tl_new:N \g__story_nju_degree_en_tl
+\tl_new:N \g__story_nju_degree_zh_tl
+\tl_new:N \g__story_nju_advisor_en_tl
+\tl_new:N \g__story_nju_advisor_zh_tl
+\tl_new:N \g__story_nju_committee_en_tl
+\tl_new:N \g__story_nju_committee_zh_tl
+\tl_new:N \g__story_nju_graddate_en_tl
+\tl_new:N \g__story_nju_graddate_zh_tl
+\tl_new:N \g__story_nju_copyyear_tl
+
+\tl_new:N   \g__story_nju_supv_title_tl
+\tl_new:N   \g__story_nju_extra_info_tl
+\tl_new:N   \g__story_nju_extra_root_tl
+\bool_new:N \g__story_nju_supv_explicit_bool
+\bool_new:N \g__story_nju_supv_en_explicit_bool
+\bool_new:N \g__story_nju_submit_date_explicit_bool
+\bool_new:N \l__story_nju_loading_profile_bool
+
+\tl_new:N \l__story_nju_res_tl
+\tl_new:N \l__story_nju_supv_tl
+\tl_new:N \l__story_nju_info_buf_tl
+
+%% Non-expanding \storylocalized{EN}{ZH} splitter.
+%% Preserves fragile commands (\\, \&, \LaTeX, \textbf, etc.) verbatim in both
+%% EN and ZH token lists; plain text without \storylocalized populates both.
+\cs_new_protected:Npn \__story_nju_extract_en:w #1 \storylocalized #2 #3 #4 \q_stop
+  {
+    \tl_put_right:Nn \l__story_nju_res_tl {#1}
+    \quark_if_nil:nF {#2}
+      {
+        \tl_put_right:Nn \l__story_nju_res_tl {#2}
+        \__story_nju_extract_en:w #4 \q_stop
+      }
+  }
+\cs_new_protected:Npn \__story_nju_extract_zh:w #1 \storylocalized #2 #3 #4 \q_stop
+  {
+    \tl_put_right:Nn \l__story_nju_res_tl {#1}
+    \quark_if_nil:nF {#2}
+      {
+        \tl_put_right:Nn \l__story_nju_res_tl {#3}
+        \__story_nju_extract_zh:w #4 \q_stop
+      }
+  }
+\cs_new_protected:Npn \__story_nju_split_localized:nNN #1#2#3
+  {
+    \tl_clear:N \l__story_nju_res_tl
+    \__story_nju_extract_en:w #1 \storylocalized \q_nil \q_nil \q_stop
+    \tl_trim_spaces:N \l__story_nju_res_tl
+    \tl_gset_eq:NN #2 \l__story_nju_res_tl
+    \tl_clear:N \l__story_nju_res_tl
+    \__story_nju_extract_zh:w #1 \storylocalized \q_nil \q_nil \q_stop
+    \tl_trim_spaces:N \l__story_nju_res_tl
+    \tl_gset_eq:NN #3 \l__story_nju_res_tl
+  }
+
+%% Append `, <key> = {<val>}` keeping <val> completely unexpanded.
+\cs_new_protected:Npn \__story_nju_append_kv:Nnn #1#2#3
+  { \tl_gput_right:Nn #1 { , #2 = {#3} } }
+\cs_generate_variant:Nn \__story_nju_append_kv:Nnn { NVn }
+
+\cs_new_protected:Npn \__story_nju_push_info_tl:nN #1#2
+  {
+    \tl_if_empty:NF #2
+      {
+        \tl_put_right:Nn \l__story_nju_info_buf_tl { , #1 = }
+        \tl_put_right:Ne \l__story_nju_info_buf_tl { { \exp_not:V #2 } }
+      }
+  }
+
+\cs_new_protected:Npn \__story_nju_apply_setup:
+  {
+    \cs_if_exist:NT \njusetup
+      {
+        \tl_if_empty:NF \l__story_nju_info_buf_tl
+          {
+            \expanded
+              {
+                \noexpand\njusetup [ info ]
+                  { \exp_not:V \l__story_nju_info_buf_tl }
+              }
+          }
+        \tl_if_empty:NF \g__story_nju_extra_root_tl
+          {
+            \expanded
+              {
+                \noexpand\njusetup
+                  { \exp_not:V \g__story_nju_extra_root_tl }
+              }
+          }
+      }
+  }
+
+%% Key interface for \storyunivsetup{...}.
+%% Flat info keys (student-id, grade, major, major*, field, field*, keywords,
+%% keywords*, clc, udc, secret-level, defend-date, chairman, reviewer, email,
+%% etc.) forward to \njusetup[info]{...}; scoped keys (containing `/` or naming
+%% a top-level njuthesis module) forward to \njusetup{...}.
+%% `supervisor-title` is combined with STORY's Chinese \advisor into njuthesis's
+%% `supervisor = {姓名, 职称}` clist unless `supervisor` is set explicitly.
+\keys_define:nn { story / nju }
+  {
+    supervisor-title .tl_gset:N = \g__story_nju_supv_title_tl,
+    supervisor .code:n =
+      {
+        \bool_gset_true:N \g__story_nju_supv_explicit_bool
+        \tl_gput_right:Nn \g__story_nju_extra_info_tl { , supervisor = {#1} }
+      },
+    supervisor* .code:n =
+      {
+        \bool_gset_true:N \g__story_nju_supv_en_explicit_bool
+        \tl_gput_right:Nn \g__story_nju_extra_info_tl { , supervisor* = {#1} }
+      },
+    submit-date .code:n =
+      {
+        \bool_gset_true:N \g__story_nju_submit_date_explicit_bool
+        \tl_gput_right:Nn \g__story_nju_extra_info_tl { , submit-date = {#1} }
+      },
+    unknown .code:n =
+      {
+        \str_if_in:NnTF \l_keys_key_str { / }
+          {
+            \__story_nju_append_kv:NVn \g__story_nju_extra_root_tl
+              \l_keys_key_str {#1}
+          }
+          {
+            \str_case:VnTF \l_keys_key_str
+              {
+                { abstract        } { }
+                { anonymous-mode  } { }
+                { bib             } { }
+                { image           } { }
+                { footer          } { }
+                { footnote        } { }
+                { header          } { }
+                { info            } { }
+                { label-sep       } { }
+                { listoffigures   } { }
+                { listoftables    } { }
+                { math            } { }
+                { style           } { }
+                { theorem         } { }
+                { tableofcontents } { }
+              }
+              {
+                \__story_nju_append_kv:NVn \g__story_nju_extra_root_tl
+                  \l_keys_key_str {#1}
+              }
+              {
+                \__story_nju_append_kv:NVn \g__story_nju_extra_info_tl
+                  \l_keys_key_str {#1}
+              }
+          }
+      }
+  }
+
+\NewDocumentCommand \storyunivsetup { m }
+  {
+    \bool_if:NTF \l__story_nju_loading_profile_bool
+      { \keys_set:nn { story / nju } {#1} }
+      {
+        \tl_gclear:N \g__story_nju_extra_info_tl
+        \tl_gclear:N \g__story_nju_extra_root_tl
+        \tl_gclear:N \g__story_nju_supv_title_tl
+        \bool_gset_false:N \g__story_nju_supv_explicit_bool
+        \bool_gset_false:N \g__story_nju_supv_en_explicit_bool
+        \keys_set:nn { story / nju } {#1}
+        \tl_clear:N \l__story_nju_info_buf_tl
+        \bool_lazy_and:nnT
+          { ! \g__story_nju_supv_explicit_bool }
+          { ! \tl_if_empty_p:N \g__story_nju_supv_title_tl }
+          {
+            \tl_if_empty:NF \g__story_nju_advisor_zh_tl
+              {
+                \tl_set_eq:NN \l__story_nju_supv_tl \g__story_nju_advisor_zh_tl
+                \tl_if_in:NnF \l__story_nju_supv_tl { , }
+                  {
+                    \tl_put_right:Nn \l__story_nju_supv_tl { , }
+                    \tl_put_right:NV \l__story_nju_supv_tl \g__story_nju_supv_title_tl
+                  }
+                \__story_nju_push_info_tl:nN { supervisor } \l__story_nju_supv_tl
+              }
+          }
+        \tl_put_right:NV \l__story_nju_info_buf_tl \g__story_nju_extra_info_tl
+        \__story_nju_apply_setup:
+      }
+  }
+
+%% Build the combined Chinese supervisor clist `{name, title}` when appropriate.
+\cs_new_protected:Npn \__story_nju_build_supervisor:
+  {
+    \bool_if:NF \g__story_nju_supv_explicit_bool
+      {
+        \tl_clear:N \l__story_nju_supv_tl
+        \tl_if_empty:NF \g__story_nju_advisor_zh_tl
+          {
+            \tl_set_eq:NN \l__story_nju_supv_tl \g__story_nju_advisor_zh_tl
+            \tl_if_empty:NF \g__story_nju_supv_title_tl
+              {
+                \tl_if_in:NnF \l__story_nju_supv_tl { , }
+                  {
+                    \tl_put_right:Nn \l__story_nju_supv_tl { , }
+                    \tl_put_right:NV \l__story_nju_supv_tl \g__story_nju_supv_title_tl
+                  }
+              }
+            \__story_nju_push_info_tl:nN { supervisor } \l__story_nju_supv_tl
+          }
+      }
+    \bool_if:NF \g__story_nju_supv_en_explicit_bool
+      {
+        \__story_nju_push_info_tl:nN { supervisor* } \g__story_nju_advisor_en_tl
+      }
+  }
+
+%% Forward \graduationdate safely: njuthesis's submit-date parser strictly
+%% requires YYYY-MM-DD (or empty). Pass ISO dates through submit-date; apply
+%% non-placeholder free-text dates directly to njuthesis's date token lists so
+%% localized strings such as "2027年5月" / "May 2027" never break the parser.
+\cs_new_protected:Npn \__story_nju_apply_graddate:
+  {
+    \bool_if:NF \g__story_nju_submit_date_explicit_bool
+      {
+        \tl_if_empty:NF \g__story_nju_graddate_zh_tl
+          {
+            \regex_match:nVTF
+              { \A [0-9]{4} - (0?[1-9]|1[0-2]) - (0?[1-9]|[12][0-9]|3[01]) \Z }
+              \g__story_nju_graddate_zh_tl
+              {
+                \expanded
+                  {
+                    \noexpand\njusetup [ info ]
+                      { submit-date = { \exp_not:V \g__story_nju_graddate_zh_tl } }
+                  }
+              }
+              {
+                \str_if_eq:VnF \g__story_nju_graddate_zh_tl { 完成日期 }
+                  {
+                    \tl_if_exist:NT \g__nju_info_submitdate_tl
+                      { \tl_gset_eq:NN \g__nju_info_submitdate_tl \g__story_nju_graddate_zh_tl }
+                    \tl_if_exist:NT \g__nju_info_submitdate_en_tl
+                      {
+                        \tl_if_empty:NF \g__story_nju_graddate_en_tl
+                          { \tl_gset_eq:NN \g__nju_info_submitdate_en_tl \g__story_nju_graddate_en_tl }
+                      }
+                  }
+              }
+          }
+      }
+  }
+
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    \tl_gclear:N \g__story_nju_title_en_tl
+    \tl_gclear:N \g__story_nju_title_zh_tl
+    \tl_gclear:N \g__story_nju_author_en_tl
+    \tl_gclear:N \g__story_nju_author_zh_tl
+    \tl_gclear:N \g__story_nju_university_en_tl
+    \tl_gclear:N \g__story_nju_university_zh_tl
+    \tl_gclear:N \g__story_nju_department_en_tl
+    \tl_gclear:N \g__story_nju_department_zh_tl
+    \tl_gclear:N \g__story_nju_substmt_en_tl
+    \tl_gclear:N \g__story_nju_substmt_zh_tl
+    \tl_gclear:N \g__story_nju_degree_en_tl
+    \tl_gclear:N \g__story_nju_degree_zh_tl
+    \tl_gclear:N \g__story_nju_advisor_en_tl
+    \tl_gclear:N \g__story_nju_advisor_zh_tl
+    \tl_gclear:N \g__story_nju_committee_en_tl
+    \tl_gclear:N \g__story_nju_committee_zh_tl
+    \tl_gclear:N \g__story_nju_graddate_en_tl
+    \tl_gclear:N \g__story_nju_graddate_zh_tl
+    \tl_gclear:N \g__story_nju_copyyear_tl
+    \tl_gclear:N \g__story_nju_supv_title_tl
+    \tl_gclear:N \g__story_nju_extra_info_tl
+    \tl_gclear:N \g__story_nju_extra_root_tl
+    \bool_gset_false:N \g__story_nju_supv_explicit_bool
+    \bool_gset_false:N \g__story_nju_supv_en_explicit_bool
+    \bool_gset_false:N \g__story_nju_submit_date_explicit_bool
+
+    %% Save native commands before temporarily intercepting STORY profile macros.
+    \cs_set_eq:NN \__story_nju_orig_title:               \title
+    \cs_set_eq:NN \__story_nju_orig_author:              \author
+    \cs_set_eq:NN \__story_nju_orig_university:          \university
+    \cs_set_eq:NN \__story_nju_orig_department:          \department
+    \cs_set_eq:NN \__story_nju_orig_submissionstatement: \submissionstatement
+    \cs_set_eq:NN \__story_nju_orig_degree:              \degree
+    \cs_set_eq:NN \__story_nju_orig_advisor:             \advisor
+    \cs_set_eq:NN \__story_nju_orig_committee:           \committee
+    \cs_set_eq:NN \__story_nju_orig_graduationdate:      \graduationdate
+    \cs_set_eq:NN \__story_nju_orig_copyrightyear:       \copyrightyear
+
+    \bool_set_true:N \l__story_nju_loading_profile_bool
+
+    \renewcommand{\title}[1]
+      { \__story_nju_split_localized:nNN {##1} \g__story_nju_title_en_tl \g__story_nju_title_zh_tl }
+    \renewcommand{\author}[1]
+      { \__story_nju_split_localized:nNN {##1} \g__story_nju_author_en_tl \g__story_nju_author_zh_tl }
+    \renewcommand{\university}[1]
+      {
+        \__story_nju_split_localized:nNN {##1} \g__story_nju_university_en_tl \g__story_nju_university_zh_tl
+        \tl_gset_eq:NN \story@university \g__story_nju_university_zh_tl
+      }
+    \renewcommand{\department}[1]
+      {
+        \__story_nju_split_localized:nNN {##1} \g__story_nju_department_en_tl \g__story_nju_department_zh_tl
+        \tl_gset_eq:NN \story@department \g__story_nju_department_zh_tl
+      }
+    \renewcommand{\submissionstatement}[1]
+      {
+        \__story_nju_split_localized:nNN {##1} \g__story_nju_substmt_en_tl \g__story_nju_substmt_zh_tl
+        \tl_gset_eq:NN \story@submissionstatement \g__story_nju_substmt_zh_tl
+      }
+    \renewcommand{\degree}[1]
+      {
+        \__story_nju_split_localized:nNN {##1} \g__story_nju_degree_en_tl \g__story_nju_degree_zh_tl
+        \tl_gset_eq:NN \story@degree \g__story_nju_degree_zh_tl
+      }
+    \renewcommand{\advisor}[1]
+      {
+        \__story_nju_split_localized:nNN {##1} \g__story_nju_advisor_en_tl \g__story_nju_advisor_zh_tl
+        \tl_gset_eq:NN \story@advisor \g__story_nju_advisor_zh_tl
+      }
+    \renewcommand{\committee}[1]
+      {
+        \__story_nju_split_localized:nNN {##1} \g__story_nju_committee_en_tl \g__story_nju_committee_zh_tl
+        \tl_gset_eq:NN \story@committee \g__story_nju_committee_zh_tl
+      }
+    \renewcommand{\graduationdate}[1]
+      {
+        \__story_nju_split_localized:nNN {##1} \g__story_nju_graddate_en_tl \g__story_nju_graddate_zh_tl
+        \tl_gset_eq:NN \story@graduationdate \g__story_nju_graddate_zh_tl
+      }
+    \renewcommand{\copyrightyear}[1]
+      {
+        \tl_gset:Nn \g__story_nju_copyyear_tl {##1}
+        \tl_gset_eq:NN \story@copyrightyear \g__story_nju_copyyear_tl
+      }
+
+    \input{#1}
+
+    \bool_set_false:N \l__story_nju_loading_profile_bool
+
+    %% Restore native commands cleanly before forwarding to \njusetup.
+    \cs_set_eq:NN \title               \__story_nju_orig_title:
+    \cs_set_eq:NN \author              \__story_nju_orig_author:
+    \cs_set_eq:NN \university          \__story_nju_orig_university:
+    \cs_set_eq:NN \department          \__story_nju_orig_department:
+    \cs_set_eq:NN \submissionstatement \__story_nju_orig_submissionstatement:
+    \cs_set_eq:NN \degree              \__story_nju_orig_degree:
+    \cs_set_eq:NN \advisor             \__story_nju_orig_advisor:
+    \cs_set_eq:NN \committee           \__story_nju_orig_committee:
+    \cs_set_eq:NN \graduationdate      \__story_nju_orig_graduationdate:
+    \cs_set_eq:NN \copyrightyear       \__story_nju_orig_copyrightyear:
+
+    %% Assemble njuthesis [info] setup (profile defaults first, then explicit
+    %% \storyunivsetup overrides so school-specific fields take precedence).
+    \tl_clear:N \l__story_nju_info_buf_tl
+    \__story_nju_push_info_tl:nN { title       } \g__story_nju_title_zh_tl
+    \__story_nju_push_info_tl:nN { title*      } \g__story_nju_title_en_tl
+    \__story_nju_push_info_tl:nN { author      } \g__story_nju_author_zh_tl
+    \__story_nju_push_info_tl:nN { author*     } \g__story_nju_author_en_tl
+    \__story_nju_push_info_tl:nN { department  } \g__story_nju_department_zh_tl
+    \__story_nju_push_info_tl:nN { department* } \g__story_nju_department_en_tl
+    \__story_nju_push_info_tl:nN { degree      } \g__story_nju_degree_zh_tl
+    \__story_nju_push_info_tl:nN { degree*     } \g__story_nju_degree_en_tl
+    \__story_nju_build_supervisor:
+    \tl_put_right:NV \l__story_nju_info_buf_tl \g__story_nju_extra_info_tl
+
+    \__story_nju_apply_setup:
+    \__story_nju_apply_graddate:
+  }
+
+\endinput

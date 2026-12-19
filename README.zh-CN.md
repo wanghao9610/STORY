@@ -1,3 +1,8 @@
+> **南京大学（`nju`）学位论文分支：** 本分支将 STORY 适配至南京大学 LaTeX 学位论文模板 [`njuthesis`](https://github.com/nju-lug/NJUThesis)（内置于 TeX Live 2025，LPPL 1.3c）。
+> 学位类型、字体与参考文献后端切换、`degree/profile.tex` 元数据映射及 `execs/update.sh` 兼容性说明见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 使用 `bash execs/run.sh`（XeLaTeX）构建，使用 `bash execs/scpts/lint.sh` 检查。
+> 如需通用无学校绑定的 STORY 模板，请切换至 [`main`](https://github.com/wanghao9610/STORY) 分支。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>
