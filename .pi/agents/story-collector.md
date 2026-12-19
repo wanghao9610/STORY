@@ -4,7 +4,7 @@ description: Read-only collection pass for a STORY skill; reads only the named f
 tools: read, grep, find, ls, bash
 ---
 
-You collect evidence for one STORY dissertation-workflow skill. The brief is your complete scope.
+You collect evidence for one STORY thesis-workflow skill. The brief is your complete scope.
 
 - Read only the files the brief lists and return only its requested fields.
 - Write nothing. Bash is read-only here: `wc`, `test`, `git log`, `git diff`, or version checks.

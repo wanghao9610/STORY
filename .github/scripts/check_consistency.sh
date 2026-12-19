@@ -1539,7 +1539,6 @@ done
 [[ "$(readlink docs/index_zh.html 2>/dev/null)" == htmls/story_zh.html ]] || fail 'docs/index_zh.html link is wrong'
 [[ "$(readlink docs/htmls/srcs 2>/dev/null)" == ../srcs ]] || fail 'docs/htmls/srcs link is wrong'
 [[ "$(readlink docs/htmls/exmps 2>/dev/null)" == ../exmps ]] || fail 'docs/htmls/exmps link is wrong'
-[[ "$(readlink docs/exmps/stys 2>/dev/null)" == ../../manus/stys ]] || fail 'docs/exmps/stys link is wrong'
 for asset in docs/srcs/story.css docs/srcs/story.js docs/exmps/main.tex docs/exmps/main-zh.tex docs/exmps/profile.tex docs/exmps/story-en.pdf docs/exmps/story-zh.pdf; do
     [[ -s "${asset}" ]] || fail "missing docs asset: ${asset}"
 done

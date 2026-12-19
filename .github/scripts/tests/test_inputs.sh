@@ -37,7 +37,7 @@ lint_case() {
     (cd "${CASE}" && env -u STORY_MAIN bash execs/scpts/lint.sh --no-build) > "${WORK_DIR}/lint.log" 2>&1 || RC=$?
 }
 scan_case() {
-    (cd "${CASE}" && env -u STORY_MAIN bash "${ROOT_DIR}/.agents/skills/story-flow-status/scripts/scan.sh") > "${WORK_DIR}/scan.log" 2>&1
+    (cd "${CASE}" && env -u STORY_MAIN bash "${ROOT_DIR}/.agents/skills/story-flow-status/scripts/scan.sh" "$@") > "${WORK_DIR}/scan.log" 2>&1
 }
 expect() { grep -Fq -- "$2" "${WORK_DIR}/$1.log" || fail "$1 omitted $2"; }
 
@@ -165,6 +165,38 @@ for record in absent truncated; do
     scan_case
     expect scan 'build: unknown'
 done
+
+# scan.sh degree_level reporting (bachelor, unset, invalid), zero-unchecked-row
+# requirements/advisory counting under --verbose (no double "0\n0" or arithmetic
+# error), and unreadable file handling.
+printf '%% degree_level: bachelor\n%% dissertation_language: en\n\\submissionstatement{Test}\n' > "${CASE}/degree/profile.tex"
+printf -- '- [x] All requirement rows resolved\n' > "${CASE}/degree/requirements.md"
+printf -- '- [x] All advisory prose tasks resolved\n' > "${CASE}/tasks/prose.md"
+scan_case --verbose
+grep -qxF 'degree-level: bachelor' "${WORK_DIR}/scan.log" || fail 'scan did not report bachelor degree-level'
+grep -qxF 'unresolved requirement rows: 0' "${WORK_DIR}/scan.log" || fail 'scan did not report single-line unresolved requirement rows: 0'
+grep -qxF 'advisory open tasks (tasks/prose.md): 0' "${WORK_DIR}/scan.log" || fail 'scan did not report single-line advisory open tasks: 0'
+if grep -qxF '0' "${WORK_DIR}/scan.log"; then fail 'scan emitted stray bare "0" line from grep -c fallback'; fi
+if grep -Fq 'syntax error' "${WORK_DIR}/scan.log"; then fail 'scan emitted arithmetic syntax error on 0 advisory tasks'; fi
+
+printf '%% degree_level:\n%% dissertation_language: en\n\\submissionstatement{Test}\n' > "${CASE}/degree/profile.tex"
+scan_case
+expect scan 'degree-level: unknown (set degree_level to bachelor, master, or doctoral in degree/profile.tex)'
+
+printf '%% degree_level: postdoc\n%% dissertation_language: en\n\\submissionstatement{Test}\n' > "${CASE}/degree/profile.tex"
+scan_case
+expect scan 'degree-level: invalid (postdoc; expected bachelor, master, or doctoral)'
+
+chmod 000 "${CASE}/degree/requirements.md" "${CASE}/tasks/prose.md"
+if [[ ! -r "${CASE}/degree/requirements.md" ]]; then
+    scan_case --verbose
+    expect scan 'unresolved requirement rows: unknown (degree/requirements.md cannot be read)'
+    expect scan 'advisory open tasks (tasks/prose.md): unknown (unreadable)'
+    if grep -Fq 'syntax error' "${WORK_DIR}/scan.log"; then fail 'scan emitted arithmetic syntax error on unreadable tasks/prose.md'; fi
+fi
+chmod 644 "${CASE}/degree/requirements.md" "${CASE}/tasks/prose.md"
+rm -f "${CASE}/degree/requirements.md" "${CASE}/tasks/prose.md"
+printf '%% degree_level: master\n%% dissertation_language: en\n\\submissionstatement{Test}\n' > "${CASE}/degree/profile.tex"
 
 # Direct unit tests for shared helpers in execs/scpts/inputs.sh.
 # shellcheck source=execs/scpts/inputs.sh
