@@ -254,9 +254,10 @@
 %% ---------------------------------------------------------------------------
 %% All-serif editorial typography (EN, ZH, EN+CJK)
 %% ---------------------------------------------------------------------------
-%% Load amsmath/amsfonts/amssymb/mathtools before font and math packages so
-%% newtxmath integrates cleanly; load bm and microtype after fonts.
-\RequirePackage{amsmath,amsfonts,amssymb,mathtools}
+%% Load amsmath/amsfonts/amssymb/mathtools/amsthm before font and math packages
+%% so newtxmath integrates cleanly without an \openbox clash if the manuscript
+%% also loads amsthm; load bm and microtype after fonts.
+\RequirePackage{amsmath,amsfonts,amssymb,mathtools,amsthm}
 
 %% The cjk option lets an English thesis typeset Chinese text (e.g., a second
 %% Chinese abstract) under XeLaTeX/LuaLaTeX by loading ctex with scheme=plain
@@ -371,7 +372,9 @@
 }
 \thesiscolor{black}
 
-\AtBeginDocument{\color{inkfg}}
+%% Set default document ink color in the preamble so xcolor captures it as
+%% \default@color (\normalcolor) across floats, tables, footnotes, and prose.
+\color{inkfg}
 
 %% ---------------------------------------------------------------------------
 %% Floats, tables, lists, utilities
@@ -443,9 +446,9 @@
 \RequirePackage[chapter]{algorithm}
 \RequirePackage{algpseudocode}
 
-%% Algorithm line numbers read <algorithm>.<line>, so a line label is
-%% self-locating across algorithms and chapters.
-\renewcommand{\theALG@line}{\thealgorithm.\arabic{ALG@line}}
+%% Prefix algorithm line references with <algorithm>. while keeping \theALG@line
+%% purely numeric so algorithmicx's \algstore/\algrestore keep working across pages.
+\renewcommand{\p@ALG@line}{\thealgorithm.}
 \renewcommand{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
 \ifstory@chinese
   \floatname{algorithm}{算法}
@@ -456,26 +459,6 @@
   \renewcommand{\algorithmicrequire}{\textbf{Input:}}
   \renewcommand{\algorithmicensure}{\textbf{Output:}}
 \fi
-
-\newcommand{\story@alg@target}{}
-\ifstory@chinese
-  \newcommand{\story@algline@ref}[1]{算法~\ref{#1}}
-  \newcommand{\story@algonly@ref}{算法~\ref{\story@alg@target}}
-\else
-  \newcommand{\story@algline@ref}[1]{Algorithm~\ref{#1}}
-  \newcommand{\story@algonly@ref}{Algorithm~\ref{\story@alg@target}}
-\fi
-\newcommand{\story@algref@check}{%
-  \ifx\story@next\bgroup
-    \expandafter\story@algline@ref
-  \else
-    \expandafter\story@algonly@ref
-  \fi
-}
-\DeclareRobustCommand{\algref}[1]{%
-  \def\story@alg@target{#1}%
-  \futurelet\story@next\story@algref@check
-}
 
 \RequirePackage[capitalise,nameinlink,noabbrev]{cleveref}
 %% TeX Live 2024/2025 firstaid defines \firstaid@cref@updatelabeldata without
@@ -497,6 +480,34 @@
 \@ifundefined{appendix}{}{%
   \g@addto@macro\appendix{\crefalias{chapter}{appendix}}%
 }
+\crefalias{ALG@line}{line}
+\AtBeginDocument{%
+  \g@addto@macro\ALG@beginalgorithmic{%
+    \def\@currentlabel{\thealgorithm.\arabic{ALG@line}}%
+    \def\@currentcounter{ALG@line}%
+    \def\cref@currentlabel{[line][\arabic{ALG@line}][\cref@currentprefix]\thealgorithm.\arabic{ALG@line}}%
+  }%
+}
+
+\newcommand{\story@alg@target}{}
+\ifstory@chinese
+  \newcommand{\story@algline@ref}[1]{算法~\ref{#1}}
+  \newcommand{\story@algonly@ref}{\cref{\story@alg@target}}
+\else
+  \newcommand{\story@algline@ref}[1]{\hyperref[#1]{Algorithm~\ref*{#1}}}
+  \newcommand{\story@algonly@ref}{\cref{\story@alg@target}}
+\fi
+\newcommand{\story@algref@check}{%
+  \ifx\story@next\bgroup
+    \expandafter\story@algline@ref
+  \else
+    \expandafter\story@algonly@ref
+  \fi
+}
+\DeclareRobustCommand{\algref}[1]{%
+  \def\story@alg@target{#1}%
+  \futurelet\story@next\story@algref@check
+}
 
 \ifstory@chinese
   \newcommand{\crefpairconjunction}{和}
@@ -513,6 +524,7 @@
   \crefname{table}{表}{表}
   \crefname{equation}{式}{式}
   \crefname{algorithm}{算法}{算法}
+  \crefname{line}{算法}{算法}
   \crefname{appendix}{附录}{附录}
   \Crefname{chapter}{章}{章}
   \Crefname{section}{节}{节}
@@ -520,16 +532,17 @@
   \Crefname{table}{表}{表}
   \Crefname{equation}{式}{式}
   \Crefname{algorithm}{算法}{算法}
+  \Crefname{line}{算法}{算法}
   \Crefname{appendix}{附录}{附录}
 
-  \crefformat{chapter}{第~#2#1#3~章}
-  \Crefformat{chapter}{第~#2#1#3~章}
-  \crefrangeformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}
-  \Crefrangeformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}
-  \crefmultiformat{chapter}{第~#2#1#3~章}{和第~#2#1#3~章}{、第~#2#1#3~章}{和第~#2#1#3~章}
-  \Crefmultiformat{chapter}{第~#2#1#3~章}{和第~#2#1#3~章}{、第~#2#1#3~章}{和第~#2#1#3~章}
-  \crefrangemultiformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}{、第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}
-  \Crefrangemultiformat{chapter}{第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}{、第~#3#1#4~章至第~#5#2#6~章}{和第~#3#1#4~章至第~#5#2#6~章}
+  \crefformat{chapter}{第#2#1#3章}
+  \Crefformat{chapter}{第#2#1#3章}
+  \crefrangeformat{chapter}{第#3#1#4章至第#5#2#6章}
+  \Crefrangeformat{chapter}{第#3#1#4章至第#5#2#6章}
+  \crefmultiformat{chapter}{第#2#1#3章}{和第#2#1#3章}{、第#2#1#3章}{和第#2#1#3章}
+  \Crefmultiformat{chapter}{第#2#1#3章}{和第#2#1#3章}{、第#2#1#3章}{和第#2#1#3章}
+  \crefrangemultiformat{chapter}{第#3#1#4章至第#5#2#6章}{和第#3#1#4章至第#5#2#6章}{、第#3#1#4章至第#5#2#6章}{和第#3#1#4章至第#5#2#6章}
+  \Crefrangemultiformat{chapter}{第#3#1#4章至第#5#2#6章}{和第#3#1#4章至第#5#2#6章}{、第#3#1#4章至第#5#2#6章}{和第#3#1#4章至第#5#2#6章}
 
   \crefformat{section}{第~#2#1#3~节}
   \Crefformat{section}{第~#2#1#3~节}
@@ -575,6 +588,15 @@
   \Crefmultiformat{algorithm}{算法~#2#1#3}{~和算法~#2#1#3}{、算法~#2#1#3}{~和算法~#2#1#3}
   \crefrangemultiformat{algorithm}{算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}{、算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}
   \Crefrangemultiformat{algorithm}{算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}{、算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}
+
+  \crefformat{line}{算法~#2#1#3}
+  \Crefformat{line}{算法~#2#1#3}
+  \crefrangeformat{line}{算法~#3#1#4~至算法~#5#2#6}
+  \Crefrangeformat{line}{算法~#3#1#4~至算法~#5#2#6}
+  \crefmultiformat{line}{算法~#2#1#3}{~和算法~#2#1#3}{、算法~#2#1#3}{~和算法~#2#1#3}
+  \Crefmultiformat{line}{算法~#2#1#3}{~和算法~#2#1#3}{、算法~#2#1#3}{~和算法~#2#1#3}
+  \crefrangemultiformat{line}{算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}{、算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}
+  \Crefrangemultiformat{line}{算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}{、算法~#3#1#4~至算法~#5#2#6}{~和算法~#3#1#4~至算法~#5#2#6}
 
   \crefformat{appendix}{附录~#2#1#3}
   \Crefformat{appendix}{附录~#2#1#3}
@@ -642,6 +664,18 @@
   }%
 }
 
+\newsavebox{\story@headleftbox}
+\newsavebox{\story@headrightbox}
+\newcommand{\story@oneside@header}{%
+  \sbox\story@headleftbox{\footnotesize\textcolor{headerfg}{\story@runningtitle}}%
+  \sbox\story@headrightbox{\footnotesize\textcolor{headerfg}{\nouppercase{\leftmark}}}%
+  \ifdim\dimexpr\wd\story@headleftbox+\wd\story@headrightbox+1.5em\relax>\headwidth
+    \hfill\box\story@headrightbox
+  \else
+    \box\story@headleftbox\hfill\box\story@headrightbox
+  \fi
+}
+
 \fancypagestyle{story@body}{%
   \fancyhf{}%
   \if@twoside
@@ -649,8 +683,7 @@
     \fancyhead[RO]{\footnotesize\textcolor{headerfg}{\nouppercase{\rightmark}}}%
     \fancyfoot[LE,RO]{\footnotesize\textcolor{headerfg}{\thepage}}%
   \else
-    \fancyhead[L]{\footnotesize\textcolor{headerfg}{\story@runningtitle}}%
-    \fancyhead[R]{\footnotesize\textcolor{headerfg}{\nouppercase{\leftmark}}}%
+    \fancyhead[C]{\makebox[\headwidth][s]{\story@oneside@header}}%
     \fancyfoot[C]{\footnotesize\textcolor{headerfg}{\thepage}}%
   \fi
   \story@setheadrule
@@ -1004,6 +1037,7 @@
 
 \newenvironment{storyabstract}[1][\story@language]
   {\story@textlanguage{#1}%
+   \edef\story@language{\ifstory@zhtext zh\else en\fi}%
    \story@clearpage\phantomsection
    \ifstory@zhtext
      \chapter*{摘要}\markboth{摘要}{摘要}\addcontentsline{toc}{chapter}{摘要}%

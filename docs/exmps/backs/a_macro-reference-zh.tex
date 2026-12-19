@@ -10,3 +10,19 @@
 \tabref{tab:macro-reference} 汇总了 \path{stys/story.cls}、\path{degree/profile.tex}、前置环境与 \path{stys/story.sty} 的全部常用选项与命令，便于在日常写作或学校模板换类时快速查验。
 
 \input{tabs/a_macro-reference-zh}
+
+\section{构建、格式化与核查命令}
+\label{sec:app-commands}
+
+STORY 的编译构建、断行检查与归档预检均通过 \path{execs/} 下的受控脚本执行，确保中间文件始终留在源码目录之外：
+
+\begin{itemize}
+\item \headbf{单面与双面构建。}
+运行 \texttt{bash} \path{execs/run.sh} \texttt{-{}-main} \path{docs/exmps/main-zh.tex} \texttt{-{}-outdir} \path{wkdrs/builds/exmps_zh} 构建默认单面中文示例（改传 \path{docs/exmps/main.tex} 则构建英文版），附加 \texttt{-usepretex=\allowbreak'\textbackslash PassOptionsToClass\allowbreak\{twoside,\allowbreak openright\}\allowbreak\{stys/story\}'} 并指定独立输出目录即可生成双面右开印刷版。
+\item \headbf{一句一行格式化与等价校验。}
+英文 \texttt{.tex} 文件通过 \texttt{bash} \path{execs/scpts/fmt.sh} \texttt{-{}-check} 核验一句一行断行，并用 \path{fmt.sh} \texttt{-{}-check-equiv} 证明仅增补注释或来源锚点的改动绝不改变排版输出；中文正文由作者手动保持一句一行。
+\item \headbf{日常检查与归档预检。}
+起草阶段运行 \texttt{bash} \path{execs/scpts/lint.sh}（跳过重编可加 \texttt{-{}-no-build}），归档前运行 \texttt{bash} \path{execs/scpts/lint.sh} \texttt{-{}-deposit}，统一校验交叉引用、BibTeX/Biber 日志、可见 \texttt{\textbackslash todo\{msg\}} 标记、学位档案一致性、页数上限与归档门控 1--8。
+\item \headbf{图件印前质检与证据完整性。}
+使用 \path{fig_check.pl} 与 \texttt{pdffonts} 核验全部矢量图均已 100\% 嵌入字体且不含 Type~3 字形，并运行 \texttt{bash} \path{execs/scpts/import.sh} \texttt{-{}-check} 校验 \path{mates/MANIFEST.md} 中的全部 SHA-256 指纹。
+\end{itemize}
