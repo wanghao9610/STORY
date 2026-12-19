@@ -121,6 +121,64 @@ expect_refused() {
     done
 }
 
+# For fixtures where older latexindent (e.g. 3.24.4 in TeX Live 2025) drops a
+# space after a closing brace and must be refused, while newer latexindent (in
+# TeX Live 2026+) preserves the typeset text and formats cleanly: enforce the
+# exact refusal contract whenever latexindent alters typeset text, and enforce
+# safe typeset-preserving formatting when latexindent preserves it.
+expect_refused_or_safe_reformat() {
+    local name="$1" hint="${2:-alone on its line}"
+    local file="${WORK_DIR}/manus/chaps/${name}.tex" log="${WORK_DIR}/${name}.log"
+    local cand="${WORK_DIR}/indent/${name}.tex"
+
+    cp "${file}" "${cand}"
+    if ! latexindent -m -l="${WORK_DIR}/.latexindent.yaml" -s -w -c "${WORK_DIR}/indent" \
+        -g "${WORK_DIR}/indent/indent.log" "${cand}" >/dev/null 2>&1; then
+        fail "${name}: latexindent failed on the fixture"
+        return
+    fi
+
+    if [[ "$(typeset_text "${file}")" != "$(typeset_text "${cand}")" ]]; then
+        for mode in --check write; do
+            if [[ "${mode}" == write ]]; then
+                run_fmt "${log}" "manus/chaps/${name}.tex"
+            else
+                run_fmt "${log}" --check "manus/chaps/${name}.tex"
+            fi
+            if (( RC != 2 )) || ! grep -qF 'REFUSED: 1 file(s)' "${log}"; then
+                fail "${name}: fmt.sh ${mode} did not refuse a rewrite that changes the typeset text (exit ${RC})"
+                show_log "${log}"
+            fi
+            grep -qF -- "${hint}" "${log}" || fail "${name}: the refusal does not give the hand fix ('${hint}')"
+            cmp -s "${WORK_DIR}/orig/${name}.tex" "${file}" || fail "${name}: fmt.sh ${mode} wrote to a refused file"
+        done
+        return
+    fi
+
+    run_fmt "${log}" --check "manus/chaps/${name}.tex"
+    if (( RC != 0 && RC != 1 )); then
+        fail "${name}: fmt.sh --check unexpectedly exited ${RC} on a typeset-preserving rewrite"
+        show_log "${log}"
+    fi
+    cmp -s "${WORK_DIR}/orig/${name}.tex" "${file}" || fail "${name}: --check wrote to the file"
+
+    run_fmt "${log}" "manus/chaps/${name}.tex"
+    if (( RC != 0 )); then
+        fail "${name}: fmt.sh write unexpectedly exited ${RC} on a typeset-preserving rewrite"
+        show_log "${log}"
+        return
+    fi
+    if grep -qE '^[[:space:]]*[]}]' "${file}"; then
+        fail "${name}: a closing brace or bracket was moved to a line of its own"
+        show_log "${file}"
+    fi
+    [[ "$(typeset_text "${WORK_DIR}/orig/${name}.tex")" == "$(typeset_text "${file}")" ]] || \
+        fail "${name}: the kept reformat changed the typeset text"
+
+    run_fmt "${log}" --check "manus/chaps/${name}.tex"
+    (( RC == 0 )) || { fail "${name}: the reformatted file is not clean on --check (exit ${RC})"; show_log "${log}"; }
+}
+
 # A file already one sentence per line: --check passes it and writes nothing.
 # Given the refused fixture it hand-fixes, it also typesets exactly as that one
 # does, so a hint whose fix changes the text fails here.
@@ -269,7 +327,7 @@ expect_clean prose_group_fixed prose_group
 fixture todo_sentence <<'EOF'
 We know. \todo{Fill in the value.} The end.
 EOF
-expect_refused todo_sentence 'goes on a line of its own'
+expect_refused_or_safe_reformat todo_sentence 'goes on a line of its own'
 
 fixture todo_sentence_fixed <<'EOF'
 We know.
@@ -281,7 +339,7 @@ expect_clean todo_sentence_fixed todo_sentence
 fixture group_sentence <<'EOF'
 We see \emph{One thing.} here. The end.
 EOF
-expect_refused group_sentence 'goes on a line of its own'
+expect_refused_or_safe_reformat group_sentence 'goes on a line of its own'
 
 fixture group_sentence_fixed <<'EOF'
 We see \emph{One thing.} here.

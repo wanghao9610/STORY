@@ -468,7 +468,7 @@ mask_cjk_paragraphs() {
         my $text;
         eval { $text = Encode::decode("UTF-8", $raw, Encode::FB_CROAK); 1 } or exit 0;
         # Fast path: no CJK ideographs or CJK/fullwidth punctuation in the file.
-        exit 0 unless $text =~ /[\p{Han}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/;
+        exit 0 unless $text =~ /[\p{Script=Han}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/;
 
         # Split preserving blank-line delimiters so paragraph boundaries stay exact.
         my @tokens = split /(\r?\n[ \t]*\r?\n[ \t\r\n]*)/, $text;
@@ -480,7 +480,7 @@ mask_cjk_paragraphs() {
             next unless defined $para && length($para);
             # Check non-comment text for CJK characters.
             my $prose = join("\n", map { my $l = $_; $l =~ s/(?<!\\)(?:\\\\)*%.*$//; $l } split(/\r?\n/, $para));
-            if ($prose =~ /[\p{Han}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/) {
+            if ($prose =~ /[\p{Script=Han}\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]/) {
                 my $idx = scalar(@saved);
                 push @saved, Encode::encode("UTF-8", $para);
                 $tokens[$i] = "% STORY_FMT_CJK_BLOCK_${idx}";
