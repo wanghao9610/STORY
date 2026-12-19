@@ -1,3 +1,8 @@
+> **中山大学（`sysu`）分支 — Sun Yat-sen University Thesis Template**
+> 本分支基于原样引入的 [`sysuthesis`](https://github.com/SYSU-SCC/sysu-thesis) v2.1.1 文档类将 STORY 适配至中山大学学位论文规范（XeLaTeX，默认 `degree=doctor, fontset=fandol`，默认 BibTeX + `sysuthesis-numerical` GB/T 7714-2025）。
+> 学位层级、英文模式、字体与参考文献切换、`degree/profile.tex` 字段映射、许可证说明（GPL-3.0-or-later / LPPL-1.3c+）及 `execs/update.sh` 兼容性请见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 构建：`bash execs/run.sh` · 检查：`bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

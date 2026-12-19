@@ -1,3 +1,8 @@
+> **Sun Yat-sen University (`sysu`) Branch — 中山大学学位论文模板适配**
+> Adapted from STORY for Sun Yat-sen University using verbatim-vendored [`sysuthesis`](https://github.com/SYSU-SCC/sysu-thesis) v2.1.1 (XeLaTeX, default `degree=doctor, fontset=fandol`, BibTeX + `sysuthesis-numerical` GB/T 7714-2025).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/language/font/bibliography switches, `degree/profile.tex` fields, license notices (GPL-3.0-or-later / LPPL-1.3c+), and `execs/update.sh` notes.
+> Build: `bash execs/run.sh` · Lint: `bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

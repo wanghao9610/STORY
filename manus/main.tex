@@ -1,55 +1,104 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY Sun Yat-sen University (中山大学) thesis entry point (vendored sysuthesis v2.1.1).
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+%%
+%% Degree, degree-type, language, output, and fontset switches (default: doctor, fandol):
+%%   \documentclass[degree=doctor,fontset=fandol]{sysuthesis}                        % 博士学位论文 (default)
+%%   \documentclass[degree=master,fontset=fandol]{sysuthesis}                        % 硕士学位论文
+%%   \documentclass[degree=bachelor,fontset=fandol]{sysuthesis}                      % 本科毕业论文（设计）
+%%   \documentclass[degree=master,degree-type=professional,fontset=fandol]{sysuthesis} % 专业学位论文
+%%   \documentclass[degree=doctor,language=english,fontset=fandol]{sysuthesis}       % English thesis
+%%   \documentclass[degree=doctor,output=electronic,fontset=fandol]{sysuthesis}      % 电子版单面彩色链接
+%%   \documentclass[degree=doctor,fontset=auto]{sysuthesis}                          % 自动匹配系统字体 (Windows/macOS/Ubuntu)
+%%   \documentclass[degree=doctor,fontset=mac]{sysuthesis}                           % macOS 华文字体
+%%   \documentclass[degree=doctor,fontset=windows]{sysuthesis}                       % Windows 中易字体（终稿推荐）
+\documentclass[degree=doctor,fontset=fandol]{sysuthesis}
+\usepackage{stys/story-sysu}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% One source of truth for title-page, degree, and SYSU-specific metadata.
+\storyloadprofile{../degree/profile}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% SYSU typography, math, and citation style options.
+\sysusetup{
+  %% Math font: auto (xits, default) | stix | libertinus | newcm | lm | cm | newtx | none
+  % math-font  = xits,
+  %% Math symbol convention: TeX (default) | GB | ISO
+  % math-style = GB,
+  %% Citation marker style (natbib): super (default, 上标) | inline (平排) | authoryear (著者-出版年)
+  cite-style = super,
+}
+
+%% Bibliography backend (default: BibTeX + natbib, GB/T 7714-2025).
+%% Uncomment \bibliographystyle and \bibliography below once
+%% manus/bibs/reference.bib contains at least one entry and the manuscript cites it.
+\usepackage[sort]{natbib}
+%% Author-year BibTeX alternative (replace \usepackage[sort]{natbib} above and
+%% switch \bibliographystyle below to sysuthesis-authoryear):
+% \usepackage{natbib}
+
+%% BibLaTeX + Biber alternative (comment out \usepackage[sort]{natbib} above,
+%% uncomment ONE style + \addbibresource below, and uncomment \printbibliography
+%% in the document body instead of \bibliographystyle / \bibliography):
+% \usepackage[style=sysuthesis-numeric]{biblatex}
+% \usepackage[bibstyle=sysuthesis-numeric,citestyle=sysuthesis-inline]{biblatex}
+% \usepackage[style=sysuthesis-authoryear]{biblatex}
+% \addbibresource{bibs/reference.bib}
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
 % \newcommand{\method}{MethodName\xspace}
 
+%% Load hyperref last (sysuthesis configures bookmarks, hidelinks/electronic colors,
+%% and PDF metadata automatically).
+\usepackage{hyperref}
+
 \begin{document}
 
-\hypersetup{pageanchor=false}
 \maketitle
-\hypersetup{pageanchor=true}
+\copyrightpage
+
 \frontmatter
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
 %% Uncomment when the thesis contains figures or tables.
 % \listoffigures
 % \listoftables
+% \listoffiguresandtables
+%% Optional list of symbols (notation / notationlist environments provided by sysuthesis):
+% \begin{notation}
+%   \begin{notationlist}{2em}
+%     \item[$x$] 示例符号
+%   \end{notationlist}
+% \end{notation}
 
 \mainmatter
 %% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
 %% input each one here in outline order.
 % \input{chaps/01_introduction}
 
+%% Bibliography — uncomment once manus/bibs/reference.bib contains at least one
+%% entry and the manuscript cites it (default: BibTeX + sysuthesis-numerical).
+% \bibliographystyle{sysuthesis-numerical}
+% % \bibliographystyle{sysuthesis-authoryear}
+% \bibliography{bibs/reference}
+%% If using BibLaTeX + Biber above, uncomment \printbibliography instead:
+% \printbibliography
+
 \appendix
 %% Uncomment once an appendix holds real supporting material; an empty appendix
 %% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
+% \input{backs/a_supporting-material-zh}
 
 \backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
-% \bibliography{bibs/reference}
+%% Uncomment after drafting acknowledgements in manus/fronts/acknowledgements-zh.tex.
+% \input{fronts/acknowledgements-zh}
+%% Optional research achievements (achievements / theachievements provided by sysuthesis):
+% \begin{achievements}
+%   \begin{theachievements}[已发表论文]
+%     \item 示例论文条目标记。
+%   \end{theachievements}
+% \end{achievements}
 
 \end{document}

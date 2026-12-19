@@ -1,0 +1,518 @@
+%% manus/stys/story-sysu.sty — STORY adapter for Sun Yat-sen University (sysuthesis).
+%%
+%% Bridges STORY's canonical degree/profile.tex metadata macros and authoring
+%% layer (manus/stys/story.sty) to the vendored verbatim sysuthesis document
+%% class (manus/stys/sysuthesis/sysuthesis.cls, v2.1.1) without modifying any
+%% upstream file.
+%%
+%% Provides:
+%%   \storyloadprofile{<path>}   Load degree/profile.tex, extract raw EN/ZH
+%%                               token lists from \storylocalized{EN}{ZH}
+%%                               without expanding fragile commands (\\, \&,
+%%                               \LaTeX, ...), restore native commands, and
+%%                               forward fields to \sysusetup{...}.
+%%   \storyunivsetup{<kv>}       Configure SYSU-specific fields (speciality,
+%%                               speciality*, student-id, practice-supervisor,
+%%                               practice-supervisor*, professional-type,
+%%                               professional-type*, secret-level,
+%%                               secret-level*, secret-year, reviewer,
+%%                               keywords, keywords*, keywords**, date, etc.).
+\NeedsTeXFormat{LaTeX2e}[2020/10/01]
+\ProvidesPackage{stys/story-sysu}[2026/12/19 v0.1 STORY adapter for Sun Yat-sen University (sysuthesis)]
+
+%% ---------------------------------------------------------------------------
+%% Pre-story.sty compatibility guards
+%% ---------------------------------------------------------------------------
+
+%% (a) Suppress amssymb while loading stys/story: sysuthesis defaults to
+%% math-font=auto (deferred to xits + unicode-math at \AtEndPreamble), throws
+%% a ClassError on unicode-math + amssymb (sysuthesis.cls:482), and defines
+%% \square/\blacksquare unconditionally when unicode-math loads
+%% (sysuthesis.cls:1289-1290). Restoring ver@amssymb.sty afterwards lets
+%% sysuthesis load amssymb itself if the user chooses math-font=cm or none.
+\newif\ifstory@sysu@hid@amssymb
+\story@sysu@hid@amssymbfalse
+\@ifpackageloaded{amssymb}{}{%
+  \@namedef{ver@amssymb.sty}{9999/12/31}%
+  \story@sysu@hid@amssymbtrue
+}
+
+%% (b) sysuthesis loads ctexbook with scheme=plain (sysuthesis.cls:425), which
+%% hides Chinese mode from story.sty's fallback detector. Bridge sysuthesis's
+%% main language flag into \ifstory@chinese BEFORE loading stys/story.
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\@ifundefined{ifsysu@main@language@chinese}{%
+  \story@chinesetrue
+}{%
+  \ifsysu@main@language@chinese
+    \story@chinesetrue
+  \else
+    \story@chinesefalse
+  \fi
+}
+
+%% Load STORY's shared authoring macros (\todo, \parahead, \headbf,
+%% \cmark/\xmark, \chapref..\algref, \tablestyle, x/y/z/Y/P column types,
+%% Light* tints).
+\RequirePackage{stys/story}
+
+\ifstory@sysu@hid@amssymb
+  \expandafter\let\csname ver@amssymb.sty\endcsname\@undefined
+\fi
+
+%% (c) Keep STORY's figure source path alongside SYSU's vendored emblem folder,
+%% and point sysuthesis's logo-path at the vendored assets so both graduate
+%% (SYSULogo.pdf) and bachelor (sysu-logo.pdf) covers resolve cleanly.
+\graphicspath{{figs/srcs/}{stys/sysuthesis/image/template/}}
+\sysusetup{logo-path = stys/sysuthesis/image/template}
+
+%% Preserve sysuthesis's native ISO (YYYY-MM-DD) date formatters so free-text
+%% \graduationdate values (such as "完成日期" or "2027年5月") never crash
+%% \sysu@format@date, while any explicit ISO date restores native formatting.
+\let\story@sysu@orig@date@zh@small\sysu@date@zh@small
+\let\story@sysu@orig@date@zh@big\sysu@date@zh@big
+\let\story@sysu@orig@date@zh@short\sysu@date@zh@short
+\let\story@sysu@orig@date@en\sysu@date@en
+\newcommand\story@sysu@restore@date@format{%
+  \let\sysu@date@zh@small\story@sysu@orig@date@zh@small
+  \let\sysu@date@zh@big\story@sysu@orig@date@zh@big
+  \let\sysu@date@zh@short\story@sysu@orig@date@zh@short
+  \let\sysu@date@en\story@sysu@orig@date@en
+}
+\sysu@option@hook{date}{\story@sysu@restore@date@format}
+
+%% Ensure \\ inside \sysu@title@en on the graduate cover breaks lines inside
+%% the tabularx cell instead of ending the tabularx row (sysuthesis.cls:1931
+%% uses \centerlast inside a tabularx X column after \arraybackslash).
+\patchcmd{\sysu@title@page@graduate@zh}%
+  {\centerlast\rmfamily\fontsize{16bp}{29bp}\selectfont}%
+  {\centerlast\let\\\@centercr\rmfamily\fontsize{16bp}{29bp}\selectfont}%
+  {}{}
+
+\ExplSyntaxOn
+
+%% ---------------------------------------------------------------------------
+%% Non-expanding \storylocalized{EN}{ZH} splitter
+%% ---------------------------------------------------------------------------
+%% Extracts EN (#2) and ZH (#3) token lists from arbitrary argument #1 without
+%% expanding fragile commands (\\, \&, \LaTeX, \the\year, ...). Also sets
+%% \l__story_sysu_has_loc_bool indicating whether \storylocalized appeared at
+%% top level in #1.
+\tl_new:N   \l__story_sysu_scan_tl
+\bool_new:N \l__story_sysu_has_loc_bool
+
+\cs_new_protected:Npn \__story_sysu_extract_loc:nNN #1#2#3
+  {
+    \tl_clear:N #2
+    \tl_clear:N #3
+    \bool_set_false:N \l__story_sysu_has_loc_bool
+    \tl_set:Nn \l__story_sysu_scan_tl {#1}
+    \tl_trim_spaces:N \l__story_sysu_scan_tl
+    \exp_after:wN \__story_sysu_scan_loop:w
+      \l__story_sysu_scan_tl \q_mark \storylocalized \q_stop #2#3
+    \tl_trim_spaces:N #2
+    \tl_trim_spaces:N #3
+  }
+
+\cs_new_protected:Npn \__story_sysu_scan_loop:w #1 \storylocalized #2 \q_stop #3#4
+  {
+    \tl_if_in:nnTF {#1} { \q_mark }
+      {
+        \__story_sysu_strip_mark:w #1 \q_stop #3#4
+      }
+      {
+        \bool_set_true:N \l__story_sysu_has_loc_bool
+        \tl_put_right:Nn #3 {#1}
+        \tl_put_right:Nn #4 {#1}
+        \__story_sysu_take_pair:nnw #2 \q_stop #3#4
+      }
+  }
+
+\cs_new_protected:Npn \__story_sysu_strip_mark:w #1 \q_mark #2 \q_stop #3#4
+  {
+    \tl_put_right:Nn #3 {#1}
+    \tl_put_right:Nn #4 {#1}
+  }
+
+\cs_new_protected:Npn \__story_sysu_take_pair:nnw #1#2#3 \q_stop #4#5
+  {
+    \tl_put_right:Nn #4 {#1}
+    \tl_put_right:Nn #5 {#2}
+    \__story_sysu_scan_loop:w #3 \q_stop #4#5
+  }
+
+%% ---------------------------------------------------------------------------
+%% Captured STORY profile fields (EN and ZH token lists)
+%% ---------------------------------------------------------------------------
+\clist_map_inline:nn
+  {
+    title, author, university, department, submissionstatement,
+    degree, advisor, committee, graduationdate, copyrightyear
+  }
+  {
+    \tl_new:c { l__story_sysu_ #1 _en_tl }
+    \tl_new:c { l__story_sysu_ #1 _zh_tl }
+  }
+\bool_new:N \l__story_sysu_title_has_loc_bool
+\bool_new:N \l__story_sysu_in_profile_bool
+\tl_new:N   \l__story_sysu_univsetup_buf_tl
+\tl_new:N   \l__story_sysu_tmp_en_tl
+\tl_new:N   \l__story_sysu_tmp_zh_tl
+
+\cs_generate_variant:Nn \__story_sysu_extract_loc:nNN { ncc }
+\cs_generate_variant:Nn \regex_match:nnTF { nVTF }
+
+\cs_new_protected:Npn \__story_sysu_capture_field:nn #1#2
+  {
+    \__story_sysu_extract_loc:ncc {#2}
+      { l__story_sysu_ #1 _en_tl }
+      { l__story_sysu_ #1 _zh_tl }
+    \str_if_eq:nnT {#1} { title }
+      { \bool_set_eq:NN \l__story_sysu_title_has_loc_bool \l__story_sysu_has_loc_bool }
+  }
+
+%% ---------------------------------------------------------------------------
+%% Helpers for forwarding metadata to \sysusetup without fragile expansion
+%% ---------------------------------------------------------------------------
+\cs_new_protected:Npn \__story_sysu_forward_raw:nn #1#2
+  {
+    \tl_set:Nn \l__story_sysu_tmp_zh_tl {#2}
+    \tl_trim_spaces:N \l__story_sysu_tmp_zh_tl
+    \tl_if_empty:NF \l__story_sysu_tmp_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { #1 = { \exp_not:V \l__story_sysu_tmp_zh_tl } }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_sysu_forward_zh:nn #1#2
+  {
+    \__story_sysu_extract_loc:nNN {#2}
+      \l__story_sysu_tmp_en_tl \l__story_sysu_tmp_zh_tl
+    \tl_if_empty:NF \l__story_sysu_tmp_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { #1 = { \exp_not:V \l__story_sysu_tmp_zh_tl } }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_sysu_forward_en:nn #1#2
+  {
+    \__story_sysu_extract_loc:nNN {#2}
+      \l__story_sysu_tmp_en_tl \l__story_sysu_tmp_zh_tl
+    \tl_if_empty:NF \l__story_sysu_tmp_en_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { #1 = { \exp_not:V \l__story_sysu_tmp_en_tl } }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_sysu_set_date:nn #1#2
+  {
+    \tl_set:Nn \l__story_sysu_tmp_en_tl {#1}
+    \tl_set:Nn \l__story_sysu_tmp_zh_tl {#2}
+    \tl_trim_spaces:N \l__story_sysu_tmp_en_tl
+    \tl_trim_spaces:N \l__story_sysu_tmp_zh_tl
+    \regex_match:nVTF { \A \d{4} - \d{1,2} - \d{1,2} \Z } \l__story_sysu_tmp_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { date = { \exp_not:V \l__story_sysu_tmp_zh_tl } }
+          }
+      }
+      {
+        \regex_match:nVTF { \A \d{4} - \d{1,2} - \d{1,2} \Z } \l__story_sysu_tmp_en_tl
+          {
+            \expanded
+              {
+                \noexpand\sysusetup
+                  { date = { \exp_not:V \l__story_sysu_tmp_en_tl } }
+              }
+          }
+          {
+            \tl_if_empty:NF \l__story_sysu_tmp_zh_tl
+              {
+                \tl_set:cx { sysu@date@zh@short } { \exp_not:V \l__story_sysu_tmp_zh_tl }
+                \tl_set:cx { sysu@date@zh@small } { \exp_not:V \l__story_sysu_tmp_zh_tl }
+                \tl_set:cx { sysu@date@zh@big   } { \exp_not:V \l__story_sysu_tmp_zh_tl }
+              }
+            \tl_if_empty:NF \l__story_sysu_tmp_en_tl
+              {
+                \tl_set:cx { sysu@date@en } { \exp_not:V \l__story_sysu_tmp_en_tl }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__story_sysu_set_date:nn { VV }
+
+%% ---------------------------------------------------------------------------
+%% \storyunivsetup{...} key-value interface
+%% ---------------------------------------------------------------------------
+\keys_define:nn { story / sysu }
+  {
+    %% Core SYSU cover, declaration, and abstract metadata keys.
+    speciality           .code:n = { \__story_sysu_forward_zh:nn  { speciality           } {#1} },
+    speciality*          .code:n = { \__story_sysu_forward_en:nn  { speciality*          } {#1} },
+    major                .code:n = { \__story_sysu_forward_zh:nn  { speciality           } {#1} },
+    major*               .code:n = { \__story_sysu_forward_en:nn  { speciality*          } {#1} },
+    student-id           .code:n = { \__story_sysu_forward_raw:nn { student-id           } {#1} },
+    practice-supervisor  .code:n = { \__story_sysu_forward_zh:nn  { practice-supervisor  } {#1} },
+    practice-supervisor* .code:n = { \__story_sysu_forward_en:nn  { practice-supervisor* } {#1} },
+    professional-type    .code:n = { \__story_sysu_forward_zh:nn  { professional-type    } {#1} },
+    professional-type*   .code:n = { \__story_sysu_forward_en:nn  { professional-type*   } {#1} },
+    secret-level         .code:n = { \__story_sysu_forward_zh:nn  { secret-level         } {#1} },
+    secret-level*        .code:n = { \__story_sysu_forward_en:nn  { secret-level*        } {#1} },
+    secret-year          .code:n = { \__story_sysu_forward_raw:nn { secret-year          } {#1} },
+    reviewer             .code:n = { \__story_sysu_forward_raw:nn { reviewer             } {#1} },
+    keywords             .code:n = { \__story_sysu_forward_raw:nn { keywords             } {#1} },
+    keywords-zh          .code:n = { \__story_sysu_forward_raw:nn { keywords             } {#1} },
+    keywords*            .code:n = { \__story_sysu_forward_raw:nn { keywords*            } {#1} },
+    keywords-en          .code:n = { \__story_sysu_forward_raw:nn { keywords*            } {#1} },
+    keywords**           .code:n = { \__story_sysu_forward_raw:nn { keywords**           } {#1} },
+    logo-path            .code:n = { \__story_sysu_forward_raw:nn { logo-path            } {#1} },
+    %% Optional explicit overrides for standard STORY profile fields.
+    title                .code:n = { \__story_sysu_forward_zh:nn  { title                } {#1} },
+    title*               .code:n = { \__story_sysu_forward_en:nn  { title*               } {#1} },
+    author               .code:n = { \__story_sysu_forward_zh:nn  { author               } {#1} },
+    author*              .code:n = { \__story_sysu_forward_en:nn  { author*              } {#1} },
+    department           .code:n = { \__story_sysu_forward_zh:nn  { department           } {#1} },
+    supervisor           .code:n = { \__story_sysu_forward_zh:nn  { supervisor           } {#1} },
+    supervisor*          .code:n = { \__story_sysu_forward_en:nn  { supervisor*          } {#1} },
+    date                 .code:n =
+      {
+        \__story_sysu_extract_loc:nNN {#1}
+          \l__story_sysu_tmp_en_tl \l__story_sysu_tmp_zh_tl
+        \__story_sysu_set_date:VV
+          \l__story_sysu_tmp_en_tl \l__story_sysu_tmp_zh_tl
+      },
+    %% Direct passthrough for any additional \sysusetup keys (e.g. math-font,
+    %% math-style, cite-style, font, cjk-font, badge-color, eqn-paren-style).
+    sysusetup            .code:n = { \sysusetup {#1} },
+    unknown              .code:n =
+      {
+        \tl_set:Nn \l__story_sysu_tmp_zh_tl {#1}
+        \tl_trim_spaces:N \l__story_sysu_tmp_zh_tl
+        \tl_if_empty:NF \l__story_sysu_tmp_zh_tl
+          {
+            \expanded
+              {
+                \noexpand\sysusetup
+                  { \l_keys_key_str = { \exp_not:V \l__story_sysu_tmp_zh_tl } }
+              }
+          }
+      },
+  }
+
+\NewDocumentCommand \storyunivsetup { m }
+  {
+    \bool_if:NTF \l__story_sysu_in_profile_bool
+      {
+        \tl_if_empty:NF \l__story_sysu_univsetup_buf_tl
+          { \tl_put_right:Nn \l__story_sysu_univsetup_buf_tl { , } }
+        \tl_put_right:Nn \l__story_sysu_univsetup_buf_tl {#1}
+      }
+      { \keys_set:nn { story / sysu } {#1} }
+  }
+
+%% ---------------------------------------------------------------------------
+%% \storyloadprofile{../degree/profile}
+%% ---------------------------------------------------------------------------
+\cs_new_protected:Npn \__story_sysu_save_cmd:n #1
+  {
+    \cs_if_exist:cTF {#1}
+      { \cs_set_eq:cc { __story_sysu_saved_ #1 } {#1} }
+      { \cs_undefine:c { __story_sysu_saved_ #1 } }
+  }
+
+\cs_new_protected:Npn \__story_sysu_restore_cmd:n #1
+  {
+    \cs_if_exist:cTF { __story_sysu_saved_ #1 }
+      { \cs_set_eq:cc {#1} { __story_sysu_saved_ #1 } }
+      { \cs_undefine:c {#1} }
+  }
+
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    %% Reset capture buffers.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      {
+        \tl_clear:c { l__story_sysu_ ##1 _en_tl }
+        \tl_clear:c { l__story_sysu_ ##1 _zh_tl }
+      }
+    \bool_set_false:N \l__story_sysu_title_has_loc_bool
+    \tl_clear:N \l__story_sysu_univsetup_buf_tl
+
+    %% Save native macro meanings and install 1-arg capture hooks.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      { \__story_sysu_save_cmd:n {##1} }
+
+    \cs_set_protected:Npn \title               ##1 { \__story_sysu_capture_field:nn { title               } {##1} }
+    \cs_set_protected:Npn \author              ##1 { \__story_sysu_capture_field:nn { author              } {##1} }
+    \cs_set_protected:Npn \university          ##1 { \__story_sysu_capture_field:nn { university          } {##1} }
+    \cs_set_protected:Npn \department          ##1 { \__story_sysu_capture_field:nn { department          } {##1} }
+    \cs_set_protected:Npn \submissionstatement ##1 { \__story_sysu_capture_field:nn { submissionstatement } {##1} }
+    \cs_set_protected:Npn \degree              ##1 { \__story_sysu_capture_field:nn { degree              } {##1} }
+    \cs_set_protected:Npn \advisor             ##1 { \__story_sysu_capture_field:nn { advisor             } {##1} }
+    \cs_set_protected:Npn \committee           ##1 { \__story_sysu_capture_field:nn { committee           } {##1} }
+    \cs_set_protected:Npn \graduationdate      ##1 { \__story_sysu_capture_field:nn { graduationdate      } {##1} }
+    \cs_set_protected:Npn \copyrightyear       ##1 { \__story_sysu_capture_field:nn { copyrightyear       } {##1} }
+
+    %% Read degree/profile.tex while buffering any \storyunivsetup{...} calls.
+    \bool_set_true:N \l__story_sysu_in_profile_bool
+    \input {#1}
+    \bool_set_false:N \l__story_sysu_in_profile_bool
+
+    %% Restore native macro meanings immediately.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      { \__story_sysu_restore_cmd:n {##1} }
+
+    %% Mirror captured values into STORY's standard fallback storage macros.
+    \legacy_if:nTF { story@sty@chinese }
+      {
+        \tl_gset:cx { story@university          } { \exp_not:V \l__story_sysu_university_zh_tl          }
+        \tl_gset:cx { story@department          } { \exp_not:V \l__story_sysu_department_zh_tl          }
+        \tl_gset:cx { story@submissionstatement } { \exp_not:V \l__story_sysu_submissionstatement_zh_tl }
+        \tl_gset:cx { story@degree              } { \exp_not:V \l__story_sysu_degree_zh_tl              }
+        \tl_gset:cx { story@advisor             } { \exp_not:V \l__story_sysu_advisor_zh_tl             }
+        \tl_gset:cx { story@committee           } { \exp_not:V \l__story_sysu_committee_zh_tl           }
+        \tl_gset:cx { story@graduationdate      } { \exp_not:V \l__story_sysu_graduationdate_zh_tl      }
+        \tl_gset:cx { story@copyrightyear       } { \exp_not:V \l__story_sysu_copyrightyear_zh_tl       }
+      }
+      {
+        \tl_gset:cx { story@university          } { \exp_not:V \l__story_sysu_university_en_tl          }
+        \tl_gset:cx { story@department          } { \exp_not:V \l__story_sysu_department_en_tl          }
+        \tl_gset:cx { story@submissionstatement } { \exp_not:V \l__story_sysu_submissionstatement_en_tl }
+        \tl_gset:cx { story@degree              } { \exp_not:V \l__story_sysu_degree_en_tl              }
+        \tl_gset:cx { story@advisor             } { \exp_not:V \l__story_sysu_advisor_en_tl             }
+        \tl_gset:cx { story@committee           } { \exp_not:V \l__story_sysu_committee_en_tl           }
+        \tl_gset:cx { story@graduationdate      } { \exp_not:V \l__story_sysu_graduationdate_en_tl      }
+        \tl_gset:cx { story@copyrightyear       } { \exp_not:V \l__story_sysu_copyrightyear_en_tl       }
+      }
+
+    %% Forward captured STORY fields to sysuthesis without expanding fragile tokens.
+    \bool_if:NTF \l__story_sysu_title_has_loc_bool
+      {
+        \tl_if_empty:NF \l__story_sysu_title_zh_tl
+          {
+            \expanded
+              {
+                \noexpand\sysusetup
+                  { title = { \exp_not:V \l__story_sysu_title_zh_tl } }
+              }
+          }
+        \tl_if_empty:NF \l__story_sysu_title_en_tl
+          {
+            \expanded
+              {
+                \noexpand\sysusetup
+                  { title* = { \exp_not:V \l__story_sysu_title_en_tl } }
+              }
+          }
+      }
+      {
+        %% Monolingual plain \title{...}: populate the active language and clear
+        %% the opposite default placeholder so the cover does not print literal
+        %% "Title" or "论文题目" underneath.
+        \legacy_if:nTF { story@sty@chinese }
+          {
+            \tl_if_empty:NF \l__story_sysu_title_zh_tl
+              {
+                \expanded
+                  {
+                    \noexpand\sysusetup
+                      {
+                        title  = { \exp_not:V \l__story_sysu_title_zh_tl },
+                        title* = {},
+                      }
+                  }
+              }
+          }
+          {
+            \tl_if_empty:NF \l__story_sysu_title_en_tl
+              {
+                \expanded
+                  {
+                    \noexpand\sysusetup
+                      {
+                        title  = {},
+                        title* = { \exp_not:V \l__story_sysu_title_en_tl },
+                      }
+                  }
+              }
+          }
+      }
+
+    \tl_if_empty:NF \l__story_sysu_author_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { author = { \exp_not:V \l__story_sysu_author_zh_tl } }
+          }
+      }
+    \tl_if_empty:NF \l__story_sysu_author_en_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { author* = { \exp_not:V \l__story_sysu_author_en_tl } }
+          }
+      }
+    \tl_if_empty:NF \l__story_sysu_department_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { department = { \exp_not:V \l__story_sysu_department_zh_tl } }
+          }
+      }
+    \tl_if_empty:NF \l__story_sysu_advisor_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { supervisor = { \exp_not:V \l__story_sysu_advisor_zh_tl } }
+          }
+      }
+    \tl_if_empty:NF \l__story_sysu_advisor_en_tl
+      {
+        \expanded
+          {
+            \noexpand\sysusetup
+              { supervisor* = { \exp_not:V \l__story_sysu_advisor_en_tl } }
+          }
+      }
+
+    \__story_sysu_set_date:VV
+      \l__story_sysu_graduationdate_en_tl \l__story_sysu_graduationdate_zh_tl
+
+    %% Apply buffered SYSU-specific fields from \storyunivsetup{...} (takes precedence).
+    \tl_if_empty:NF \l__story_sysu_univsetup_buf_tl
+      { \exp_args:NnV \keys_set:nn { story / sysu } \l__story_sysu_univsetup_buf_tl }
+  }
+
+\ExplSyntaxOff
+
+\endinput
