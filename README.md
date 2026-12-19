@@ -1,3 +1,8 @@
+> **Zhejiang University (`zju`) Branch — 浙江大学学位论文模板适配**
+> Adapted from STORY for Zhejiang University using vendored [`zjuthesis`](https://github.com/TheNetAdmin/zjuthesis) v10.0.1 (`a2c82cb`, MIT; XeLaTeX, default `Degree=graduate, GradLevel=doctor`, cross-platform Fandol CJK + TeX Gyre Termes fonts, BibTeX + `gbt7714`).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/language/font/bibliography switches, `degree/profile.tex` fields, and `execs/update.sh` compatibility.
+> Build: `bash execs/run.sh` · Lint: `bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

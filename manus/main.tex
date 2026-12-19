@@ -1,55 +1,92 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY thesis entry point for Zhejiang University (浙江大学, zjuthesis v10.0.1).
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+%% See TEMPLATE.md for degree/language/font/bibliography options and profile mapping.
+
+%% Bibliography backend: defaults to BibTeX + gbt7714 (GB/T 7714-2015).
+%% To use zjuthesis's native biblatex + biber backend instead, uncomment the line
+%% below BEFORE \documentclass, plus \addbibresource and \printbibliography below
+%% (and keep \bibliographystyle / \bibliography commented).
+% \def\storyzjubibbackend{biblatex}
+
+%% Quick presets (uncomment one to replace the \documentclass block below):
+% \documentclass[Degree=graduate,GradLevel=master,Language=chinese,ListOfFigures=false,ListOfTables=false]{zjuthesis}
+% \documentclass[Degree=graduate,GradLevel=doctor,Language=english,ListOfFigures=false,ListOfTables=false]{zjuthesis}
+% \documentclass[Degree=undergraduate,Type=thesis,Period=final,Language=chinese]{zjuthesis}
+% \documentclass[Degree=graduate,GradLevel=doctor,Language=chinese,BlindReview=true,ListOfFigures=false,ListOfTables=false]{zjuthesis}
+\documentclass[
+    Degree          = graduate,     % graduate | undergraduate
+    GradLevel       = doctor,       % doctor | master (graduate only)
+    Type            = thesis,       % thesis (学术学位/毕业论文) | design (专业学位/毕业设计)
+    Period          = final,        % final | proposal | paper (undergraduate only)
+    Language        = chinese,      % chinese | english
+    MajorFormat     = general,      % general | cs | ee | isee | math | opteng | physics | se
+    TwoSide         = true,         % true (print/deposit) | false (screen reading)
+    BlindReview     = false,        % false | true (masks author/ID/advisor & hides acknowledgements)
+    ListOfContents  = true,
+    ListOfFigures   = false,        % set true once figures are added
+    ListOfTables    = false,        % set true once tables are added
+    ListOfAlgorithms= false,        % set true once algorithms are added
+]{zjuthesis}
+
+%% Cross-platform default: fontset=fandol (Fandol CJK + TeX Gyre Termes), cjk-main=fangsong.
+%% Uncomment an option below for OS system fonts or Songti body text:
+\usepackage{stys/story-zju}
+% \usepackage[fontset=mac]{stys/story-zju}
+% \usepackage[fontset=windows]{stys/story-zju}
+% \usepackage[fontset=auto]{stys/story-zju}
+% \usepackage[fontset=fandol,cjk-main=songti]{stys/story-zju}
+
+%% When \def\storyzjubibbackend{biblatex} is enabled above, uncomment:
+% \addbibresource{bibs/reference.bib}
 
 %% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+\storyloadprofile{../degree/profile}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% Optional manual multi-line cover overrides (or use `\\` inside degree/profile.tex):
+% \titletwolines{中文论文题目第一行}{中文论文题目第二行}
+% \titleengtwolines{English Title Line One}{English Title Line Two}
+% \departmenttwolines{学院名称第一行}{学院名称第二行}
+% \majortwolines{专业名称第一行}{专业名称第二行}
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
 % \newcommand{\method}{MethodName\xspace}
 
 \begin{document}
 
+%% Official ZJU cover, inner title pages, and originality/authorization declarations.
 \hypersetup{pageanchor=false}
-\maketitle
+\storyzjucover
 \hypersetup{pageanchor=true}
-\frontmatter
-\input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
-\tableofcontents
-%% Uncomment when the thesis contains figures or tables.
-% \listoffigures
-% \listoftables
 
-\mainmatter
+%% Front matter (Roman page numbers; emits undergraduate promise page when Degree=undergraduate).
+\storyzjufrontmatter
+\input{fronts/abstract-zh}
+\input{fronts/abstract}
+%% Acknowledgements are suppressed automatically when BlindReview=true.
+% \input{fronts/acknowledgements-zh}
+\storyzjutoc
+
+%% Main chapters (Arabic page numbers).
+\storyzjubodymatter
 %% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
 %% input each one here in outline order.
 % \input{chaps/01_introduction}
 
-\appendix
+%% Post matter: bibliography and appendices.
+\storyzjupostmatter
+%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
+%% manuscript cites it (default BibTeX + gbt7714 GB/T 7714-2015).
+% \bibliographystyle{gbt7714-numerical}
+% \bibliography{bibs/reference}
+%% Or, if \def\storyzjubibbackend{biblatex} is enabled above, uncomment instead:
+% \begingroup\linespreadsingle{}\printbibliography[title={参考文献}]\endgroup
+
 %% Uncomment once an appendix holds real supporting material; an empty appendix
 %% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
-
-\backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
-% \bibliography{bibs/reference}
+% \appendix
+% \input{backs/a_supporting-material-zh}
 
 \end{document}

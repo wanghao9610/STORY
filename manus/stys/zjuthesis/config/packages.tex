@@ -1,0 +1,55 @@
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{tabularx}
+\usepackage{multido}
+\usepackage{fancyhdr}
+\usepackage{fontspec}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{hyperref}
+\usepackage{ulem}
+\usepackage{pdfpages}
+% [STORY-ZJU MIT adaptation] Default to BibTeX (gbt7714 loaded in story-zju.sty)
+% so Day-1 builds and macOS/Linux TeX Live never fail on biber/empty citations.
+% Define \def\storyzjubibbackend{biblatex} before \documentclass to use
+% zjuthesis's native biblatex + biber (gb7714-2015) backend.
+\makeatletter
+\@ifundefined{storyzjubibbackend}{\def\storyzjubibbackend{bibtex}}{}
+\ifthenelse{\equal{\storyzjubibbackend}{biblatex}}{%
+    \usepackage[
+        style=gb7714-2015,
+        gbcitelocal=chinese,   % Uncomment if you want \citeauthor{} in "et al." format. GitHub PR (#324)
+        % gbpub=false,         % Uncomment if you do NOT want '[S.l. : s.n.]' in reference entries, GitHub Issue (#47)
+        % gbnamefmt=lowercase, % Uncomment if you do NOT want uppercase author names in reference entries, GitHub Issue (#23)
+    ]{biblatex}
+}{%
+    \providecommand{\bibfont}{}
+    \newlength{\bibitemsep}
+    \newlength{\bibnamesep}
+    \newlength{\bibinitsep}
+    \long\def\story@zju@defbibheading@opt[#1]#2{}
+    \long\def\story@zju@defbibheading@noopt#1{}
+    \newcommand{\defbibheading}[1]{%
+        \@ifnextchar[{\story@zju@defbibheading@opt}{\story@zju@defbibheading@noopt}%
+    }
+}
+\makeatother
+\usepackage{siunitx}
+\usepackage{caption}
+\usepackage{color}
+\usepackage{chngcntr}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{amssymb}
+\usepackage{etoolbox}
+\usepackage{xparse}
+\usepackage{bookmark}
+\usepackage{calc}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage[chapter]{algorithm}
+\usepackage{algorithmic}
+\usepackage{mathptmx} % Use times font in equation env (#426 #425)

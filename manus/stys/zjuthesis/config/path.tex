@@ -1,0 +1,8 @@
+\graphicspath{{figure/}}
+% [STORY-ZJU MIT adaptation] Only register upstream body/ref.bib when biblatex
+% is active and the file actually exists; STORY stores refs in bibs/reference.bib.
+\makeatletter
+\@ifpackageloaded{biblatex}{%
+    \IfFileExists{body/ref.bib}{\addbibresource{body/ref.bib}}{}%
+}{}
+\makeatother

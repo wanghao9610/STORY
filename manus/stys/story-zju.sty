@@ -1,0 +1,1013 @@
+%% manus/stys/story-zju.sty — STORY adapter for Zhejiang University (zjuthesis).
+%%
+%% Bridges STORY's canonical degree/profile.tex metadata macros and authoring
+%% layer (manus/stys/story.sty) to the vendored MIT-licensed zjuthesis v10.0.1
+%% document class (manus/stys/zjuthesis/).
+%%
+%% Package options:
+%%   fontset  = fandol (default, cross-platform TeX Live) | mac | windows | auto
+%%   cjk-main = fangsong (default, matches zjuthesis general spec) | songti
+%%
+%% Provides:
+%%   \storyloadprofile{<path>}   Load degree/profile.tex, split raw EN/ZH token
+%%                               lists from \storylocalized{EN}{ZH} without
+%%                               expanding fragile commands (\\, \&, \LaTeX,
+%%                               \the\year, ...), restore native commands, and
+%%                               update zjuthesis metadata macros & PDF info.
+%%   \storyunivsetup{<kv>}       Configure ZJU-specific cover fields
+%%                               (student-id, major, topic, collaborator,
+%%                               class-number, security, grade, and overrides).
+%%   \storyzjucover              Emit ZJU cover / title / declaration pages.
+%%   \storyzjufrontmatter        Start Roman-numbered front matter (and emit
+%%                               undergraduate promise page when applicable).
+%%   \storyzjutoc                Emit ZJU TOC / LOF / LOT / LOA pages.
+%%   \storyzjubodymatter         Start Arabic-numbered body chapters.
+%%   \storyzjupostmatter         Start post-matter style (references / appendix).
+%%   storyabstract[zh|en]        ZJU-styled Chinese / English abstract.
+%%   \storykeywords[zh|en]{...}  ZJU-styled Chinese / English keyword line.
+%%   storyacknowledgements       ZJU-styled acknowledgements (auto-hidden when
+%%                               BlindReview=true).
+\NeedsTeXFormat{LaTeX2e}[2020/10/01]
+\ProvidesPackage{stys/story-zju}[2026/12/19 v0.1 STORY adapter for Zhejiang University (zjuthesis)]
+
+%% Ensure zjuthesis class macros exist even if checked defensively.
+\@ifundefined{Degree}{\def\Degree{graduate}}{}
+\@ifundefined{GradLevel}{\def\GradLevel{doctor}}{}
+\@ifundefined{Language}{\def\Language{chinese}}{}
+\@ifundefined{MajorFormat}{\def\MajorFormat{general}}{}
+\@ifundefined{Period}{\def\Period{final}}{}
+\@ifundefined{BlindReview}{\def\BlindReview{false}}{}
+\@ifundefined{FakeBoldSize}{\def\FakeBoldSize{4}}{}
+\providecommand{\undergradcurrstage}{\Period}
+
+%% ---------------------------------------------------------------------------
+%% 1. Set STORY language switch BEFORE loading manus/stys/story.sty
+%% ---------------------------------------------------------------------------
+%% zjuthesis always loads ctexrep with default scheme=chinese, even when
+%% Language=english. Explicitly drive \ifstory@chinese so story.sty localizes
+%% \parahead, \chapref..\algref, and \storylocalized properly in both modes.
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\ifthenelse{\equal{\Language}{english}}{%
+  \story@chinesefalse
+}{%
+  \story@chinesetrue
+}
+
+%% Load STORY's shared authoring layer (\todo, \parahead, \headbf, \cmark,
+%% \xmark, \chapref..\algref, \tablestyle, x/y/z/Y/P columns, Light* tints).
+\RequirePackage{stys/story}
+
+%% ---------------------------------------------------------------------------
+%% 2. Graphics and vendored page-template search paths (after story.sty)
+%% ---------------------------------------------------------------------------
+%% story.sty overwrites \graphicspath{{figs/srcs/}}; append ZJU's vendored
+%% figure directory so both user figures (figs/srcs/) and ZJU logos
+%% (logo/zju.pdf, logo/zjuchar.pdf) resolve cleanly.
+\graphicspath{{figs/srcs/}{stys/zjuthesis/figure/}}
+
+%% Upstream config/commands.tex and config/format/general/language.tex use
+%% leading `./page/...`, which bypasses TEXINPUTS. Check `./page/...` first
+%% (allowing optional per-thesis overrides) and fall back to the vendored
+%% `stys/zjuthesis/page/...` tree.
+\ifthenelse{\equal{\Degree}{undergraduate}}{%
+  \renewcommand{\inputpage}[2]{%
+    \IfFileExists{./page/undergraduate/#1/major/\MajorFormat/#2}{%
+      \input{./page/undergraduate/#1/major/\MajorFormat/#2}%
+    }{%
+      \IfFileExists{stys/zjuthesis/page/undergraduate/#1/major/\MajorFormat/#2}{%
+        \input{stys/zjuthesis/page/undergraduate/#1/major/\MajorFormat/#2}%
+      }{%
+        \IfFileExists{./page/undergraduate/#1/#2}{%
+          \input{./page/undergraduate/#1/#2}%
+        }{%
+          \input{stys/zjuthesis/page/undergraduate/#1/#2}%
+        }%
+      }%
+    }%
+  }%
+}{%
+  \renewcommand{\checkandinput}[2]{%
+    \IfFileExists{./#1/graduate/\GradLevel/\MajorFormat/#2}{%
+      \input{./#1/graduate/\GradLevel/\MajorFormat/#2}%
+    }{%
+      \IfFileExists{stys/zjuthesis/#1/graduate/\GradLevel/\MajorFormat/#2}{%
+        \input{stys/zjuthesis/#1/graduate/\GradLevel/\MajorFormat/#2}%
+      }{%
+        \IfFileExists{./#1/graduate/\GradLevel/#2}{%
+          \input{./#1/graduate/\GradLevel/#2}%
+        }{%
+          \IfFileExists{stys/zjuthesis/#1/graduate/\GradLevel/#2}{%
+            \input{stys/zjuthesis/#1/graduate/\GradLevel/#2}%
+          }{%
+            \IfFileExists{./#1/graduate/#2}{%
+              \input{./#1/graduate/#2}%
+            }{%
+              \input{stys/zjuthesis/#1/graduate/#2}%
+            }%
+          }%
+        }%
+      }%
+    }%
+  }%
+  \ifthenelse{\equal{\Language}{english}}{%
+    \renewcommand{\inputpage}[1]{%
+      \IfFileExists{./page/graduate-eng/#1}{%
+        \input{./page/graduate-eng/#1}%
+      }{%
+        \IfFileExists{stys/zjuthesis/page/graduate-eng/#1}{%
+          \input{stys/zjuthesis/page/graduate-eng/#1}%
+        }{%
+          \checkandinput{page}{#1}%
+        }%
+      }%
+    }%
+  }{%
+    \renewcommand{\inputpage}[1]{%
+      \checkandinput{page}{#1}%
+    }%
+  }%
+}
+
+%% Fix English graduate TOC bookmark/entry labels that upstream heading.tex
+%% hardcodes in Chinese.
+\ifthenelse{\equal{\Degree}{graduate} \AND \equal{\Language}{english}}{%
+  \renewcommand{\listalgorithmname}{List of Algorithms}%
+  \renewcommand{\algotocloftname}{Algorithm}%
+  \floatname{algorithm}{Algorithm}%
+  \renewcommand{\markloc}{\addcontentsline{toc}{chapter}{\contentsname}}%
+  \renewcommand{\marklof}{\addcontentsline{toc}{chapter}{\listfigurename}}%
+  \renewcommand{\marklot}{\addcontentsline{toc}{chapter}{\listtablename}}%
+  \renewcommand{\markloa}{\addcontentsline{toc}{chapter}{\listalgorithmname}}%
+}{}
+
+%% ---------------------------------------------------------------------------
+%% 3. Bibliography backend (BibTeX + gbt7714 default; optional biblatex toggle)
+%% ---------------------------------------------------------------------------
+%% When biblatex was not loaded (default \storyzjubibbackend=bibtex), load
+%% TeX Live's gbt7714 (natbib + GB/T 7714-2015 BibTeX styles) and match ZJU's
+%% bibliography heading and 5-hao Songti single-spaced layout.
+\ifcsname blx@version\endcsname
+  %% Native zjuthesis biblatex + biber mode is active.
+\else
+  \RequirePackage{gbt7714}
+  \renewcommand{\bibfont}{\zihao{5}\songti\linespreadsingle{}}
+  \setlength{\bibsep}{0pt}
+  \ifthenelse{\equal{\Language}{english}}{%
+    \renewcommand{\bibname}{References}%
+  }{%
+    \renewcommand{\bibname}{参考文献}%
+  }
+  \ifthenelse{\equal{\Degree}{undergraduate}}{%
+    \renewcommand{\bibsection}{%
+      \newpage
+      \section{\bibname}%
+      \markboth{\bibname}{\bibname}%
+    }%
+  }{%
+    \renewcommand{\bibsection}{%
+      \cleardoublepage
+      \chapternonum{\bibname}%
+    }%
+  }
+\fi
+
+%% ---------------------------------------------------------------------------
+%% 4. ZJU document structure wrappers & appendix hook
+%% ---------------------------------------------------------------------------
+\ifthenelse{\equal{\Degree}{undergraduate}}{%
+  \newcommand{\storyzjucover}{%
+    \coverstyle
+    \inputpage{final}{cover}%
+  }%
+  \newcommand{\storyzjufrontmatter}{%
+    \prevstyle
+    \inputpage{final}{promise}%
+  }%
+  \newcommand{\storyzjutoc}{%
+    \inputpage{final}{toc}%
+  }%
+  \newcommand{\storyzjubodymatter}{%
+    \bodystyle
+    \inputpage{final}{cover-part}%
+    \resetpagecounter{}%
+  }%
+}{%
+  \newcommand{\storyzjucover}{%
+    \coverstyle
+    \begingroup
+      \linespread{1.25}\selectfont
+      \inputpage{cover}%
+    \endgroup
+  }%
+  \newcommand{\storyzjufrontmatter}{%
+    \prevstyle
+  }%
+  \newcommand{\storyzjutoc}{%
+    \inputpage{toc}%
+  }%
+  \newcommand{\storyzjubodymatter}{%
+    \bodystyle
+  }%
+}
+\newcommand{\storyzjupostmatter}{%
+  \poststyle
+}
+
+%% Patch \appendix so standard `\appendix \input{backs/a_supporting-material-zh}`
+%% formats appendix chapters as 附录 A / Appendix A and updates float/equation
+%% numbering to A.1 / A-1 (upstream heading.tex hardcodes \arabic{chapter}).
+\g@addto@macro\appendix{%
+  \ifthenelse{\equal{\Degree}{undergraduate}}{%
+    \ctexset{
+      section/number = \Alph{section},
+      subsection/number = \Alph{section}.\arabic{subsection}
+    }%
+    \renewcommand{\thefigure}{\Alph{section}.\arabic{figure}}%
+    \renewcommand{\thetable}{\Alph{section}.\arabic{table}}%
+    \renewcommand{\thelstlisting}{\Alph{section}.\arabic{lstlisting}}%
+    \renewcommand{\theequation}{\Alph{section}-\arabic{equation}}%
+    \renewcommand{\thealgorithm}{\Alph{section}.\arabic{algorithm}}%
+  }{%
+    \ifthenelse{\equal{\Language}{english}}{%
+      \ctexset{
+        chapter = {
+          name = {Appendix~,.},
+          number = \Alph{chapter}
+        }
+      }%
+    }{%
+      \ctexset{
+        chapter = {
+          name = {附录~,},
+          number = \Alph{chapter}
+        }
+      }%
+    }%
+    \renewcommand{\thefigure}{\Alph{chapter}.\arabic{figure}}%
+    \renewcommand{\thetable}{\Alph{chapter}.\arabic{table}}%
+    \renewcommand{\thelstlisting}{\Alph{chapter}.\arabic{lstlisting}}%
+    \renewcommand{\theequation}{\Alph{chapter}-\arabic{equation}}%
+    \renewcommand{\thealgorithm}{\Alph{chapter}.\arabic{algorithm}}%
+  }%
+}
+
+%% ---------------------------------------------------------------------------
+%% 5. Front-matter environments (abstract, keywords, acknowledgements)
+%% ---------------------------------------------------------------------------
+\NewDocumentEnvironment{storyabstract}{O{zh}}{%
+  \ifthenelse{\equal{#1}{en}}{%
+    \ifthenelse{\equal{\Degree}{undergraduate}}{%
+      \cleardoublepage
+      \phantomsection
+      \addcontentsline{toc}{chapter}{Abstract}%
+      \begin{center}\bfseries\zihao{3} Abstract\end{center}\par\medskip
+    }{%
+      \cleardoublepage
+      \chapternonum{Abstract}%
+    }%
+  }{%
+    \ifthenelse{\equal{\Degree}{undergraduate}}{%
+      \cleardoublepage
+      \phantomsection
+      \addcontentsline{toc}{chapter}{摘要}%
+      \begin{center}\bfseries\zihao{3} 摘~要\end{center}\par\medskip
+    }{%
+      \cleardoublepage
+      \chapternonum{摘要}%
+    }%
+  }%
+}{\par}
+
+\NewDocumentCommand{\storykeywords}{O{zh} m}{%
+  \par\vspace{1\baselineskip}\noindent
+  \ifthenelse{\equal{#1}{en}}{%
+    {\bfseries Keywords:\space}#2%
+  }{%
+    {\bfseries 关键词：}#2%
+  }%
+  \par
+}
+
+\NewDocumentEnvironment{storyacknowledgements}{o +b}{%
+  \ifthenelse{\equal{\BlindReview}{true}}{}{%
+    \IfValueTF{#1}{%
+      \def\story@zju@acktitle{#1}%
+    }{%
+      \ifthenelse{\equal{\Language}{english}}{%
+        \def\story@zju@acktitle{Acknowledgements}%
+      }{%
+        \def\story@zju@acktitle{致谢}%
+      }%
+    }%
+    \ifthenelse{\equal{\Degree}{undergraduate}}{%
+      \cleardoublepage
+      \phantomsection
+      \addcontentsline{toc}{chapter}{\story@zju@acktitle}%
+      \begin{center}\bfseries\zihao{3} \story@zju@acktitle\end{center}\par\medskip
+    }{%
+      \cleardoublepage
+      \chapternonum{\story@zju@acktitle}%
+    }%
+    #2\par
+  }%
+}{}
+
+%% ---------------------------------------------------------------------------
+%% 6. LaTeX3 fontset switcher, non-expanding profile loader & \storyunivsetup
+%% ---------------------------------------------------------------------------
+\ExplSyntaxOn
+
+\tl_new:N \l__story_zju_fontset_tl
+\tl_new:N \l__story_zju_cjkmain_tl
+\tl_set:Nn \l__story_zju_fontset_tl { fandol }
+\tl_set:Nn \l__story_zju_cjkmain_tl { fangsong }
+
+\keys_define:nn { story / zju / pkg }
+  {
+    fontset .choices:nn = { fandol, mac, windows, auto }
+      { \tl_set:NV \l__story_zju_fontset_tl \l_keys_choice_tl },
+    cjk-main .choices:nn = { fangsong, songti }
+      { \tl_set:NV \l__story_zju_cjkmain_tl \l_keys_choice_tl },
+  }
+
+\ProcessKeyOptions [ story / zju / pkg ]
+
+%% Cross-platform font configuration helpers (safe fallbacks via \IfFontExistsTF).
+\cs_new_protected:Npn \__story_zju_set_latin_termes:
+  {
+    \setmainfont{texgyretermes-regular.otf}[
+      BoldFont       = texgyretermes-bold.otf,
+      ItalicFont     = texgyretermes-italic.otf,
+      BoldItalicFont = texgyretermes-bolditalic.otf
+    ]
+  }
+
+\cs_new_protected:Npn \__story_zju_set_latin_times:
+  {
+    \IfFontExistsTF { Times~New~Roman }
+      { \setmainfont { Times~New~Roman } }
+      { \__story_zju_set_latin_termes: }
+  }
+
+\cs_new_protected:Npn \__story_zju_apply_fandol_main:
+  {
+    \str_if_eq:VnTF \l__story_zju_cjkmain_tl { songti }
+      {
+        \setCJKmainfont{FandolSong-Regular.otf}[
+          BoldFont   = FandolSong-Bold.otf,
+          ItalicFont = FandolKai-Regular.otf
+        ]
+      }
+      {
+        \setCJKmainfont{FandolFang-Regular.otf}[
+          AutoFakeBold = {\FakeBoldSize},
+          ItalicFont   = FandolKai-Regular.otf
+        ]
+      }
+  }
+
+\cs_new_protected:Npn \__story_zju_apply_mac_fonts:
+  {
+    \__story_zju_set_latin_times:
+    \IfFontExistsTF { Songti~SC~Light }
+      { \setCJKfamilyfont{zhsong}{Songti~SC~Light}[BoldFont={Songti~SC~Bold}] }
+      {
+        \IfFontExistsTF { Songti~SC }
+          { \setCJKfamilyfont{zhsong}{Songti~SC}[AutoFakeBold={\FakeBoldSize}] }
+          { \setCJKfamilyfont{zhsong}{FandolSong-Regular.otf}[BoldFont={FandolSong-Bold.otf}] }
+      }
+    \IfFontExistsTF { Heiti~SC~Light }
+      {
+        \setCJKfamilyfont{zhhei}{Heiti~SC~Light}[BoldFont={Heiti~SC~Medium}]
+        \setCJKsansfont{Heiti~SC~Light}[BoldFont={Heiti~SC~Medium}]
+      }
+      {
+        \setCJKfamilyfont{zhhei}{FandolHei-Regular.otf}[BoldFont={FandolHei-Bold.otf}]
+        \setCJKsansfont{FandolHei-Regular.otf}[BoldFont={FandolHei-Bold.otf}]
+      }
+    \IfFontExistsTF { Kaiti~SC }
+      { \setCJKfamilyfont{zhkai}{Kaiti~SC}[BoldFont={Kaiti~SC~Bold}] }
+      { \setCJKfamilyfont{zhkai}{FandolKai-Regular.otf}[AutoFakeBold={\FakeBoldSize}] }
+    \IfFontExistsTF { STFangsong }
+      {
+        \setCJKfamilyfont{zhfs}{STFangsong}[AutoFakeBold={\FakeBoldSize}]
+        \setCJKmonofont{STFangsong}[AutoFakeBold={\FakeBoldSize}]
+      }
+      {
+        \setCJKfamilyfont{zhfs}{FandolFang-Regular.otf}[AutoFakeBold={\FakeBoldSize}]
+        \setCJKmonofont{FandolFang-Regular.otf}[AutoFakeBold={\FakeBoldSize}]
+      }
+    \str_if_eq:VnTF \l__story_zju_cjkmain_tl { songti }
+      {
+        \IfFontExistsTF { Songti~SC~Light }
+          { \setCJKmainfont{Songti~SC~Light}[BoldFont={Songti~SC~Bold}] }
+          { \__story_zju_apply_fandol_main: }
+      }
+      {
+        \IfFontExistsTF { STFangsong }
+          { \setCJKmainfont{STFangsong}[AutoFakeBold={\FakeBoldSize}] }
+          { \__story_zju_apply_fandol_main: }
+      }
+  }
+
+\cs_new_protected:Npn \__story_zju_apply_windows_fonts:
+  {
+    \__story_zju_set_latin_times:
+    \IfFontExistsTF { SimSun }
+      { \setCJKfamilyfont{zhsong}{SimSun}[AutoFakeBold={\FakeBoldSize}] }
+      { \setCJKfamilyfont{zhsong}{FandolSong-Regular.otf}[BoldFont={FandolSong-Bold.otf}] }
+    \IfFontExistsTF { SimHei }
+      {
+        \setCJKfamilyfont{zhhei}{SimHei}[AutoFakeBold={\FakeBoldSize}]
+        \setCJKsansfont{SimHei}[AutoFakeBold={\FakeBoldSize}]
+      }
+      {
+        \setCJKfamilyfont{zhhei}{FandolHei-Regular.otf}[BoldFont={FandolHei-Bold.otf}]
+        \setCJKsansfont{FandolHei-Regular.otf}[BoldFont={FandolHei-Bold.otf}]
+      }
+    \IfFontExistsTF { KaiTi }
+      { \setCJKfamilyfont{zhkai}{KaiTi}[AutoFakeBold={\FakeBoldSize}] }
+      { \setCJKfamilyfont{zhkai}{FandolKai-Regular.otf}[AutoFakeBold={\FakeBoldSize}] }
+    \IfFontExistsTF { FangSong }
+      {
+        \setCJKfamilyfont{zhfs}{FangSong}[AutoFakeBold={\FakeBoldSize}]
+        \setCJKmonofont{FangSong}[AutoFakeBold={\FakeBoldSize}]
+      }
+      {
+        \setCJKfamilyfont{zhfs}{FandolFang-Regular.otf}[AutoFakeBold={\FakeBoldSize}]
+        \setCJKmonofont{FandolFang-Regular.otf}[AutoFakeBold={\FakeBoldSize}]
+      }
+    \str_if_eq:VnTF \l__story_zju_cjkmain_tl { songti }
+      {
+        \IfFontExistsTF { SimSun }
+          { \setCJKmainfont{SimSun}[AutoFakeBold={\FakeBoldSize}] }
+          { \__story_zju_apply_fandol_main: }
+      }
+      {
+        \IfFontExistsTF { FangSong }
+          { \setCJKmainfont{FangSong}[AutoFakeBold={\FakeBoldSize}] }
+          { \__story_zju_apply_fandol_main: }
+      }
+  }
+
+\str_case:Vn \l__story_zju_fontset_tl
+  {
+    { fandol }
+      {
+        %% fonts.tex already loaded Fandol + TeX Gyre Termes; only adjust
+        %% \setCJKmainfont if the user opted into cjk-main=songti.
+        \str_if_eq:VnT \l__story_zju_cjkmain_tl { songti }
+          { \__story_zju_apply_fandol_main: }
+      }
+    { mac }     { \__story_zju_apply_mac_fonts: }
+    { windows } { \__story_zju_apply_windows_fonts: }
+    { auto }
+      {
+        \IfFontExistsTF { Songti~SC~Light }
+          { \__story_zju_apply_mac_fonts: }
+          {
+            \IfFontExistsTF { SimSun }
+              { \__story_zju_apply_windows_fonts: }
+              { \__story_zju_apply_fandol_main: }
+          }
+      }
+  }
+
+%% ---------------------------------------------------------------------------
+%% Non-expanding \storylocalized{EN}{ZH} splitter
+%% ---------------------------------------------------------------------------
+%% Extracts EN (#2) and ZH (#3) token lists from arbitrary argument #1 without
+%% expanding fragile commands (\\, \&, \LaTeX, \the\year, ...).
+\tl_new:N   \l__story_zju_scan_tl
+\bool_new:N \l__story_zju_has_loc_bool
+
+\cs_new_protected:Npn \__story_zju_extract_loc:nNN #1#2#3
+  {
+    \tl_clear:N #2
+    \tl_clear:N #3
+    \bool_set_false:N \l__story_zju_has_loc_bool
+    \tl_set:Nn \l__story_zju_scan_tl {#1}
+    \tl_trim_spaces:N \l__story_zju_scan_tl
+    \exp_after:wN \__story_zju_scan_loop:w
+      \l__story_zju_scan_tl \q_mark \storylocalized \q_stop #2#3
+    \tl_trim_spaces:N #2
+    \tl_trim_spaces:N #3
+  }
+
+\cs_new_protected:Npn \__story_zju_scan_loop:w #1 \storylocalized #2 \q_stop #3#4
+  {
+    \tl_if_in:nnTF {#1} { \q_mark }
+      { \__story_zju_strip_mark:w #1 \q_stop #3#4 }
+      {
+        \bool_set_true:N \l__story_zju_has_loc_bool
+        \tl_put_right:Nn #3 {#1}
+        \tl_put_right:Nn #4 {#1}
+        \__story_zju_take_pair:nnw #2 \q_stop #3#4
+      }
+  }
+
+\cs_new_protected:Npn \__story_zju_strip_mark:w #1 \q_mark #2 \q_stop #3#4
+  {
+    \tl_put_right:Nn #3 {#1}
+    \tl_put_right:Nn #4 {#1}
+  }
+
+\cs_new_protected:Npn \__story_zju_take_pair:nnw #1#2#3 \q_stop #4#5
+  {
+    \tl_put_right:Nn #4 {#1}
+    \tl_put_right:Nn #5 {#2}
+    \__story_zju_scan_loop:w #3 \q_stop #4#5
+  }
+
+\cs_generate_variant:Nn \__story_zju_extract_loc:nNN { ncc }
+
+%% ---------------------------------------------------------------------------
+%% Captured STORY profile fields and ZJU metadata setters
+%% ---------------------------------------------------------------------------
+\clist_map_inline:nn
+  {
+    title, author, university, department, submissionstatement,
+    degree, advisor, committee, graduationdate, copyrightyear
+  }
+  {
+    \tl_new:c { l__story_zju_ #1 _en_tl }
+    \tl_new:c { l__story_zju_ #1 _zh_tl }
+  }
+\bool_new:N \l__story_zju_title_has_loc_bool
+\bool_new:N \l__story_zju_in_profile_bool
+\tl_new:N   \l__story_zju_univsetup_buf_tl
+\tl_new:N   \l__story_zju_tmp_en_tl
+\tl_new:N   \l__story_zju_tmp_zh_tl
+\tl_new:N   \l__story_zju_joined_tl
+\tl_new:N   \l__story_zju_line_a_tl
+\tl_new:N   \l__story_zju_line_b_tl
+\tl_new:N   \l__story_zju_line_c_tl
+\tl_new:N   \l__story_zju_pdftitle_tl
+\tl_new:N   \l__story_zju_pdfauthor_tl
+\seq_new:N  \l__story_zju_lines_seq
+
+\cs_new_protected:Npn \__story_zju_capture_field:nn #1#2
+  {
+    \__story_zju_extract_loc:ncc {#2}
+      { l__story_zju_ #1 _en_tl }
+      { l__story_zju_ #1 _zh_tl }
+    \str_if_eq:nnT {#1} { title }
+      { \bool_set_eq:NN \l__story_zju_title_has_loc_bool \l__story_zju_has_loc_bool }
+  }
+
+%% Store a raw token list into a zjuthesis metadata macro without expanding it.
+\cs_new_protected:Npn \__story_zju_gset_macro:NV #1#2
+  {
+    \cs_gset_nopar:Npx #1 { \exp_not:V #2 }
+  }
+\cs_new_protected:Npn \__story_zju_gset_macro:Nn #1#2
+  {
+    \cs_gset_nopar:Npx #1 { \exp_not:n {#2} }
+  }
+
+%% Split multi-line values containing `\\` onto zjuthesis's 2- or 3-line cover
+%% slots while storing a space-joined single-line version in the main macro
+%% (preventing `\\` from breaking \uline inside cover tabularx cells or headers).
+\cs_new_protected:Npn \__story_zju_set_title_zh:V #1
+  {
+    \seq_set_split:NnV \l__story_zju_lines_seq { \\ } #1
+    \tl_set:Nx \l__story_zju_joined_tl
+      { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+    \__story_zju_gset_macro:NV \Title \l__story_zju_joined_tl
+    \int_case:nnF { \seq_count:N \l__story_zju_lines_seq }
+      {
+        { 1 }
+          {
+            \cs_gset_nopar:Npn \TitleLines { 1 }
+            \cs_gset_nopar:Npn \TitleLineOne { \Title }
+          }
+        { 2 }
+          {
+            \seq_get_left:NN \l__story_zju_lines_seq \l__story_zju_line_a_tl
+            \seq_get_right:NN \l__story_zju_lines_seq \l__story_zju_line_b_tl
+            \cs_gset_nopar:Npn \TitleLines { 2 }
+            \__story_zju_gset_macro:NV \TitleLineOne \l__story_zju_line_a_tl
+            \__story_zju_gset_macro:NV \TitleLineTwo \l__story_zju_line_b_tl
+          }
+      }
+      {
+        \seq_pop_left:NN \l__story_zju_lines_seq \l__story_zju_line_a_tl
+        \seq_pop_left:NN \l__story_zju_lines_seq \l__story_zju_line_b_tl
+        \tl_set:Nx \l__story_zju_line_c_tl
+          { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+        \cs_gset_nopar:Npn \TitleLines { 3 }
+        \__story_zju_gset_macro:NV \TitleLineOne \l__story_zju_line_a_tl
+        \__story_zju_gset_macro:NV \TitleLineTwo \l__story_zju_line_b_tl
+        \__story_zju_gset_macro:NV \TitleLineThree \l__story_zju_line_c_tl
+      }
+  }
+
+\cs_new_protected:Npn \__story_zju_set_title_en:V #1
+  {
+    \seq_set_split:NnV \l__story_zju_lines_seq { \\ } #1
+    \tl_set:Nx \l__story_zju_joined_tl
+      { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+    \__story_zju_gset_macro:NV \TitleEng \l__story_zju_joined_tl
+    \int_case:nnF { \seq_count:N \l__story_zju_lines_seq }
+      {
+        { 1 }
+          {
+            \cs_gset_nopar:Npn \TitleEngLines { 1 }
+            \cs_gset_nopar:Npn \TitleEngLineOne { \TitleEng }
+          }
+        { 2 }
+          {
+            \seq_get_left:NN \l__story_zju_lines_seq \l__story_zju_line_a_tl
+            \seq_get_right:NN \l__story_zju_lines_seq \l__story_zju_line_b_tl
+            \cs_gset_nopar:Npn \TitleEngLines { 2 }
+            \__story_zju_gset_macro:NV \TitleEngLineOne \l__story_zju_line_a_tl
+            \__story_zju_gset_macro:NV \TitleEngLineTwo \l__story_zju_line_b_tl
+          }
+      }
+      {
+        \seq_pop_left:NN \l__story_zju_lines_seq \l__story_zju_line_a_tl
+        \seq_pop_left:NN \l__story_zju_lines_seq \l__story_zju_line_b_tl
+        \tl_set:Nx \l__story_zju_line_c_tl
+          { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+        \cs_gset_nopar:Npn \TitleEngLines { 3 }
+        \__story_zju_gset_macro:NV \TitleEngLineOne \l__story_zju_line_a_tl
+        \__story_zju_gset_macro:NV \TitleEngLineTwo \l__story_zju_line_b_tl
+        \__story_zju_gset_macro:NV \TitleEngLineThree \l__story_zju_line_c_tl
+      }
+  }
+
+\cs_new_protected:Npn \__story_zju_set_dept:V #1
+  {
+    \seq_set_split:NnV \l__story_zju_lines_seq { \\ } #1
+    \tl_set:Nx \l__story_zju_joined_tl
+      { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+    \__story_zju_gset_macro:NV \Department \l__story_zju_joined_tl
+    \int_compare:nNnTF { \seq_count:N \l__story_zju_lines_seq } > { 1 }
+      {
+        \seq_pop_left:NN \l__story_zju_lines_seq \l__story_zju_line_a_tl
+        \tl_set:Nx \l__story_zju_line_b_tl
+          { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+        \cs_gset_nopar:Npn \DepartmentLines { 2 }
+        \__story_zju_gset_macro:NV \DepartmentLineOne \l__story_zju_line_a_tl
+        \__story_zju_gset_macro:NV \DepartmentLineTwo \l__story_zju_line_b_tl
+      }
+      {
+        \cs_gset_nopar:Npn \DepartmentLines { 1 }
+        \cs_gset_nopar:Npn \DepartmentLineOne { \Department }
+      }
+  }
+
+\cs_new_protected:Npn \__story_zju_set_major:V #1
+  {
+    \seq_set_split:NnV \l__story_zju_lines_seq { \\ } #1
+    \tl_set:Nx \l__story_zju_joined_tl
+      { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+    \__story_zju_gset_macro:NV \Major \l__story_zju_joined_tl
+    \int_compare:nNnTF { \seq_count:N \l__story_zju_lines_seq } > { 1 }
+      {
+        \seq_pop_left:NN \l__story_zju_lines_seq \l__story_zju_line_a_tl
+        \tl_set:Nx \l__story_zju_line_b_tl
+          { \seq_use:Nn \l__story_zju_lines_seq { ~ } }
+        \cs_gset_nopar:Npn \MajorLines { 2 }
+        \__story_zju_gset_macro:NV \MajorLineOne \l__story_zju_line_a_tl
+        \__story_zju_gset_macro:NV \MajorLineTwo \l__story_zju_line_b_tl
+      }
+      {
+        \cs_gset_nopar:Npn \MajorLines { 1 }
+        \cs_gset_nopar:Npn \MajorLineOne { \Major }
+      }
+  }
+
+%% Extract active-language text from a \storyunivsetup value without expanding
+%% fragile tokens.
+\cs_new_protected:Npn \__story_zju_take_active:nN #1#2
+  {
+    \__story_zju_extract_loc:nNN {#1} \l__story_zju_tmp_en_tl \l__story_zju_tmp_zh_tl
+    \legacy_if:nTF { story@sty@chinese }
+      { \tl_set_eq:NN #2 \l__story_zju_tmp_zh_tl }
+      { \tl_set_eq:NN #2 \l__story_zju_tmp_en_tl }
+  }
+
+\cs_new_protected:Npn \__story_zju_take_zh_pref:nN #1#2
+  {
+    \__story_zju_extract_loc:nNN {#1} \l__story_zju_tmp_en_tl \l__story_zju_tmp_zh_tl
+    \tl_if_empty:NTF \l__story_zju_tmp_zh_tl
+      { \tl_set_eq:NN #2 \l__story_zju_tmp_en_tl }
+      { \tl_set_eq:NN #2 \l__story_zju_tmp_zh_tl }
+  }
+
+\tl_new:N \l__story_zju_val_tl
+
+%% ---------------------------------------------------------------------------
+%% \storyunivsetup{...} key-value interface
+%% ---------------------------------------------------------------------------
+%% Accepts both STORY-style kebab-case keys and zjuthesis's native CamelCase
+%% option names.
+\keys_define:nn { story / zju }
+  {
+    student-id .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \__story_zju_gset_macro:NV \StudentID \l__story_zju_val_tl
+      },
+    StudentID .meta:n = { student-id = {#1} },
+
+    major .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \__story_zju_set_major:V \l__story_zju_val_tl
+      },
+    Major .meta:n = { major = {#1} },
+
+    topic .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \__story_zju_gset_macro:NV \Topic \l__story_zju_val_tl
+      },
+    Topic .meta:n = { topic = {#1} },
+
+    collaborator .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \__story_zju_gset_macro:NV \ColaboratorName \l__story_zju_val_tl
+      },
+    colaborator     .meta:n = { collaborator = {#1} },
+    ColaboratorName .meta:n = { collaborator = {#1} },
+
+    class-number .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \__story_zju_gset_macro:NV \ClassNumber \l__story_zju_val_tl
+      },
+    clc         .meta:n = { class-number = {#1} },
+    ClassNumber .meta:n = { class-number = {#1} },
+
+    security .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \__story_zju_gset_macro:NV \Security \l__story_zju_val_tl
+      },
+    secret-level .meta:n = { security = {#1} },
+    Security     .meta:n = { security = {#1} },
+
+    grade .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \__story_zju_gset_macro:NV \Grade \l__story_zju_val_tl
+      },
+    Grade .meta:n = { grade = {#1} },
+
+    %% Optional overrides for standard STORY-forwarded fields:
+    title .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \tl_if_empty:NF \l__story_zju_val_tl
+          { \__story_zju_set_title_zh:V \l__story_zju_val_tl }
+      },
+    Title .meta:n = { title = {#1} },
+
+    title* .code:n =
+      {
+        \__story_zju_extract_loc:nNN {#1} \l__story_zju_tmp_en_tl \l__story_zju_tmp_zh_tl
+        \tl_if_empty:NF \l__story_zju_tmp_en_tl
+          { \__story_zju_set_title_en:V \l__story_zju_tmp_en_tl }
+      },
+    TitleEng .meta:n = { title* = {#1} },
+
+    student-name .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \tl_if_empty:NF \l__story_zju_val_tl
+          { \__story_zju_gset_macro:NV \StudentName \l__story_zju_val_tl }
+      },
+    StudentName .meta:n = { student-name = {#1} },
+
+    advisor-name .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \tl_if_empty:NF \l__story_zju_val_tl
+          { \__story_zju_gset_macro:NV \AdvisorName \l__story_zju_val_tl }
+      },
+    AdvisorName .meta:n = { advisor-name = {#1} },
+
+    department .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \tl_if_empty:NF \l__story_zju_val_tl
+          { \__story_zju_set_dept:V \l__story_zju_val_tl }
+      },
+    Department .meta:n = { department = {#1} },
+
+    submit-date .code:n =
+      {
+        \__story_zju_take_zh_pref:nN {#1} \l__story_zju_val_tl
+        \tl_if_empty:NF \l__story_zju_val_tl
+          { \__story_zju_gset_macro:NV \SubmitDate \l__story_zju_val_tl }
+      },
+    SubmitDate .meta:n = { submit-date = {#1} },
+  }
+
+\NewDocumentCommand{\storyunivsetup}{+m}
+  {
+    \bool_if:NTF \l__story_zju_in_profile_bool
+      {
+        \tl_if_empty:NF \l__story_zju_univsetup_buf_tl
+          { \tl_put_right:Nn \l__story_zju_univsetup_buf_tl { , } }
+        \tl_put_right:Nn \l__story_zju_univsetup_buf_tl {#1}
+      }
+      {
+        \keys_set:nn { story / zju } {#1}
+        \__story_zju_sync_pdfmeta:
+      }
+  }
+
+%% Sync hyperref PDF Title/Author metadata (clearing Author in BlindReview=true).
+\cs_new_protected:Npn \__story_zju_sync_pdfmeta:
+  {
+    \legacy_if:nTF { story@sty@chinese }
+      { \tl_set:NV \l__story_zju_pdftitle_tl \Title }
+      {
+        \tl_if_empty:NTF \TitleEng
+          { \tl_set:NV \l__story_zju_pdftitle_tl \Title }
+          { \tl_set:NV \l__story_zju_pdftitle_tl \TitleEng }
+      }
+    \str_if_eq:VnTF \BlindReview { true }
+      { \tl_clear:N \l__story_zju_pdfauthor_tl }
+      {
+        \legacy_if:nTF { story@sty@chinese }
+          { \tl_set:NV \l__story_zju_pdfauthor_tl \StudentName }
+          {
+            \tl_if_empty:NTF \l__story_zju_author_en_tl
+              { \tl_set:NV \l__story_zju_pdfauthor_tl \StudentName }
+              { \tl_set_eq:NN \l__story_zju_pdfauthor_tl \l__story_zju_author_en_tl }
+          }
+      }
+    \expanded
+      {
+        \noexpand\hypersetup
+          {
+            pdftitle  = { \exp_not:V \l__story_zju_pdftitle_tl },
+            pdfauthor = { \exp_not:V \l__story_zju_pdfauthor_tl },
+          }
+      }
+  }
+
+%% Save/restore helpers for standard LaTeX/STORY profile macros.
+\cs_new_protected:Npn \__story_zju_save_cmd:n #1
+  {
+    \cs_if_exist:cTF {#1}
+      {
+        \bool_set_true:c { l__story_zju_had_ #1 _bool }
+        \cs_set_eq:cc { __story_zju_saved_ #1 } {#1}
+      }
+      {
+        \bool_set_false:c { l__story_zju_had_ #1 _bool }
+      }
+  }
+
+\cs_new_protected:Npn \__story_zju_restore_cmd:n #1
+  {
+    \bool_if:cTF { l__story_zju_had_ #1 _bool }
+      { \cs_set_eq:cc {#1} { __story_zju_saved_ #1 } }
+      { \cs_undefine:c {#1} }
+  }
+
+\clist_map_inline:nn
+  {
+    title, author, university, department, submissionstatement,
+    degree, advisor, committee, graduationdate, copyrightyear
+  }
+  { \bool_new:c { l__story_zju_had_ #1 _bool } }
+
+%% ---------------------------------------------------------------------------
+%% \storyloadprofile{<path>}
+%% ---------------------------------------------------------------------------
+\NewDocumentCommand{\storyloadprofile}{m}
+  {
+    %% Clear capture buffers for repeatable invocation.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      {
+        \tl_clear:c { l__story_zju_ ##1 _en_tl }
+        \tl_clear:c { l__story_zju_ ##1 _zh_tl }
+      }
+    \bool_set_false:N \l__story_zju_title_has_loc_bool
+    \tl_clear:N \l__story_zju_univsetup_buf_tl
+
+    %% Save native macro meanings and install non-expanding capture shims.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      { \__story_zju_save_cmd:n {##1} }
+
+    \cs_set_protected:Npn \title               ##1 { \__story_zju_capture_field:nn { title               } {##1} }
+    \cs_set_protected:Npn \author              ##1 { \__story_zju_capture_field:nn { author              } {##1} }
+    \cs_set_protected:Npn \university          ##1 { \__story_zju_capture_field:nn { university          } {##1} }
+    \cs_set_protected:Npn \department          ##1 { \__story_zju_capture_field:nn { department          } {##1} }
+    \cs_set_protected:Npn \submissionstatement ##1 { \__story_zju_capture_field:nn { submissionstatement } {##1} }
+    \cs_set_protected:Npn \degree              ##1 { \__story_zju_capture_field:nn { degree              } {##1} }
+    \cs_set_protected:Npn \advisor             ##1 { \__story_zju_capture_field:nn { advisor             } {##1} }
+    \cs_set_protected:Npn \committee           ##1 { \__story_zju_capture_field:nn { committee           } {##1} }
+    \cs_set_protected:Npn \graduationdate      ##1 { \__story_zju_capture_field:nn { graduationdate      } {##1} }
+    \cs_set_protected:Npn \copyrightyear       ##1 { \__story_zju_capture_field:nn { copyrightyear       } {##1} }
+
+    %% Input degree/profile.tex while buffering any \storyunivsetup{...} calls.
+    \bool_set_true:N \l__story_zju_in_profile_bool
+    \input {#1}
+    \bool_set_false:N \l__story_zju_in_profile_bool
+
+    %% Restore native macro meanings immediately.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      { \__story_zju_restore_cmd:n {##1} }
+
+    %% Mirror captured values into STORY's standard fallback storage macros.
+    \legacy_if:nTF { story@sty@chinese }
+      {
+        \tl_gset:cx { story@university          } { \exp_not:V \l__story_zju_university_zh_tl          }
+        \tl_gset:cx { story@department          } { \exp_not:V \l__story_zju_department_zh_tl          }
+        \tl_gset:cx { story@submissionstatement } { \exp_not:V \l__story_zju_submissionstatement_zh_tl }
+        \tl_gset:cx { story@degree              } { \exp_not:V \l__story_zju_degree_zh_tl              }
+        \tl_gset:cx { story@advisor             } { \exp_not:V \l__story_zju_advisor_zh_tl             }
+        \tl_gset:cx { story@committee           } { \exp_not:V \l__story_zju_committee_zh_tl           }
+        \tl_gset:cx { story@graduationdate      } { \exp_not:V \l__story_zju_graduationdate_zh_tl      }
+        \tl_gset:cx { story@copyrightyear       } { \exp_not:V \l__story_zju_copyrightyear_zh_tl       }
+      }
+      {
+        \tl_gset:cx { story@university          } { \exp_not:V \l__story_zju_university_en_tl          }
+        \tl_gset:cx { story@department          } { \exp_not:V \l__story_zju_department_en_tl          }
+        \tl_gset:cx { story@submissionstatement } { \exp_not:V \l__story_zju_submissionstatement_en_tl }
+        \tl_gset:cx { story@degree              } { \exp_not:V \l__story_zju_degree_en_tl              }
+        \tl_gset:cx { story@advisor             } { \exp_not:V \l__story_zju_advisor_en_tl             }
+        \tl_gset:cx { story@committee           } { \exp_not:V \l__story_zju_committee_en_tl           }
+        \tl_gset:cx { story@graduationdate      } { \exp_not:V \l__story_zju_graduationdate_en_tl      }
+        \tl_gset:cx { story@copyrightyear       } { \exp_not:V \l__story_zju_copyrightyear_en_tl       }
+      }
+
+    %% Forward captured STORY fields to zjuthesis macros without expansion.
+    \bool_if:NTF \l__story_zju_title_has_loc_bool
+      {
+        \tl_if_empty:NF \l__story_zju_title_zh_tl
+          { \__story_zju_set_title_zh:V \l__story_zju_title_zh_tl }
+        \tl_if_empty:NF \l__story_zju_title_en_tl
+          { \__story_zju_set_title_en:V \l__story_zju_title_en_tl }
+      }
+      {
+        \legacy_if:nTF { story@sty@chinese }
+          {
+            \tl_if_empty:NF \l__story_zju_title_zh_tl
+              { \__story_zju_set_title_zh:V \l__story_zju_title_zh_tl }
+          }
+          {
+            \tl_if_empty:NF \l__story_zju_title_en_tl
+              { \__story_zju_set_title_en:V \l__story_zju_title_en_tl }
+          }
+      }
+
+    \tl_if_empty:NTF \l__story_zju_author_zh_tl
+      {
+        \tl_if_empty:NF \l__story_zju_author_en_tl
+          { \__story_zju_gset_macro:NV \StudentName \l__story_zju_author_en_tl }
+      }
+      { \__story_zju_gset_macro:NV \StudentName \l__story_zju_author_zh_tl }
+
+    \tl_if_empty:NTF \l__story_zju_advisor_zh_tl
+      {
+        \tl_if_empty:NF \l__story_zju_advisor_en_tl
+          { \__story_zju_gset_macro:NV \AdvisorName \l__story_zju_advisor_en_tl }
+      }
+      { \__story_zju_gset_macro:NV \AdvisorName \l__story_zju_advisor_zh_tl }
+
+    \tl_if_empty:NTF \l__story_zju_department_zh_tl
+      {
+        \tl_if_empty:NF \l__story_zju_department_en_tl
+          { \__story_zju_set_dept:V \l__story_zju_department_en_tl }
+      }
+      { \__story_zju_set_dept:V \l__story_zju_department_zh_tl }
+
+    \tl_if_empty:NTF \l__story_zju_graduationdate_zh_tl
+      {
+        \tl_if_empty:NF \l__story_zju_graduationdate_en_tl
+          { \__story_zju_gset_macro:NV \SubmitDate \l__story_zju_graduationdate_en_tl }
+      }
+      { \__story_zju_gset_macro:NV \SubmitDate \l__story_zju_graduationdate_zh_tl }
+
+    %% Apply buffered ZJU-specific overrides from \storyunivsetup{...}.
+    \tl_if_empty:NF \l__story_zju_univsetup_buf_tl
+      { \exp_args:NnV \keys_set:nn { story / zju } \l__story_zju_univsetup_buf_tl }
+
+    %% Populate PDF Title/Author metadata cleanly.
+    \__story_zju_sync_pdfmeta:
+  }
+
+\ExplSyntaxOff
+
+\endinput

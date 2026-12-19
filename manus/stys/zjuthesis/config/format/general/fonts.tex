@@ -1,0 +1,28 @@
+\newcommand{\FakeBoldSize}{4}
+
+% [STORY-ZJU MIT adaptation] Cross-platform default fonts bundled with TeX Live
+% (TeX Gyre Termes + Fandol CJK) so builds work identically on macOS and Linux
+% without missing PingFang.ttc / STSong / SimSun / Times New Roman errors.
+% Set Latin \setmainfont before \setCJKmainfont to avoid TU/ptm/m/n warnings
+% from mathptmx. Use \usepackage[fontset=mac|windows|auto]{stys/story-zju} to
+% opt into OS system fonts when desired.
+\setmainfont{texgyretermes-regular.otf}[
+    BoldFont       = texgyretermes-bold.otf,
+    ItalicFont     = texgyretermes-italic.otf,
+    BoldItalicFont = texgyretermes-bolditalic.otf
+]
+
+\setCJKfamilyfont{zhfs}   {FandolFang-Regular.otf} [AutoFakeBold={\FakeBoldSize}]
+\setCJKfamilyfont{zhhei}  {FandolHei-Regular.otf}  [BoldFont={FandolHei-Bold.otf}]
+\setCJKfamilyfont{zhkai}  {FandolKai-Regular.otf}  [AutoFakeBold={\FakeBoldSize}]
+\setCJKfamilyfont{zhsong} {FandolSong-Regular.otf} [BoldFont={FandolSong-Bold.otf}]
+
+\setCJKmainfont{FandolFang-Regular.otf}[
+    AutoFakeBold = {\FakeBoldSize},
+    ItalicFont   = FandolKai-Regular.otf
+]
+\setCJKsansfont{FandolHei-Regular.otf}[BoldFont={FandolHei-Bold.otf}]
+\setCJKmonofont{FandolFang-Regular.otf}[AutoFakeBold={\FakeBoldSize}]
+
+\providecommand{\bibfont}{}
+\renewcommand{\bibfont}{\zihao{5}\songti}

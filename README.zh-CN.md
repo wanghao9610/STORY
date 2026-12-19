@@ -1,3 +1,8 @@
+> **浙江大学（`zju`）分支 — Zhejiang University Thesis Template**
+> 本分支基于内嵌的 [`zjuthesis`](https://github.com/TheNetAdmin/zjuthesis) v10.0.1（`a2c82cb`，MIT 协议）将 STORY 适配至浙江大学学位论文规范（XeLaTeX，默认 `Degree=graduate, GradLevel=doctor`，跨平台 Fandol 中文字体与 TeX Gyre Termes 西文字体，默认 BibTeX + `gbt7714`）。
+> 学位层级、英文模板、盲审、字体与参考文献切换、`degree/profile.tex` 字段映射及 `execs/update.sh` 兼容性说明请见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 构建：`bash execs/run.sh` · 检查：`bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>
