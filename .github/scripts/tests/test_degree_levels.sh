@@ -172,15 +172,100 @@ write_profile doctoral '博士学位论文' '理学硕士'
 expect_fail doctoral_with_master_zh
 expect_log doctoral_with_master_zh 'doctoral degree_level conflicts with master wording in the degree field.'
 
-# False-positive regressions: M.B.A./D.B.A. must not falsely trigger B.A., and
-# subject words in \title{} must never trigger degree-field conflicts.
+# False-positive regressions: M.B.A./D.B.A. (including spaced and tilde/thin-spaced
+# multi-initial variants like M. B. A., D. B. A., D. M. A., B. M. A., M. B. E.,
+# M. B. S., M.~B.A., D.~B.A.) must not falsely trigger another level's regex,
+# un-dotted B.S/M.S followed by a word and symmetric counterparts (BBA/MBA/DBA,
+# M.E./M.F.A./M.Tech./LL.M./M.Ed./D.Sc./Sc.D./D.Eng./J.D.) must be detected,
+# LLM (Large Language Model) must not falsely trigger LL.M., and subject words
+# in \title{} must never trigger degree-field conflicts.
 write_profile master "A Master's Thesis" 'M.B.A.'
 expect_pass master_mba_no_conflict
 refute_log master_mba_no_conflict 'conflicts with'
 
+write_profile master "A Master's Thesis" 'Master of Business Administration (M. B. A.)'
+expect_pass master_spaced_mba_no_conflict
+refute_log master_spaced_mba_no_conflict 'conflicts with'
+
+write_profile master "A Master's Thesis" 'M.~B.A.'
+expect_pass master_tilde_mba_no_conflict
+refute_log master_tilde_mba_no_conflict 'conflicts with'
+
+write_profile master "A Master's Thesis" 'M.\,B.\,A.'
+expect_pass master_thinspace_mba_no_conflict
+refute_log master_thinspace_mba_no_conflict 'conflicts with'
+
+write_profile master "A Master's Thesis" 'M. B. E.'
+expect_pass master_spaced_mbe_no_conflict
+refute_log master_spaced_mbe_no_conflict 'conflicts with'
+
+write_profile master "A Master's Thesis" 'M. B. S.'
+expect_pass master_spaced_mbs_no_conflict
+refute_log master_spaced_mbs_no_conflict 'conflicts with'
+
 write_profile doctoral 'A Doctoral Dissertation' 'D.B.A.'
 expect_pass doctoral_dba_no_conflict
 refute_log doctoral_dba_no_conflict 'conflicts with'
+
+write_profile doctoral 'A Doctoral Dissertation' 'Doctor of Business Administration (D. B. A.)'
+expect_pass doctoral_spaced_dba_no_conflict
+refute_log doctoral_spaced_dba_no_conflict 'conflicts with'
+
+write_profile doctoral 'A Doctoral Dissertation' 'D.~B.A.'
+expect_pass doctoral_tilde_dba_no_conflict
+refute_log doctoral_tilde_dba_no_conflict 'conflicts with'
+
+write_profile doctoral 'A Doctoral Dissertation' 'D. M. A.'
+expect_pass doctoral_spaced_dma_no_conflict
+refute_log doctoral_spaced_dma_no_conflict 'conflicts with'
+
+write_profile bachelor "A Bachelor's Thesis" 'B. M. A.'
+expect_pass bachelor_spaced_bma_no_conflict
+refute_log bachelor_spaced_bma_no_conflict 'conflicts with'
+
+write_profile bachelor "A Bachelor's Thesis" 'Bachelor of Science in LLM Systems'
+expect_pass bachelor_llm_no_conflict
+refute_log bachelor_llm_no_conflict 'conflicts with'
+
+write_profile master "A Master's Thesis" 'B.S in Physics'
+expect_fail master_with_undotted_bs_in
+expect_log master_with_undotted_bs_in 'master degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile doctoral 'A Doctoral Dissertation' 'M.S in Computer Science'
+expect_fail doctoral_with_undotted_ms_in
+expect_log doctoral_with_undotted_ms_in 'doctoral degree_level conflicts with master wording in the degree field.'
+
+write_profile bachelor "A Bachelor's Thesis" 'MBA'
+expect_fail bachelor_with_dotless_mba
+expect_log bachelor_with_dotless_mba 'bachelor degree_level conflicts with master wording in the degree field.'
+
+write_profile bachelor "A Bachelor's Thesis" 'M. B. A.'
+expect_fail bachelor_with_spaced_mba
+expect_log bachelor_with_spaced_mba 'bachelor degree_level conflicts with master wording in the degree field.'
+
+write_profile bachelor "A Bachelor's Thesis" 'DBA'
+expect_fail bachelor_with_dotless_dba
+expect_log bachelor_with_dotless_dba 'bachelor degree_level conflicts with doctoral wording in the degree field.'
+
+write_profile master "A Master's Thesis" 'BBA'
+expect_fail master_with_dotless_bba
+expect_log master_with_dotless_bba 'master degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile doctoral 'A Doctoral Dissertation' 'LL. M.'
+expect_fail doctoral_with_llm_master
+expect_log doctoral_with_llm_master 'doctoral degree_level conflicts with master wording in the degree field.'
+
+write_profile doctoral 'A Doctoral Dissertation' 'M.Ed.'
+expect_fail doctoral_with_med_master
+expect_log doctoral_with_med_master 'doctoral degree_level conflicts with master wording in the degree field.'
+
+write_profile master "A Master's Thesis" 'Sc. D.'
+expect_fail master_with_scd_doctoral
+expect_log master_with_scd_doctoral 'master degree_level conflicts with doctoral wording in the degree field.'
+
+write_profile master "A Master's Thesis" 'J.D.'
+expect_fail master_with_jd_doctoral
+expect_log master_with_jd_doctoral 'master degree_level conflicts with doctoral wording in the degree field.'
 
 write_profile master '本科教育质量评估研究' 'Master of Education'
 expect_pass master_with_benke_title
@@ -282,12 +367,15 @@ for expected in 'chatbot-residue' 'formulaic-contrast' 'stock-signposting' 'find
     }
 done
 
-# A comment is not prose, one after \\ (a line break) included.
+# A comment is not prose, one after \\ (a line break) included; \algref label keys
+# (both 1-arg and 2-arg forms) are stripped before prose-pattern scanning.
 printf '%s\n' \
     '% I hope this helps. This pivotal result underscores the importance.' \
     'The key parameter is fixed; however, the passive construction is deliberate.' \
     '' \
     'Proof.\\% I hope this helps. Would you like me to continue?' \
+    '' \
+    'See \algref{alg:crucial-pivotal-delve}{ln:underscore-showcase-tapestry} and \algref{alg:intricate-landscape-foster}.' \
     > "${WORK_DIR}/manus/chaps/01_prose-test.tex"
 expect_pass prose_false_positive
 if grep -Fq 'WARN: manus/chaps/01_prose-test.tex' "${WORK_DIR}/prose_false_positive.log"; then
@@ -1190,7 +1278,6 @@ MD
 printf -- '- [x] Format confirmed — applicability: applies — source: handbook — notes: ok\n' > "${DEPO_DIR}/degree/requirements.md"
 printf 'score,95.2\n' > "${DEPO_DIR}/mates/manual/metrics.csv"
 m_sha="$( (shasum -a 256 "${DEPO_DIR}/mates/manual/metrics.csv" 2>/dev/null || sha256sum "${DEPO_DIR}/mates/manual/metrics.csv") | awk '{print $1}' )"
-m_sha12="${m_sha:0:12}"
 printf '# Manifest\n\n## manual/metrics.csv\n- sha256: %s\n' "${m_sha}" > "${DEPO_DIR}/mates/MANIFEST.md"
 cat > "${DEPO_DIR}/manus/main.tex" <<'TEX'
 \documentclass{stys/story}
