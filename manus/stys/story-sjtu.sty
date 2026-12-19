@@ -1,0 +1,274 @@
+%% manus/stys/story-sjtu.sty — STORY adapter for Shanghai Jiao Tong University
+%% (sjtuthesis from TeX Live's sjtutex, LPPL 1.3c).
+%%
+%% Responsibilities:
+%%   1. Sync STORY's Chinese-mode flag (\ifstory@chinese) with sjtuthesis's active
+%%      language (\g__sjtu_lang_tl) before loading stys/story (sjtuthesis loads
+%%      ctexbook with scheme=plain, so ctex scheme detection alone cannot tell zh/en).
+%%   2. Guard package clashes (unicode-math/newtxmath/newpxmath vs amssymb are
+%%      handled in stys/story; load hyperref cleanly so sjtuthesis populates PDF
+%%      metadata and bookmarks).
+%%   3. Provide \storyloadprofile{../degree/profile} and \storyunivsetup{...}:
+%%      capture STORY's 1-arg profile macros without expanding fragile tokens
+%%      (\\, \&, \LaTeX, etc.), split \storylocalized{EN}{ZH} into raw EN/ZH
+%%      token lists, restore the original LaTeX commands, forward everything via
+%%      \sjtusetup{info={...}}, and normalize the cover-table field order to
+%%      SJTU's canonical order (author, id, supervisor, ..., department, major, degree).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-sjtu}[2026/12/19 v0.1 STORY adapter for sjtuthesis]
+
+%% Propagate sjtuthesis's active language into \ifstory@chinese BEFORE stys/story
+%% initializes \chapref, \figref, \tabref, \eqnref, \appref, \algref, and \parahead.
+\ExplSyntaxOn
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\tl_if_exist:NTF \g__sjtu_lang_tl
+  {
+    \str_if_eq:VnTF \g__sjtu_lang_tl { zh }
+      { \story@chinesetrue }
+      { \story@chinesefalse }
+  }
+  { \story@chinesetrue }
+\ExplSyntaxOff
+
+%% Load STORY's authoring macros (\todo, \parahead, \cmark/\xmark, \chapref..\algref,
+%% \tablestyle, x/y/z/Y/P column types, Light* tints, \graphicspath).
+%% Package clash guards for unicode-math/newtxmath/newpxmath vs amssymb live in
+%% stys/story.sty; guard stix2/libertinust1math transiently if active under pdfLaTeX.
+\newif\ifstory@sjtu@fakeamssymb
+\story@sjtu@fakeamssymbfalse
+\@ifpackageloaded{amssymb}{}{%
+  \@ifpackageloaded{stix2}{\story@sjtu@fakeamssymbtrue}{}%
+  \@ifpackageloaded{libertinust1math}{\story@sjtu@fakeamssymbtrue}{}%
+}
+\ifstory@sjtu@fakeamssymb
+  \@namedef{ver@amssymb.sty}{}
+\fi
+\RequirePackage{stys/story}
+\ifstory@sjtu@fakeamssymb
+  \expandafter\let\csname ver@amssymb.sty\endcsname\relax
+\fi
+
+%% Load hyperref cleanly (print-ready hidden link frames) so sjtuthesis's
+%% \ctex_at_end_package:nn{hyperref} hook configures bookmarks and PDF metadata.
+\@ifpackageloaded{hyperref}{}{\RequirePackage[hidelinks]{hyperref}}
+
+\ExplSyntaxOn
+
+%% Convenience aliases and fixes on top of sjtuthesis v2.2's sjtu/info keys:
+%% - student-id -> id (marked sensitive so `review` blind mode suppresses it)
+%% - affiliation / affiliation* -> zh/department / en/department
+%% - fix sjtuthesis v2.2 top-level display-date / display-date* aliases (which
+%%   upstream pointed to zh/date and en/date instead of zh/display-date / en/display-date)
+%% - accept clc, secret-level, degree-type gracefully without unknown-key errors
+\tl_new:N \l__story_sjtu_clc_tl
+\tl_new:N \l__story_sjtu_secret_level_tl
+\tl_new:N \l__story_sjtu_degree_type_tl
+
+%% When BibTeX + natbib/gbt7714 is active, align bibliography heading, TOC entry,
+%% bookmarks, and running header with sjtuthesis's native heading mechanism.
+\ctex_at_end_preamble:n
+  {
+    \IfPackageLoadedT { natbib }
+      {
+        \cs_set_protected:Npn \bibsection
+          { \__sjtu_make_heading:n { title = \bibname } }
+        \cs_set:Npn \bibfont { \zihao { 5 } }
+        \skip_zero:N \bibsep
+      }
+  }
+
+\keys_define:nn { sjtu / info }
+  {
+    student-id    .meta:n   = { id = {#1} } ,
+    student-id    .groups:n = { sensitive } ,
+    affiliation   .meta:n   = { zh / department = {#1} } ,
+    affiliation*  .meta:n   = { en / department = {#1} } ,
+    display-date  .meta:n   = { zh / display-date = {#1} } ,
+    display-date* .meta:n   = { en / display-date = {#1} } ,
+    clc           .tl_set:N = \l__story_sjtu_clc_tl ,
+    secret-level  .tl_set:N = \l__story_sjtu_secret_level_tl ,
+    degree-type   .tl_set:N = \l__story_sjtu_degree_type_tl ,
+  }
+
+%% Storage for STORY's 10 canonical profile fields (raw EN and ZH token lists).
+\clist_const:Nn \c__story_sjtu_profile_fields_clist
+  {
+    title, author, university, department, submissionstatement,
+    degree, advisor, committee, graduationdate, copyrightyear
+  }
+
+\clist_map_inline:Nn \c__story_sjtu_profile_fields_clist
+  {
+    \tl_new:c   { g__story_sjtu_ #1 _en_tl }
+    \tl_new:c   { g__story_sjtu_ #1 _zh_tl }
+    \bool_new:c { l__story_sjtu_had_ #1 _bool }
+  }
+
+\tl_new:N \g__story_sjtu_univsetup_tl
+\tl_new:N \l__story_sjtu_split_en_tl
+\tl_new:N \l__story_sjtu_split_zh_tl
+\tl_new:N \l__story_sjtu_info_tl
+\bool_new:N \l__story_sjtu_loading_profile_bool
+\seq_new:N \l__story_sjtu_ordered_seq
+
+%% Zero-expansion split of \storylocalized{EN}{ZH} (and plain monolingual text).
+%% Preserves \\, \&, \LaTeX, and any other fragile tokens verbatim.
+\cs_new_protected:Npn \__story_sjtu_split_en:w #1 \storylocalized #2 #3 #4 \q_stop
+  {
+    \tl_put_right:Nn \l__story_sjtu_split_en_tl {#1}
+    \tl_put_right:Nn \l__story_sjtu_split_en_tl {#2}
+    \tl_if_in:nnTF {#4} { \storylocalized }
+      { \__story_sjtu_split_en:w #4 \q_stop }
+      { \tl_put_right:Nn \l__story_sjtu_split_en_tl {#4} }
+  }
+
+\cs_new_protected:Npn \__story_sjtu_split_zh:w #1 \storylocalized #2 #3 #4 \q_stop
+  {
+    \tl_put_right:Nn \l__story_sjtu_split_zh_tl {#1}
+    \tl_put_right:Nn \l__story_sjtu_split_zh_tl {#3}
+    \tl_if_in:nnTF {#4} { \storylocalized }
+      { \__story_sjtu_split_zh:w #4 \q_stop }
+      { \tl_put_right:Nn \l__story_sjtu_split_zh_tl {#4} }
+  }
+
+\cs_new_protected:Npn \__story_sjtu_capture_field:nn #1#2
+  {
+    \tl_clear:N \l__story_sjtu_split_en_tl
+    \tl_clear:N \l__story_sjtu_split_zh_tl
+    \tl_if_blank:nF {#2}
+      {
+        \tl_if_in:nnTF {#2} { \storylocalized }
+          {
+            \__story_sjtu_split_en:w #2 \q_stop
+            \__story_sjtu_split_zh:w #2 \q_stop
+            \tl_trim_spaces:N \l__story_sjtu_split_en_tl
+            \tl_trim_spaces:N \l__story_sjtu_split_zh_tl
+          }
+          {
+            \tl_set:Nn \l__story_sjtu_split_en_tl {#2}
+            \tl_set:Nn \l__story_sjtu_split_zh_tl {#2}
+          }
+      }
+    \tl_gset_eq:cN { g__story_sjtu_ #1 _en_tl } \l__story_sjtu_split_en_tl
+    \tl_gset_eq:cN { g__story_sjtu_ #1 _zh_tl } \l__story_sjtu_split_zh_tl
+    \cs_gset:cpn { story@ #1 } {#2}
+  }
+
+%% Append `key = {<unexpanded token list>},` to \l__story_sjtu_info_tl when non-empty.
+\cs_new_protected:Npn \__story_sjtu_add_info_if_nonempty:nn #1#2
+  {
+    \tl_if_empty:cF {#2}
+      {
+        \tl_put_right:Ne \l__story_sjtu_info_tl
+          { #1 = { \exp_not:v {#2} } , }
+      }
+  }
+
+%% Reorder sjtuthesis's title-page info rows into SJTU's canonical order while
+%% keeping only rows already enabled (and preserving any custom rows at the end).
+\cs_new_protected:Npn \__story_sjtu_reorder_seq:nn #1#2
+  {
+    \seq_if_exist:cT {#1}
+      {
+        \seq_clear:N \l__story_sjtu_ordered_seq
+        \clist_map_inline:nn {#2}
+          {
+            \seq_if_in:cnT {#1} {##1}
+              { \seq_put_right:Nn \l__story_sjtu_ordered_seq {##1} }
+          }
+        \seq_map_inline:cn {#1}
+          {
+            \seq_if_in:NnF \l__story_sjtu_ordered_seq {##1}
+              { \seq_put_right:Nn \l__story_sjtu_ordered_seq {##1} }
+          }
+        \seq_set_eq:cN {#1} \l__story_sjtu_ordered_seq
+      }
+  }
+
+\cs_new_protected:Nn \__story_sjtu_normalize_info_order:
+  {
+    \__story_sjtu_reorder_seq:nn { l__sjtu_info_show_zh_seq }
+      { author, id, supervisor, assoc_supervisor, co_supervisor, department, major, degree }
+    \__story_sjtu_reorder_seq:nn { l__sjtu_info_show_en_seq }
+      { author, supervisor, assoc_supervisor, co_supervisor }
+  }
+
+%% SJTU-specific metadata hook for degree/profile.tex (or main.tex overrides).
+\NewDocumentCommand \storyunivsetup { m }
+  {
+    \bool_if:NTF \l__story_sjtu_loading_profile_bool
+      {
+        \tl_if_blank:nF {#1}
+          {
+            \tl_if_empty:NF \g__story_sjtu_univsetup_tl
+              { \tl_gput_right:Nn \g__story_sjtu_univsetup_tl { , } }
+            \tl_gput_right:Nn \g__story_sjtu_univsetup_tl {#1}
+          }
+      }
+      {
+        \tl_if_blank:nF {#1}
+          {
+            \sjtusetup { info = {#1} }
+            \__story_sjtu_normalize_info_order:
+          }
+      }
+  }
+
+%% Load degree/profile.tex, capture STORY's 10 standard fields + \storyunivsetup,
+%% restore native LaTeX commands, and forward via \sjtusetup{info={...}}.
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    \clist_map_inline:Nn \c__story_sjtu_profile_fields_clist
+      {
+        \tl_gclear:c { g__story_sjtu_ ##1 _en_tl }
+        \tl_gclear:c { g__story_sjtu_ ##1 _zh_tl }
+        \cs_if_exist:cTF {##1}
+          {
+            \bool_set_true:c  { l__story_sjtu_had_ ##1 _bool }
+            \cs_set_eq:cc { __story_sjtu_saved_ ##1 } {##1}
+          }
+          { \bool_set_false:c { l__story_sjtu_had_ ##1 _bool } }
+        \cs_set_protected:cpn {##1} ####1
+          { \__story_sjtu_capture_field:nn {##1} {####1} }
+      }
+    \tl_gclear:N \g__story_sjtu_univsetup_tl
+    \bool_set_true:N \l__story_sjtu_loading_profile_bool
+    \file_input:n {#1}
+    \bool_set_false:N \l__story_sjtu_loading_profile_bool
+    \clist_map_inline:Nn \c__story_sjtu_profile_fields_clist
+      {
+        \bool_if:cTF { l__story_sjtu_had_ ##1 _bool }
+          { \cs_set_eq:cc {##1} { __story_sjtu_saved_ ##1 } }
+          { \cs_undefine:c {##1} }
+      }
+    \tl_clear:N \l__story_sjtu_info_tl
+    \__story_sjtu_add_info_if_nonempty:nn { zh / title } { g__story_sjtu_title_zh_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { en / title } { g__story_sjtu_title_en_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { zh / subject } { g__story_sjtu_submissionstatement_zh_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { en / subject } { g__story_sjtu_submissionstatement_en_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { zh / author } { g__story_sjtu_author_zh_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { en / author } { g__story_sjtu_author_en_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { zh / supervisor } { g__story_sjtu_advisor_zh_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { en / supervisor } { g__story_sjtu_advisor_en_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { zh / department } { g__story_sjtu_department_zh_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { en / department } { g__story_sjtu_department_en_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { zh / degree } { g__story_sjtu_degree_zh_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { en / degree } { g__story_sjtu_degree_en_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { zh / display-date } { g__story_sjtu_graduationdate_zh_tl }
+    \__story_sjtu_add_info_if_nonempty:nn { en / display-date } { g__story_sjtu_graduationdate_en_tl }
+    \tl_if_empty:NF \g__story_sjtu_univsetup_tl
+      {
+        \tl_put_right:Ne \l__story_sjtu_info_tl
+          { \exp_not:V \g__story_sjtu_univsetup_tl }
+      }
+    \expanded
+      {
+        \noexpand \sjtusetup
+          { info = { \exp_not:V \l__story_sjtu_info_tl } }
+      }
+    \__story_sjtu_normalize_info_order:
+  }
+
+\ExplSyntaxOff
+
+\endinput

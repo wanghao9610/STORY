@@ -1,3 +1,8 @@
+> [!NOTE]
+> **上海交通大学（SJTU）模板分支（`sjtu`）：** 本分支将 STORY 的手稿层（`manus/`、`degree/profile.tex`）适配到 TeX Live 内置的 `sjtuthesis`（`sjtutex`，LPPL 1.3c），同时完整保留与 `main` 一致的 STORY 工作流、skill 与脚本。
+> 使用 `bash execs/run.sh`（XeLaTeX）构建、使用 `bash execs/scpts/lint.sh` 检查；学位类型、中英文、盲审、字体与参考文献切换请见 [TEMPLATE.md](TEMPLATE.md)。
+> 兼容 `bash execs/update.sh`：从 `main` 同步上游工作流更新时不会覆盖 `manus/`、`degree/` 或 `TEMPLATE.md`。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

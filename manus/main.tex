@@ -1,36 +1,56 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY + SJTU (上海交通大学) thesis entry point using TeX Live's built-in sjtuthesis (sjtutex).
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+%%
+%% Degree level: type=doctor (default here) | type=master | type=bachelor
+%% Language:     lang=zh (default) | lang=en (English thesis)
+%% Blind review: add `review` to hide author/ID/supervisor/fund and omit declaration/acknowledgements
+%% Page layout:  twoside,openright (sjtuthesis default for print) | oneside (electronic viewing)
+%% CJK fonts:    cjk-font=fandol (cross-platform TeX Live default) | cjk-font=mac | cjk-font=windows | cjk-font=ubuntu
+%%               (omit cjk-font to auto-detect OS fonts; fandol builds cleanly on both macOS and Linux)
+%% Commented switches:
+%% \documentclass[type=master,cjk-font=fandol]{sjtuthesis}
+%% \documentclass[type=bachelor,cjk-font=fandol]{sjtuthesis}
+%% \documentclass[type=doctor,lang=en,cjk-font=fandol]{sjtuthesis}
+%% \documentclass[type=doctor,review,cjk-font=fandol]{sjtuthesis}
+%% \documentclass[type=doctor,oneside,cjk-font=mac]{sjtuthesis}
+%% \documentclass[type=doctor,cjk-font=windows]{sjtuthesis}
+\documentclass[type=doctor,cjk-font=fandol]{sjtuthesis}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% Bibliography backend (BibTeX + gbt7714 is enabled by default for cross-platform reliability;
+%% Day-1 builds never run bibtex until \bibliographystyle and \bibliography are uncommented below):
+\usepackage[sort&compress]{gbt7714}
+%% To switch to biblatex + biber + GB/T 7714-2015 instead, comment out the gbt7714 line above,
+%% uncomment the two lines below, and switch to \printbibliography[heading=bibintoc] in \backmatter:
+% \usepackage[backend=biber,style=gb7714-2015]{biblatex}
+% \addbibresource{bibs/reference.bib}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% STORY authoring layer + SJTU metadata bridge (loads stys/story and hyperref).
+\usepackage{stys/story-sjtu}
+
+%% One source of truth for title-page, degree, and SJTU-specific metadata.
+\storyloadprofile{../degree/profile}
+
+%% Optional SJTU style/name overrides (see `texdoc sjtutex`).
+% \sjtusetup{
+%   style = {
+%     float-num-sep = {-},
+%   },
+% }
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
 % \newcommand{\method}{MethodName\xspace}
 
 \begin{document}
 
-\hypersetup{pageanchor=false}
 \maketitle
-\hypersetup{pageanchor=true}
+\copyrightpage
+
 \frontmatter
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
 %% Uncomment when the thesis contains figures or tables.
 % \listoffigures
@@ -44,12 +64,17 @@
 \appendix
 %% Uncomment once an appendix holds real supporting material; an empty appendix
 %% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
+% \input{backs/a_supporting-material-zh}
 
 \backmatter
 %% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
+%% manuscript cites it (default BibTeX + gbt7714-numerical):
+% \bibliographystyle{gbt7714-numerical}
 % \bibliography{bibs/reference}
+%% If you switched to biblatex + biber in the preamble, uncomment this line instead:
+% \printbibliography[heading=bibintoc]
+
+%% SJTU places acknowledgements in \backmatter (automatically hidden in `review` mode).
+% \input{fronts/acknowledgements-zh}
 
 \end{document}

@@ -1,3 +1,8 @@
+> [!NOTE]
+> **SJTU (上海交通大学) Template Branch (`sjtu`):** This branch adapts STORY's manuscript layer (`manus/`, `degree/profile.tex`) to TeX Live's built-in `sjtuthesis` (`sjtutex`, LPPL 1.3c) while keeping STORY's workflow, skills, and scripts identical to `main`.
+> Build with `bash execs/run.sh` (XeLaTeX) and check with `bash execs/scpts/lint.sh`; see [TEMPLATE.md](TEMPLATE.md) for degree, language, blind-review, font, and bibliography switches.
+> Safe with `bash execs/update.sh`: upstream workflow updates from `main` never touch `manus/`, `degree/`, or `TEMPLATE.md`.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>
