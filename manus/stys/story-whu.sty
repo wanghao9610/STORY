@@ -1,0 +1,469 @@
+%% manus/stys/story-whu.sty — STORY adapter for Wuhan University (whu-thesis).
+%%
+%% Bridges STORY's canonical degree/profile.tex metadata macros and authoring
+%% layer (manus/stys/story.sty) to the verbatim-vendored whu-thesis v2.4.0 class
+%% (manus/stys/whuthesis/whu-thesis.cls, LPPL-1.3c+) without modifying any
+%% upstream file.
+%%
+%% Provides:
+%%   \storyloadprofile{<path>}   Load degree/profile.tex, extract raw EN/ZH
+%%                               token lists from \storylocalized{EN}{ZH}
+%%                               without expanding fragile commands (\\, \&,
+%%                               \LaTeX, ...), restore native commands, and
+%%                               forward fields to \whusetup{info={...}}.
+%%   \storyunivsetup{<kv>}       Configure WHU-specific fields (student-id,
+%%                               academic-title, academic-title*, subject,
+%%                               major, major*, research-area, research-area*,
+%%                               supervisor-outer, academic-title-outer,
+%%                               year, month, day, clc, udc, secret-level,
+%%                               keywords, keywords*, etc.).
+\NeedsTeXFormat{LaTeX2e}[2020/10/01]
+\ProvidesPackage{stys/story-whu}[2026/12/19 v0.1 STORY adapter for Wuhan University (whu-thesis)]
+
+%% Signal Chinese mode to stys/story.sty before loading it so \chapref..\algref
+%% and \parahead initialize cleanly for WHU's Chinese-first ctexbook layout.
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\story@chinesetrue
+
+%% Load STORY's shared authoring macros (\todo, \parahead, \headbf, \cmark/\xmark,
+%% \chapref..\algref, \tablestyle, x/y/z/Y/P column types, Light* row tints).
+%% whu-thesis.cls already loads amssymb before this package and loads unicode-math
+%% \AtEndPreamble, so stys/story.sty sees amssymb loaded and skips it cleanly.
+\RequirePackage{stys/story}
+
+%% stys/story.sty sets \graphicspath{{figs/srcs/}}; append stys/whuthesis/ so
+%% whu-thesis's logo/whu-name.pdf and patched logo/whu-logo.pdf resolve cleanly
+%% regardless of working directory or TEXINPUTS.
+\g@addto@macro\Ginput@path{{stys/whuthesis/}}
+
+\ExplSyntaxOn
+
+%% ---------------------------------------------------------------------------
+%% Runtime patches for verbatim-vendored whu-thesis.cls (LPPL-1.3c+ compliant)
+%% ---------------------------------------------------------------------------
+
+%% (a) Remove hardcoded leading "./" on English cover logos so graphicx / TEXINPUTS
+%%     resolve logo/whu-logo.pdf from stys/whuthesis/ across all degree types.
+%%     Pure Expl3 l3regex patching on the 1-step-expanded macro body (no \scantokens,
+%%     so Expl3 space tokens `~`, brace groups, and \cs_new_protected:Npn commands
+%%     are preserved verbatim).
+\tl_new:N \l__story_whu_patch_tl
+
+\cs_new_protected:Npn \__story_whu_patch_regex:Nnn #1#2#3
+  {
+    \tl_set:No \l__story_whu_patch_tl { #1 }
+    \regex_replace_once:nnNTF {#2} {#3} \l__story_whu_patch_tl
+      { \cs_set_protected:Npx #1 { \exp_not:V \l__story_whu_patch_tl } }
+      { \PackageWarning{stys/story-whu}{Failed~to~patch~\token_to_str:N #1} }
+  }
+\cs_generate_variant:Nn \__story_whu_patch_regex:Nnn { cnn }
+
+\clist_map_inline:nn { bachelor, master, doctor }
+  {
+    \__story_whu_patch_regex:cnn
+      { __whu_ #1 _cover_ii_logo: }
+      { \./logo/whu-logo\.pdf }
+      { logo/whu-logo.pdf }
+  }
+
+%% (b) Redirect whu-thesis.cls's auto-generated frontmatter inputs from
+%%     pages/{abstract,enabstract,innovation}.tex to STORY's manus/fronts/
+%%     convention (with fallback to pages/*.tex for migrated upstream projects).
+\cs_new_protected:Npn \__story_whu_input_abstract_zh:
+  {
+    \file_if_exist:nTF { fronts/abstract-zh.tex }
+      { \file_input:n { fronts/abstract-zh.tex } }
+      {
+        \file_if_exist:nT { pages/abstract.tex }
+          { \file_input:n { pages/abstract.tex } }
+      }
+  }
+
+\cs_new_protected:Npn \__story_whu_input_abstract_en:
+  {
+    \file_if_exist:nTF { fronts/abstract.tex }
+      { \file_input:n { fronts/abstract.tex } }
+      {
+        \file_if_exist:nT { pages/enabstract.tex }
+          { \file_input:n { pages/enabstract.tex } }
+      }
+  }
+
+\cs_new_protected:Npn \__story_whu_input_innovation:
+  {
+    \file_if_exist:nTF { fronts/innovation-zh.tex }
+      { \file_input:n { fronts/innovation-zh.tex } }
+      {
+        \file_if_exist:nTF { fronts/innovation.tex }
+          { \file_input:n { fronts/innovation.tex } }
+          {
+            \file_if_exist:nT { pages/innovation.tex }
+              { \file_input:n { pages/innovation.tex } }
+          }
+      }
+  }
+
+\clist_map_inline:nn { bachelor, master, doctor }
+  {
+    \__story_whu_patch_regex:cnn
+      { __whu_ #1 _abstract_output: }
+      { \c{file_if_exist:nT} \cB\{ pages/abstract\.tex \cE\} \cB\{ \c{file_input:n} \cB\{ pages/abstract\.tex \cE\} \cE\} }
+      { \c{__story_whu_input_abstract_zh:} }
+    \__story_whu_patch_regex:cnn
+      { __whu_ #1 _abstract_en_output: }
+      { \c{file_if_exist:nT} \cB\{ pages/enabstract\.tex \cE\} \cB\{ \c{file_input:n} \cB\{ pages/enabstract\.tex \cE\} \cE\} }
+      { \c{__story_whu_input_abstract_en:} }
+    %% Avoid duplicate PDF @page.1 anchors between unnumbered covers and \mainmatter.
+    \__story_whu_patch_regex:cnn
+      { __whu_ #1 _frontmatter_output: }
+      { \c{pagestyle} \cB\{ empty \cE\} }
+      { \c{hypersetup} \cB\{ pageanchor=false \cE\} \c{pagestyle} \cB\{ empty \cE\} }
+    \__story_whu_patch_regex:cnn
+      { __whu_ #1 _frontmatter_output: }
+      { \c{frontmatter} }
+      { \c{hypersetup} \cB\{ pageanchor=true \cE\} \c{frontmatter} }
+  }
+
+\__story_whu_patch_regex:Nnn \__whu_doctor_innovation:
+  { \c{file_if_exist:nT} \cB\{ pages/innovation\.tex \cE\} \cB\{ \c{file_input:n} \cB\{ pages/innovation\.tex \cE\} \cE\} }
+  { \c{__story_whu_input_innovation:} }
+
+%% Only emit the doctoral 论文创新点 page when fronts/innovation-zh.tex (or
+%% fronts/innovation.tex / pages/innovation.tex) exists, avoiding an empty page
+%% on Day-1 builds while activating automatically once created.
+\cs_new_protected:Npn \__story_whu_maybe_doctor_innovation:
+  {
+    \bool_if:nTF
+      {
+        \file_if_exist_p:n { fronts/innovation-zh.tex } ||
+        \file_if_exist_p:n { fronts/innovation.tex } ||
+        \file_if_exist_p:n { pages/innovation.tex }
+      }
+      {
+        \__whu_new_blank_page:
+        \__whu_doctor_innovation:
+      }
+      { \newpage }
+  }
+
+\__story_whu_patch_regex:Nnn \__whu_doctor_frontmatter_output:
+  { \c{__whu_new_blank_page:} \c{__whu_doctor_innovation:} }
+  { \c{__story_whu_maybe_doctor_innovation:} }
+
+%% (c) Explicitly initialize bib-backend = bibtex (uninitialized by default in
+%%     whu-thesis.cls, which would otherwise leave \printbibliography undefined)
+%%     and math-font = default (avoids unicode-math vs. mathtools warnings from
+%%     stys/story.sty while keeping 100% embedded Type 1C / OpenType fonts).
+%%     Users can override both in manus/main.tex's \whusetup{style={...}}.
+\keys_set:nn { whu / style } { bib-backend = bibtex, math-font = default }
+
+%% If the user selects the vendored custom numerical style
+%% `bib-style = gbt7714-2005-whu-numerical`, whu-thesis.cls loads plain natbib
+%% (which defaults to authoryear); switch natbib to superscript bracketed numbers
+%% automatically so BibTeX compiles cleanly without manual natbib options.
+\AtEndPreamble
+  {
+    \tl_if_eq:NnT \l__whu_bib_style_tl { gbt7714-2005-whu-numerical }
+      {
+        \@ifpackageloaded{natbib}
+          { \setcitestyle{super,square,comma} }
+          { \PassOptionsToPackage{super,square,comma}{natbib} }
+      }
+  }
+
+%% Bachelor theses already emit \__whu_bachelor_copyright: in frontmatter;
+%% disable the graduate license agreement at \AtEndDocument by default for
+%% type=bachelor (still overridable via \whusetup{style={license=true}}).
+\tl_if_eq:NnT \g__whu_thesis_type_tl { bachelor }
+  { \keys_set:nn { whu / style } { license = false } }
+
+%% ---------------------------------------------------------------------------
+%% Non-expanding \storylocalized{EN}{ZH} splitter
+%% ---------------------------------------------------------------------------
+%% Extracts EN (#2) and ZH (#3) token lists from arbitrary argument #1 without
+%% expanding fragile commands (\\, \&, \LaTeX, \the\year, ...).
+\tl_new:N   \l__story_whu_scan_tl
+\bool_new:N \l__story_whu_has_loc_bool
+
+\cs_new_protected:Npn \__story_whu_extract_loc:nNN #1#2#3
+  {
+    \tl_clear:N #2
+    \tl_clear:N #3
+    \bool_set_false:N \l__story_whu_has_loc_bool
+    \tl_set:Nn \l__story_whu_scan_tl {#1}
+    \tl_trim_spaces:N \l__story_whu_scan_tl
+    \exp_after:wN \__story_whu_scan_loop:w
+      \l__story_whu_scan_tl \q_mark \storylocalized \q_stop #2#3
+    \tl_trim_spaces:N #2
+    \tl_trim_spaces:N #3
+  }
+
+\cs_new_protected:Npn \__story_whu_scan_loop:w #1 \storylocalized #2 \q_stop #3#4
+  {
+    \tl_if_in:nnTF {#1} { \q_mark }
+      {
+        \__story_whu_strip_mark:w #1 \q_stop #3#4
+      }
+      {
+        \bool_set_true:N \l__story_whu_has_loc_bool
+        \tl_put_right:Nn #3 {#1}
+        \tl_put_right:Nn #4 {#1}
+        \__story_whu_take_pair:nnw #2 \q_stop #3#4
+      }
+  }
+
+\cs_new_protected:Npn \__story_whu_strip_mark:w #1 \q_mark #2 \q_stop #3#4
+  {
+    \tl_put_right:Nn #3 {#1}
+    \tl_put_right:Nn #4 {#1}
+  }
+
+\cs_new_protected:Npn \__story_whu_take_pair:nnw #1#2#3 \q_stop #4#5
+  {
+    \tl_put_right:Nn #4 {#1}
+    \tl_put_right:Nn #5 {#2}
+    \__story_whu_scan_loop:w #3 \q_stop #4#5
+  }
+
+%% ---------------------------------------------------------------------------
+%% Captured STORY profile fields (EN and ZH token lists)
+%% ---------------------------------------------------------------------------
+\clist_map_inline:nn
+  {
+    title, author, university, department, submissionstatement,
+    degree, advisor, committee, graduationdate, copyrightyear
+  }
+  {
+    \tl_new:c { l__story_whu_ #1 _en_tl }
+    \tl_new:c { l__story_whu_ #1 _zh_tl }
+  }
+\bool_new:N \l__story_whu_in_profile_bool
+\tl_new:N   \l__story_whu_univsetup_buf_tl
+\tl_new:N   \l__story_whu_tmp_en_tl
+\tl_new:N   \l__story_whu_tmp_zh_tl
+\tl_new:N   \l__story_whu_tmp_val_tl
+
+\cs_generate_variant:Nn \__story_whu_extract_loc:nNN { ncc }
+
+\cs_new_protected:Npn \__story_whu_capture_field:nn #1#2
+  {
+    \__story_whu_extract_loc:ncc {#2}
+      { l__story_whu_ #1 _en_tl }
+      { l__story_whu_ #1 _zh_tl }
+  }
+
+%% ---------------------------------------------------------------------------
+%% \storyunivsetup{...} key-value interface
+%% ---------------------------------------------------------------------------
+\cs_new_protected:Npn \__story_whu_forward_info_nonempty:nn #1#2
+  {
+    \tl_set:Nn \l__story_whu_tmp_val_tl {#2}
+    \tl_trim_spaces:N \l__story_whu_tmp_val_tl
+    \tl_if_empty:NF \l__story_whu_tmp_val_tl
+      {
+        \expanded
+          {
+            \noexpand\whusetup
+              {
+                info = { #1 = { \exp_not:V \l__story_whu_tmp_val_tl } }
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_whu_forward_info_direct:nn #1#2
+  {
+    \tl_set:Nn \l__story_whu_tmp_val_tl {#2}
+    \tl_trim_spaces:N \l__story_whu_tmp_val_tl
+    \expanded
+      {
+        \noexpand\whusetup
+          {
+            info = { #1 = { \exp_not:V \l__story_whu_tmp_val_tl } }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_whu_forward_info_zh_nonempty:nn #1#2
+  {
+    \__story_whu_extract_loc:nNN {#2}
+      \l__story_whu_tmp_en_tl \l__story_whu_tmp_zh_tl
+    \tl_if_empty:NF \l__story_whu_tmp_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\whusetup
+              {
+                info = { #1 = { \exp_not:V \l__story_whu_tmp_zh_tl } }
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_whu_forward_info_en_nonempty:nn #1#2
+  {
+    \__story_whu_extract_loc:nNN {#2}
+      \l__story_whu_tmp_en_tl \l__story_whu_tmp_zh_tl
+    \tl_if_empty:NF \l__story_whu_tmp_en_tl
+      {
+        \expanded
+          {
+            \noexpand\whusetup
+              {
+                info = { #1 = { \exp_not:V \l__story_whu_tmp_en_tl } }
+              }
+          }
+      }
+  }
+
+\keys_define:nn { story / whu }
+  {
+    %% Core WHU cover & abstract metadata keys.
+    student-id           .code:n = { \__story_whu_forward_info_nonempty:nn    { student-id }           {#1} },
+    academic-title       .code:n = { \__story_whu_forward_info_direct:nn      { academic-title }       {#1} },
+    academic-title*      .code:n = { \__story_whu_forward_info_nonempty:nn    { academic-title* }      {#1} },
+    supervisor-outer     .code:n = { \__story_whu_forward_info_direct:nn      { supervisor-outer }     {#1} },
+    academic-title-outer .code:n = { \__story_whu_forward_info_direct:nn      { academic-title-outer } {#1} },
+    subject              .code:n = { \__story_whu_forward_info_direct:nn      { subject }              {#1} },
+    subject*             .code:n = { \__story_whu_forward_info_direct:nn      { subject* }             {#1} },
+    major                .code:n = { \__story_whu_forward_info_zh_nonempty:nn { major }                {#1} },
+    major*               .code:n = { \__story_whu_forward_info_en_nonempty:nn { major* }               {#1} },
+    research-area        .code:n = { \__story_whu_forward_info_zh_nonempty:nn { research-area }        {#1} },
+    research-area*       .code:n = { \__story_whu_forward_info_en_nonempty:nn { research-area* }       {#1} },
+    year                 .code:n = { \__story_whu_forward_info_nonempty:nn    { year }                 {#1} },
+    month                .code:n = { \__story_whu_forward_info_nonempty:nn    { month }                {#1} },
+    day                  .code:n = { \__story_whu_forward_info_nonempty:nn    { day }                  {#1} },
+    clc                  .code:n = { \__story_whu_forward_info_direct:nn      { clc }                  {#1} },
+    udc                  .code:n = { \__story_whu_forward_info_direct:nn      { udc }                  {#1} },
+    secret-level         .code:n = { \__story_whu_forward_info_direct:nn      { secret-level }         {#1} },
+    keywords             .code:n = { \__story_whu_forward_info_nonempty:nn    { keywords }             {#1} },
+    keywords-zh          .code:n = { \__story_whu_forward_info_nonempty:nn    { keywords }             {#1} },
+    keywords*            .code:n = { \__story_whu_forward_info_nonempty:nn    { keywords* }            {#1} },
+    keywords-en          .code:n = { \__story_whu_forward_info_nonempty:nn    { keywords* }            {#1} },
+    %% Optional explicit overrides for standard STORY cover fields.
+    title                .code:n = { \__story_whu_forward_info_zh_nonempty:nn { title }                {#1} },
+    title*               .code:n = { \__story_whu_forward_info_en_nonempty:nn { title* }               {#1} },
+    author               .code:n = { \__story_whu_forward_info_zh_nonempty:nn { author }               {#1} },
+    author*              .code:n = { \__story_whu_forward_info_en_nonempty:nn { author* }              {#1} },
+    department           .code:n = { \__story_whu_forward_info_zh_nonempty:nn { department }           {#1} },
+    department*          .code:n = { \__story_whu_forward_info_en_nonempty:nn { department* }          {#1} },
+    supervisor           .code:n = { \__story_whu_forward_info_zh_nonempty:nn { supervisor }           {#1} },
+    supervisor*          .code:n = { \__story_whu_forward_info_en_nonempty:nn { supervisor* }          {#1} },
+    %% Direct passthrough blocks to \whusetup.
+    info                 .code:n = { \whusetup { info  = {#1} } },
+    style                .code:n = { \whusetup { style = {#1} } },
+  }
+
+\NewDocumentCommand \storyunivsetup { m }
+  {
+    \bool_if:NTF \l__story_whu_in_profile_bool
+      {
+        \tl_if_empty:NF \l__story_whu_univsetup_buf_tl
+          { \tl_put_right:Nn \l__story_whu_univsetup_buf_tl { , } }
+        \tl_put_right:Nn \l__story_whu_univsetup_buf_tl {#1}
+      }
+      { \keys_set:nn { story / whu } {#1} }
+  }
+
+%% ---------------------------------------------------------------------------
+%% \storyloadprofile{../degree/profile}
+%% ---------------------------------------------------------------------------
+\cs_new_protected:Npn \__story_whu_save_cmd:n #1
+  {
+    \cs_if_exist:cTF {#1}
+      { \cs_set_eq:cc { __story_whu_saved_ #1 } {#1} }
+      { \cs_undefine:c { __story_whu_saved_ #1 } }
+  }
+
+\cs_new_protected:Npn \__story_whu_restore_cmd:n #1
+  {
+    \cs_if_exist:cTF { __story_whu_saved_ #1 }
+      { \cs_set_eq:cc {#1} { __story_whu_saved_ #1 } }
+      { \cs_undefine:c {#1} }
+  }
+
+\cs_new_protected:Npn \__story_whu_forward_tl:nN #1#2
+  {
+    \tl_if_empty:NF #2
+      {
+        \expanded
+          {
+            \noexpand\whusetup
+              { info = { #1 = { \exp_not:V #2 } } }
+          }
+      }
+  }
+
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    %% Reset capture buffers and snapshot existing macro meanings.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      {
+        \tl_clear:c { l__story_whu_ ##1 _en_tl }
+        \tl_clear:c { l__story_whu_ ##1 _zh_tl }
+        \__story_whu_save_cmd:n {##1}
+      }
+    \tl_clear:N \l__story_whu_univsetup_buf_tl
+
+    %% Temporarily capture STORY's 1-arg profile macros without expanding arguments.
+    \cs_set_protected:Npn \title               ##1 { \__story_whu_capture_field:nn { title               } {##1} }
+    \cs_set_protected:Npn \author              ##1 { \__story_whu_capture_field:nn { author              } {##1} }
+    \cs_set_protected:Npn \university          ##1 { \__story_whu_capture_field:nn { university          } {##1} }
+    \cs_set_protected:Npn \department          ##1 { \__story_whu_capture_field:nn { department          } {##1} }
+    \cs_set_protected:Npn \submissionstatement ##1 { \__story_whu_capture_field:nn { submissionstatement } {##1} }
+    \cs_set_protected:Npn \degree              ##1 { \__story_whu_capture_field:nn { degree              } {##1} }
+    \cs_set_protected:Npn \advisor             ##1 { \__story_whu_capture_field:nn { advisor             } {##1} }
+    \cs_set_protected:Npn \committee           ##1 { \__story_whu_capture_field:nn { committee           } {##1} }
+    \cs_set_protected:Npn \graduationdate      ##1 { \__story_whu_capture_field:nn { graduationdate      } {##1} }
+    \cs_set_protected:Npn \copyrightyear       ##1 { \__story_whu_capture_field:nn { copyrightyear       } {##1} }
+
+    %% Read degree/profile.tex while buffering any \storyunivsetup{...} calls.
+    \bool_set_true:N \l__story_whu_in_profile_bool
+    \input {#1}
+    \bool_set_false:N \l__story_whu_in_profile_bool
+
+    %% Restore native macro meanings immediately.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      { \__story_whu_restore_cmd:n {##1} }
+
+    %% Mirror captured values into STORY's standard fallback storage macros.
+    \tl_gset:cx { story@university          } { \exp_not:V \l__story_whu_university_zh_tl          }
+    \tl_gset:cx { story@department          } { \exp_not:V \l__story_whu_department_zh_tl          }
+    \tl_gset:cx { story@submissionstatement } { \exp_not:V \l__story_whu_submissionstatement_zh_tl }
+    \tl_gset:cx { story@degree              } { \exp_not:V \l__story_whu_degree_zh_tl              }
+    \tl_gset:cx { story@advisor             } { \exp_not:V \l__story_whu_advisor_zh_tl             }
+    \tl_gset:cx { story@committee           } { \exp_not:V \l__story_whu_committee_zh_tl           }
+    \tl_gset:cx { story@graduationdate      } { \exp_not:V \l__story_whu_graduationdate_zh_tl      }
+    \tl_gset:cx { story@copyrightyear       } { \exp_not:V \l__story_whu_copyrightyear_zh_tl       }
+
+    %% Forward captured STORY fields to whu-thesis without expanding fragile tokens.
+    \__story_whu_forward_tl:nN { title       } \l__story_whu_title_zh_tl
+    \__story_whu_forward_tl:nN { title*      } \l__story_whu_title_en_tl
+    \__story_whu_forward_tl:nN { author      } \l__story_whu_author_zh_tl
+    \__story_whu_forward_tl:nN { author*     } \l__story_whu_author_en_tl
+    \__story_whu_forward_tl:nN { department  } \l__story_whu_department_zh_tl
+    \__story_whu_forward_tl:nN { department* } \l__story_whu_department_en_tl
+    \__story_whu_forward_tl:nN { supervisor  } \l__story_whu_advisor_zh_tl
+    \__story_whu_forward_tl:nN { supervisor* } \l__story_whu_advisor_en_tl
+
+    %% If \copyrightyear is an explicit 4-digit year (e.g. 2027), forward to info/year
+    %% (whu-thesis defaults to the current year when \copyrightyear{\the\year} is kept).
+    \regex_match:nVT { \A [0-9]{4} \Z } \l__story_whu_copyrightyear_zh_tl
+      { \__story_whu_forward_tl:nN { year } \l__story_whu_copyrightyear_zh_tl }
+
+    %% Apply buffered WHU-specific fields from \storyunivsetup{...} (takes precedence).
+    \tl_if_empty:NF \l__story_whu_univsetup_buf_tl
+      { \exp_args:NnV \keys_set:nn { story / whu } \l__story_whu_univsetup_buf_tl }
+  }
+
+\ExplSyntaxOff
+
+\endinput

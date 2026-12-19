@@ -1,55 +1,101 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY Wuhan University (武汉大学) thesis entry point (whu-thesis v2.4.0).
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+%%
+%% Degree type & category switches (default: type=doctor, class=academic):
+%%   \documentclass[type=doctor,class=academic]{whu-thesis}     % 学术学位博士论文 (default)
+%%   \documentclass[type=doctor,class=professional]{whu-thesis} % 专业学位博士论文
+%%   \documentclass[type=master,class=academic]{whu-thesis}     % 学术学位硕士论文
+%%   \documentclass[type=master,class=professional]{whu-thesis} % 专业学位硕士论文
+%%   \documentclass[type=bachelor]{whu-thesis}                  % 本科毕业论文（设计）
+%% Optional layout flags: oneside | twoside | openany | showframe
+\documentclass[type=doctor,class=academic]{whu-thesis}
+\usepackage{stys/story-whu}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% One source of truth for title-page, degree, and WHU-specific metadata.
+\storyloadprofile{../degree/profile}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% WHU style, font, page, and bibliography options.
+%% Cross-platform TeX Live defaults: font = termes, math-font = default, cjk-font = fandol.
+%% (math-font = default pairs cleanly with amssymb + mathtools loaded by whu-thesis / story.sty
+%% with zero unicode-math warnings and 100% embedded outline fonts; uncomment termes/xits below
+%% if OpenType Unicode math fonts are preferred.)
+\whusetup{
+  style = {
+    %% Western font: termes (default) | xits | times | default
+    font      = termes,
+    %% Math font: default (zero-warning amsmath/amssymb/mathtools/mathrsfs) | termes | xits
+    math-font = default,
+    % math-font = termes,
+    % math-font = xits,
+    %% CJK font set: fandol (default, cross-platform) | mac | windows | sourcehan | founder | none
+    cjk-font  = fandol,
+    % cjk-font = mac,
+    % cjk-font = windows,
+    % cjk-fakefont = true,
+    %% Page & cover switches:
+    % library = true,              % 图书馆电子版（去除所有空白页）
+    % license = false,             % 关闭文末自动生成的《武汉大学学位论文使用授权协议书》
+    % chapter-page-header = true,  % 硕博章首页显示页眉
+    % bachelor-encover = true,     % 本科毕业论文输出英文封面
+    %%
+    %% Bibliography backend — default: BibTeX + gbt7714 (GB/T 7714-2005 for master/doctor,
+    %% GB/T 7714-2015 for bachelor; omit .bib suffix in bib-resource for BibTeX).
+    %% Uncomment bib-resource (and \printbibliography below) once manus/bibs/reference.bib
+    %% has at least one cited entry.
+    bib-backend  = bibtex,
+    %% Style: master/doctor default is author-year (gbt7714-2005-author-year);
+    %% bachelor default is numerical (gbt7714-numerical).
+    %% Override with numerical (gbt7714-2005-numerical) or WHU's vendored numerical style:
+    % bib-style  = numerical,
+    % bib-style  = gbt7714-2005-whu-numerical,
+    % bib-resource = {bibs/reference},
+    %%
+    %% Optional BibLaTeX + Biber backend (replace bib-backend/bib-resource above;
+    %% BibLaTeX requires the .bib suffix and a working biber binary):
+    % bib-backend  = biblatex,
+    % bib-style    = numerical,       % numerical | author-year | <custom .bbx>
+    % bib-resource = {bibs/reference.bib},
+  }
+}
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
-% \newcommand{\method}{MethodName\xspace}
+% \newcommand{\method}{方法名称\xspace}
 
 \begin{document}
+%% whu-thesis automatically generates frontmatter at \begin{document}:
+%%   - Chinese cover (中文封面) & English cover (英文封面; optional for bachelor)
+%%   - Originality statement (论文原创性声明; bachelor also emits 版权使用授权书)
+%%   - Doctoral innovations (论文创新点, auto-loaded when manus/fronts/innovation-zh.tex exists)
+%%   - Chinese abstract (manus/fronts/abstract-zh.tex) & English abstract (manus/fronts/abstract.tex)
+%% Graduate theses also emit 《武汉大学学位论文使用授权协议书》 at \end{document} (license=true).
 
-\hypersetup{pageanchor=false}
-\maketitle
-\hypersetup{pageanchor=true}
-\frontmatter
-\input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
 %% Uncomment when the thesis contains figures or tables.
 % \listoffigures
 % \listoftables
+%% Optional list of symbols (notation environment provided by whu-thesis):
+% \begin{notation}
+%   $x$ & 示例符号 \\
+% \end{notation}
 
 \mainmatter
 %% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
 %% input each one here in outline order.
 % \input{chaps/01_introduction}
 
+%% Uncomment together with bib-resource in \whusetup above once
+%% manus/bibs/reference.bib contains at least one cited entry.
+% \printbibliography
+
+%% Uncomment after drafting acknowledgements in manus/fronts/acknowledgements-zh.tex.
+% \input{fronts/acknowledgements-zh}
+
 \appendix
 %% Uncomment once an appendix holds real supporting material; an empty appendix
 %% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
-
-\backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
-% \bibliography{bibs/reference}
+% \input{backs/a_supporting-material-zh}
 
 \end{document}

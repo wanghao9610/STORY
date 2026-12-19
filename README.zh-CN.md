@@ -1,3 +1,8 @@
+> **武汉大学（`whu`）分支 — Wuhan University Thesis Template**
+> 本分支基于原样引入的 [`whu-thesis`](https://github.com/whutug/whu-thesis) v2.4.0 文档类将 STORY 适配至武汉大学学位论文规范（XeLaTeX，默认 `type=doctor,class=academic`，跨平台 `fandol` 中文字体与 `termes` 西文字体，默认 BibTeX + `gbt7714`）。
+> 学位类型与类别、字体与参考文献切换、`degree/profile.tex` 字段映射及 `execs/update.sh` 说明请见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 构建：`bash execs/run.sh` · 检查：`bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

@@ -1,3 +1,8 @@
+> **Wuhan University (`whu`) Branch — 武汉大学学位论文模板适配**
+> Adapted from STORY for Wuhan University using verbatim-vendored [`whu-thesis`](https://github.com/whutug/whu-thesis) v2.4.0 (XeLaTeX, default `type=doctor,class=academic`, cross-platform `fandol` CJK + `termes` fonts, BibTeX + `gbt7714` default).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/category/font/bibliography switches, `degree/profile.tex` fields, and `execs/update.sh` notes.
+> Build: `bash execs/run.sh` · Lint: `bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>
