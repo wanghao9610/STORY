@@ -23,6 +23,7 @@ STORY has two layers: this repository is the **template**; one degree thesis = o
 - [Thesis template](#thesis-template)
   - [English and Simplified Chinese](#english-and-simplified-chinese)
   - [Degree profile and institutional formats](#degree-profile-and-institutional-formats)
+  - [University template branches](#university-template-branches)
 - [Quick start](#quick-start)
   - [1. Create the thesis repository](#1-create-the-thesis-repository)
   - [1b. Or adopt a thesis repository that already exists](#1b-or-adopt-a-thesis-repository-that-already-exists)
@@ -61,7 +62,7 @@ The handoff is one-way and auditable: STAR produces research records and results
 ## What STORY provides
 
 - **A complete thesis workspace** for front matter, chapters, appendices, figures, tables, bibliography, institutional records, milestones, and durable open work.
-- **A generic, buildable LaTeX template** for English and Simplified Chinese bachelor's theses (including undergraduate capstone designs), master's theses, and doctoral dissertations, with the reusable class, authoring macros, and bibliography style separated from thesis content.
+- **A generic, buildable LaTeX template — plus 13 pre-adapted university branches**: `main` supports English and Simplified Chinese bachelor's theses (including undergraduate capstone designs), master's theses, and doctoral dissertations with the reusable class, authoring macros, and bibliography style separated from thesis content; 13 dedicated university branches ([University template branches](#university-template-branches)) adapt the manuscript layer to institutional LaTeX classes while sharing the exact same STORY workflow.
 - **A fingerprinted evidence layer** under `mates/`, importing selected artifacts from multiple STAR, STAGE, STORY, or structured generic repositories while preserving source paths, commits, import dates, and SHA-256 fingerprints.
 - **A thesis-level source of truth** under `notes/`: the central argument, research arc, contribution map, publication/reuse map, chapter architecture, notation, style, reading notes, and claim ledger are created on demand by their owning workflows.
 - **Degree-aware standards**: `degree/profile.tex` selects `bachelor` (academic research or engineering/capstone design), `master`, or `doctoral`; level-specific synthesis, examination, and defense expectations stay disabled while that fact is unknown, while Deposit Gates 1–8 and the evidence/attribution bar remain uniform across all three levels.
@@ -222,6 +223,64 @@ The level is deliberately not an `.env` option: it is a durable institutional fa
 
 The bundled class is intentionally generic. Official university templates, title-page wording, margins, front-matter order, page limits, deadlines, submission portals, embargo choices, and approval rules must come from official material confirmed by the author. Record the canonical profile in `degree/profile.tex`, the sourced checklist in `degree/requirements.md`, and milestone-specific rules in `miles/<slug>/milestone.yml`. The title page's submission statement, printed above the degree name, is one of those profile fields: set `\submissionstatement{...}` to the official template's exact wording, or to `\submissionstatement{}` when the template prints none, which drops the line. Until then the title page prints the placeholder `Submission Statement` (`提交说明` in Chinese), which lint reports with the other title-page placeholders; lint also warns when a profile has no `\submissionstatement` line at all. Keep an official template you were given, unchanged, under `miles/<slug>/template/`, which `fmt.sh` never reformats; a class the thesis actually builds with belongs in `manus/stys/`. Do not silently rewrite STORY's generic source tree from memory.
 
+### University template branches
+
+The `main` branch provides the generic, university-neutral bilingual template (`story.cls`). In addition, STORY currently maintains **13 pre-adapted university template branches**. Each university branch keeps STORY's workflow skills, agent harnesses, hooks, provenance ledgers, and `execs/` scripts identical to `main`, adapting only the manuscript layer (`manus/`), `degree/profile.tex`, a branch-specific `TEMPLATE.md` guide, and `latexmkrc` where needed. All 13 branches declare `% !TeX program = xelatex` and compile out of the box with `bash execs/run.sh`.
+
+| Branch | University | Upstream template | Packaging | Supported degrees | Notes |
+| --- | --- | --- | --- | --- | --- |
+| [`fdu`](https://github.com/wanghao9610/STORY/tree/fdu) | Fudan University (复旦大学) | [`fduthesis`](https://github.com/stone-zeng/fduthesis) | TeX Live built-in | Doctoral (default), Master's, Bachelor's | Supports `fduthesis-en` for English theses |
+| [`hit`](https://github.com/wanghao9610/STORY/tree/hit) | Harbin Institute of Technology (哈尔滨工业大学) | [`hithesis`](https://github.com/dustincys/hithesis) | TeX Live built-in | Doctoral (default), Master's, Bachelor's | Bachelor's requires copying 2 cover EPS files from TeX Live (see `TEMPLATE.md`) |
+| [`hust`](https://github.com/wanghao9610/STORY/tree/hust) | Huazhong University of Science and Technology (华中科技大学) | [`hustthesis`](https://github.com/hust-latex/hustthesis) v2 | TeX Live built-in | Doctoral (default), Master's | Graduate only (upstream v2 has no undergraduate template) |
+| [`nju`](https://github.com/wanghao9610/STORY/tree/nju) | Nanjing University (南京大学) | [`njuthesis`](https://github.com/nju-lug/NJUThesis) | TeX Live built-in | Doctoral (default), Master's, Bachelor's, Postdoctoral | Requires `njuthesis` and `njuvisual` in TeX Live |
+| [`pku`](https://github.com/wanghao9610/STORY/tree/pku) | Peking University (北京大学) | [`pkuthss`](https://github.com/CasperVector/pkuthss) | TeX Live built-in | Doctoral (default), Master's | Graduate only (upstream `pkuthss` has no undergraduate template) |
+| [`sjtu`](https://github.com/wanghao9610/STORY/tree/sjtu) | Shanghai Jiao Tong University (上海交通大学) | [`sjtuthesis`](https://github.com/sjtug/SJTUThesis) (`sjtutex`) | TeX Live built-in | Doctoral (default), Master's, Bachelor's | Requires `sjtutex` in TeX Live; supports Chinese and English |
+| [`sysu`](https://github.com/wanghao9610/STORY/tree/sysu) | Sun Yat-sen University (中山大学) | [`sysuthesis`](https://github.com/SYSU-SCC/sysu-thesis) v2.1.1 | Vendored (`manus/stys/sysuthesis/`) | Doctoral (default), Master's, Bachelor's | Supports Chinese and English; GPL-3.0-or-later / LPPL-1.3c+ |
+| [`thu`](https://github.com/wanghao9610/STORY/tree/thu) | Tsinghua University (清华大学) | [`thuthesis`](https://github.com/tuna/thuthesis) | TeX Live built-in | Doctoral (default), Master's, Bachelor's, Postdoctoral | Supports Chinese and English |
+| [`ucas`](https://github.com/wanghao9610/STORY/tree/ucas) | University of Chinese Academy of Sciences (中国科学院大学) | [`ucasthesis`](https://github.com/mohuangrui/ucasthesis) | Vendored (`manus/stys/ucasthesis/`) | Doctoral (default), Master's, Bachelor's, Postdoctoral | Switch degree via `degree-mode` in `degree/profile.tex` |
+| [`ustc`](https://github.com/wanghao9610/STORY/tree/ustc) | University of Science and Technology of China (中国科学技术大学) | [`ustcthesis`](https://github.com/ustctug/ustcthesis) v5.1.1 | Vendored (`manus/stys/ustcthesis/`) | Doctoral (default), Master's, Bachelor's | Supports Chinese, English, and blind review |
+| [`whu`](https://github.com/wanghao9610/STORY/tree/whu) | Wuhan University (武汉大学) | [`whu-thesis`](https://github.com/whutug/whu-thesis) v2.4.0 | Vendored (`manus/stys/whuthesis/`) | Doctoral (default), Master's, Bachelor's | Supports academic and professional graduate tracks |
+| [`xjtu`](https://github.com/wanghao9610/STORY/tree/xjtu) | Xi'an Jiaotong University (西安交通大学) | [`XJTU-thesis`](https://github.com/obster-y/XJTU-thesis) v1.2.4 | Vendored (`manus/stys/xjtuthesis/`) | Doctoral (default), Master's, Bachelor's* | *Upstream bachelor support is incomplete; confirm active rules in `TEMPLATE.md` |
+| [`zju`](https://github.com/wanghao9610/STORY/tree/zju) | Zhejiang University (浙江大学) | [`zjuthesis`](https://github.com/TheNetAdmin/zjuthesis) v10.0.1 | Vendored (`manus/stys/zjuthesis/`) | Doctoral (default), Master's, Bachelor's | Supports Chinese, English, capstone design, and blind review |
+
+**Clone a university branch directly (recommended for a new thesis).** Replace `<branch>` with any branch name from the table above (for example, `thu`, `pku`, `sjtu`, or `zju`), then detach the copy into your own thesis repository:
+
+```bash
+git clone -b <branch> --single-branch https://github.com/wanghao9610/STORY
+cd STORY
+rm -rf .git
+rm -rf .github        # Upstream maintainer CI; remove unless maintaining a STORY fork.
+cd ..
+mv STORY YOUR_THESIS_NAME
+cd YOUR_THESIS_NAME
+git init
+git add .
+git commit -m "First commit."
+```
+
+On GitHub, you can also browse any branch directly from the branch selector dropdown, or click **Use this template** with **Include all branches** checked and then switch to your university branch locally with `git switch <branch>`.
+
+**Switch branches in an existing STORY clone (before detaching `.git`).** If you already cloned STORY on `main` and want to switch to a university branch — or switch between universities — use:
+
+```bash
+# Switch to a university branch when all remote branches are already fetched
+git switch <branch>            # e.g. git switch thu  (or: git checkout thu)
+
+# If the branch is not yet fetched locally (e.g. after --single-branch)
+git fetch origin <branch>:<branch>
+git switch <branch>
+
+# Switch back to the generic university-neutral template
+git switch main
+```
+
+**After switching: configure, build, and keep workflow up to date.**
+
+- **Read `TEMPLATE.md` on the branch:** Every university branch ships a root `TEMPLATE.md` documenting degree-level switches (all 13 default to doctoral; keep `% degree_level:` in `degree/profile.tex` synchronized), language/blind-review/font/bibliography options, university-specific `\storyunivsetup{...}` fields, and TeX Live prerequisites. The 7 TeX Live built-in branches require their class package installed (`scheme-full` or `tlmgr install <package>`); the 6 vendored branches bundle the upstream template under `manus/stys/`.
+- **Build and lint:** Run `bash execs/run.sh` and `bash execs/scpts/lint.sh` as usual; XeLaTeX is selected automatically from `% !TeX program = xelatex` in `manus/main.tex`.
+- **Receive future STORY workflow updates safely:** Even after starting a thesis from a university branch, running `bash execs/update.sh` pulls workflow, skill, hook, and script updates from `main` without ever overwriting `manus/`, `degree/`, or `TEMPLATE.md`. (By contrast, `execs/update.sh --adopt` installs the workflow skeleton into an *already existing* thesis repository while preserving its existing LaTeX template; to start fresh with one of the university templates above, clone or switch to that university branch.)
+- **Verify active institutional rules:** Upstream community LaTeX templates may lag behind recent university formatting revisions. Confirm every active requirement from official university documents in `degree/requirements.md` before deposit.
+
 ## Quick start
 
 ### 1. Create the thesis repository
@@ -240,6 +299,8 @@ git init
 git add .
 git commit -m "First commit."
 ```
+
+To start from one of the 13 pre-adapted university templates instead of the generic `main` branch, pass `-b <branch>` to `git clone` (for example, `git clone -b thu --single-branch https://github.com/wanghao9610/STORY`) or check **Include all branches** when using **Use this template**; see [University template branches](#university-template-branches) for the full list and branch-switching commands.
 
 If you use GitHub's **Use this template** action, the new repository already has its own Git history; remove `.github/` unless you intend to maintain a fork of STORY itself. The upstream workflow checks STORY's shared skill source, six generated skill trees, harness integrations, and documentation, not the contents of an individual thesis.
 

@@ -23,6 +23,7 @@ STORY 有两层：本仓库是**模板**；一部学位论文对应一个**实�
 - [学位论文模板](#学位论文模板)
   - [英文与简体中文](#英文与简体中文)
   - [学位档案与学校格式](#学位档案与学校格式)
+  - [高校模板分支](#高校模板分支)
 - [快速开始](#快速开始)
   - [1. 创建学位论文仓库](#1-创建学位论文仓库)
   - [1b. 或者接入已有学位论文仓库](#1b-或者接入已有学位论文仓库)
@@ -61,7 +62,7 @@ STORY 有两层：本仓库是**模板**；一部学位论文对应一个**实�
 ## STORY 提供什么
 
 - **完整的学位论文工作区**：前置部分、章节、附录、图、表、参考文献、学校记录、里程碑和持久化待办各归其位。
-- **通用且可构建的 LaTeX 模板**：同时支持英文与简体中文的本科毕业论文（含毕业设计）、硕士与博士学位论文，把可复用 class、写作宏和参考文献样式与论文内容分离。
+- **通用且可构建的 LaTeX 模板——并附带 13 个高校模板分支**：`main` 分支同时支持英文与简体中文的本科毕业论文（含毕业设计）、硕士与博士学位论文，把可复用 class、写作宏和参考文献样式与论文内容分离；另有 13 个已预适配的[高校模板分支](#高校模板分支)，将手稿层对接到各高校 LaTeX 文档类，同时完整保留与 `main` 一致的 STORY 工作流。
 - **带指纹的证据层**：`mates/` 可以从多个 STAR、STAGE、STORY 或结构化通用仓库导入指定材料，并保留来源路径、commit、导入日期和 SHA-256 指纹。
 - **学位论文层面的事实源**：`notes/` 下的中心论点、研究主线、贡献映射、出版与复用映射、章节结构、符号表、风格、阅读笔记和论断记录表由各自负责的工作流按需创建。
 - **学位层级感知标准**：`degree/profile.tex` 选择 `bachelor`（学术研究型本科毕业论文或工程/毕业设计）、`master` 或 `doctoral`；该事实未知时，层级相关的综合、评审与答辩要求不会启用，而归档关口 1–8 及证据与归属标准在三个层级上保持一致。
@@ -222,6 +223,64 @@ bash execs/scpts/lint.sh
 
 仓库自带的 class 有意保持通用。学校正式模板、标题页措辞、页边距、前置部分顺序、页数限制、截止日期、提交门户、延迟公开选择和审批规则，都必须来自作者确认过的正式材料。规范档案写在 `degree/profile.tex`，带来源的检查表写在 `degree/requirements.md`，里程碑专属规则写在 `miles/<slug>/milestone.yml`。标题页上印在学位名称上方的提交说明也是学位档案字段之一：把 `\submissionstatement{...}` 设为正式模板中的原文；模板不印此说明时写 `\submissionstatement{}`，该行随之省去。在此之前，标题页印出占位文字 `Submission Statement`（中文为 `提交说明`），lint 会把它与其他标题页占位符一起报告；学位档案中根本没有 `\submissionstatement` 行时，lint 也会警告。你拿到的正式模板原样保存在 `miles/<slug>/template/` 下，`fmt.sh` 从不重排它；论文实际用来构建的 class 放在 `manus/stys/`。不得凭记忆静默改写 STORY 的通用源文件树。
 
+### 高校模板分支
+
+`main` 分支提供通用、无学校绑定的中英文双语模板（`story.cls`）。此外，STORY 目前维护了 **13 个高校学位论文模板分支**。各高校分支保留与 `main` 完全一致的 STORY 工作流 skill、agent harness、hook、来源台账与 `execs/` 脚本，仅适配手稿层（`manus/`）、`degree/profile.tex`、分支根目录的 `TEMPLATE.md` 使用指南以及必要的 `latexmkrc`。全部 13 个分支均声明 `% !TeX program = xelatex`，可直接运行 `bash execs/run.sh` 构建。
+
+| 分支 | 高校 | 上游模板 | 引入方式 | 支持学位层级 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| [`fdu`](https://github.com/wanghao9610/STORY/tree/fdu) | 复旦大学（FDU） | [`fduthesis`](https://github.com/stone-zeng/fduthesis) | TeX Live 内置 | 博士（默认）、硕士、本科 | 英文论文可切换 `fduthesis-en` |
+| [`hit`](https://github.com/wanghao9610/STORY/tree/hit) | 哈尔滨工业大学（HIT） | [`hithesis`](https://github.com/dustincys/hithesis) | TeX Live 内置 | 博士（默认）、硕士、本科 | 本科模板需从 TeX Live 复制 2 个封面 EPS 图（详见 `TEMPLATE.md`） |
+| [`hust`](https://github.com/wanghao9610/STORY/tree/hust) | 华中科技大学（HUST） | [`hustthesis`](https://github.com/hust-latex/hustthesis) v2 | TeX Live 内置 | 博士（默认）、硕士 | 仅研究生（上游 v2 不含本科模板） |
+| [`nju`](https://github.com/wanghao9610/STORY/tree/nju) | 南京大学（NJU） | [`njuthesis`](https://github.com/nju-lug/NJUThesis) | TeX Live 内置 | 博士（默认）、硕士、本科、博士后 | 需在 TeX Live 中安装 `njuthesis` 与 `njuvisual` |
+| [`pku`](https://github.com/wanghao9610/STORY/tree/pku) | 北京大学（PKU） | [`pkuthss`](https://github.com/CasperVector/pkuthss) | TeX Live 内置 | 博士（默认）、硕士 | 仅研究生（上游 `pkuthss` 不含本科模板） |
+| [`sjtu`](https://github.com/wanghao9610/STORY/tree/sjtu) | 上海交通大学（SJTU） | [`sjtuthesis`](https://github.com/sjtug/SJTUThesis)（`sjtutex`） | TeX Live 内置 | 博士（默认）、硕士、本科 | 需在 TeX Live 中安装 `sjtutex`；支持中文与英文 |
+| [`sysu`](https://github.com/wanghao9610/STORY/tree/sysu) | 中山大学（SYSU） | [`sysuthesis`](https://github.com/SYSU-SCC/sysu-thesis) v2.1.1 | 仓库内置（`manus/stys/sysuthesis/`） | 博士（默认）、硕士、本科 | 支持中文与英文；GPL-3.0-or-later / LPPL-1.3c+ |
+| [`thu`](https://github.com/wanghao9610/STORY/tree/thu) | 清华大学（THU） | [`thuthesis`](https://github.com/tuna/thuthesis) | TeX Live 内置 | 博士（默认）、硕士、本科、博士后 | 支持中文与英文 |
+| [`ucas`](https://github.com/wanghao9610/STORY/tree/ucas) | 中国科学院大学（UCAS） | [`ucasthesis`](https://github.com/mohuangrui/ucasthesis) | 仓库内置（`manus/stys/ucasthesis/`） | 博士（默认）、硕士、本科、博士后 | 在 `degree/profile.tex` 中通过 `degree-mode` 切换学位层级 |
+| [`ustc`](https://github.com/wanghao9610/STORY/tree/ustc) | 中国科学技术大学（USTC） | [`ustcthesis`](https://github.com/ustctug/ustcthesis) v5.1.1 | 仓库内置（`manus/stys/ustcthesis/`） | 博士（默认）、硕士、本科 | 支持中文、英文与盲审模式 |
+| [`whu`](https://github.com/wanghao9610/STORY/tree/whu) | 武汉大学（WHU） | [`whu-thesis`](https://github.com/whutug/whu-thesis) v2.4.0 | 仓库内置（`manus/stys/whuthesis/`） | 博士（默认）、硕士、本科 | 支持学术学位与专业学位研究生类型 |
+| [`xjtu`](https://github.com/wanghao9610/STORY/tree/xjtu) | 西安交通大学（XJTU） | [`XJTU-thesis`](https://github.com/obster-y/XJTU-thesis) v1.2.4 | 仓库内置（`manus/stys/xjtuthesis/`） | 博士（默认）、硕士、本科* | *上游本科支持尚不完整；使用前请核对 `TEMPLATE.md` 与最新校方规范 |
+| [`zju`](https://github.com/wanghao9610/STORY/tree/zju) | 浙江大学（ZJU） | [`zjuthesis`](https://github.com/TheNetAdmin/zjuthesis) v10.0.1 | 仓库内置（`manus/stys/zjuthesis/`） | 博士（默认）、硕士、本科 | 支持中文、英文、毕业设计与盲审模式 |
+
+**方式一：直接克隆指定高校分支（推荐用于新建学位论文）。** 把 `<branch>` 替换为上表中的分支名（例如 `thu`、`pku`、`sjtu`、`zju`），再按同样步骤脱离上游成为你自己的学位论文仓库：
+
+```bash
+git clone -b <branch> --single-branch https://github.com/wanghao9610/STORY
+cd STORY
+rm -rf .git
+rm -rf .github        # 上游维护者 CI；除非维护 STORY fork，否则删除。
+cd ..
+mv STORY YOUR_THESIS_NAME
+cd YOUR_THESIS_NAME
+git init
+git add .
+git commit -m "First commit."
+```
+
+在 GitHub 网页端，也可以直接通过左上角分支下拉菜单浏览或下载对应高校分支；若使用 GitHub 的 **Use this template** 创建仓库，勾选 **Include all branches** 后即可在本地执行 `git switch <branch>` 切换到对应高校分支。
+
+**方式二：在已克隆的 STORY 仓库中切换分支（脱离 `.git` 之前）。** 如果你已经克隆了 `main` 分支，想切换到某个高校分支或在不同高校之间切换：
+
+```bash
+# 已拉取全部分支时，直接切换
+git switch <branch>            # 例如：git switch thu（旧版 Git 可用 git checkout thu）
+
+# 若本地尚未拉取目标分支（例如之前用了 --single-branch）
+git fetch origin <branch>:<branch>
+git switch <branch>
+
+# 切回通用无学校绑定模板
+git switch main
+```
+
+**切换分支后的配置、构建与更新说明：**
+
+- **先阅读该分支根目录的 `TEMPLATE.md`：** 每个高校分支都配有专属 `TEMPLATE.md`，说明学位层级切换（13 个分支均默认博士，切换后请同步更新 `degree/profile.tex` 中的 `% degree_level:`）、中英文/盲审/字体/参考文献切换、学校专属 `\storyunivsetup{...}` 字段以及 TeX Live 依赖。其中 7 个 TeX Live 内置分支需确保已安装对应宏包（`scheme-full` 或 `tlmgr install <宏包名>`），6 个仓库内置分支已将上游模板收编在 `manus/stys/` 下。
+- **构建与检查：** 与 `main` 完全相同，直接运行 `bash execs/run.sh` 和 `bash execs/scpts/lint.sh`；`manus/main.tex` 首行的 `% !TeX program = xelatex` 会自动选用 XeLaTeX。
+- **安全同步后续 STORY 工作流更新：** 基于任意高校分支创建的学位论文实例，日后仍可随时运行 `bash execs/update.sh` 从 `main` 同步工作流、skill、hook 与脚本更新，更新器绝不会覆盖 `manus/`、`degree/` 或 `TEMPLATE.md`。（注意：`execs/update.sh --adopt` 用于把 STORY 工作流骨架装入*已有的*学位论文仓库并保留其原有模板；如需从零使用上表中的高校模板，请直接克隆或切换到对应高校分支。）
+- **归档前核对最新校方规范：** 社区维护的上游 LaTeX 模板可能滞后于学校最新格式修订，定稿归档前请务必以学校/研究生院正式文件为准核对并记录到 `degree/requirements.md`。
+
 ## 快速开始
 
 ### 1. 创建学位论文仓库
@@ -240,6 +299,8 @@ git init
 git add .
 git commit -m "First commit."
 ```
+
+如需直接使用 13 个已适配的高校模板分支而非通用 `main` 分支，请在克隆时加上 `-b <branch>`（例如 `git clone -b thu --single-branch https://github.com/wanghao9610/STORY`），或在使用 **Use this template** 时勾选 **Include all branches** 后切换分支；完整高校列表与切换命令见[高校模板分支](#高校模板分支)。
 
 如果使用 GitHub 的 **Use this template** 功能，新仓库已经有自己的 Git 历史；除非你打算维护 STORY fork，否则应删除 `.github/`。上游 workflow 检查的是 STORY 的共享 skill 源、六棵生成 skill 树、harness 集成和文档，而不是一部具体学位论文的内容。
 
