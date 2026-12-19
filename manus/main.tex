@@ -1,38 +1,66 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY thesis entry point for Tsinghua University (清华大学 / thuthesis).
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+%%
+%% Degree level:   degree=doctor (default) | master | bachelor | postdoc
+%% Degree type:    degree-type=academic (default) | professional
+%% Main language:  language=chinese (default) | english
+%% Fontset:        fontset=fandol (cross-platform TeX Live default) | mac | windows | ubuntu | auto
+%% Output layout:  output=print (default, double-sided blanks) | electronic (no blank pages)
+%%
+%% Common switches:
+%%   \documentclass[degree=master,fontset=fandol]{thuthesis}
+%%   \documentclass[degree=bachelor,fontset=fandol]{thuthesis}
+%%   \documentclass[degree=doctor,language=english,fontset=fandol]{thuthesis}
+%%   \documentclass[degree=doctor,fontset=mac]{thuthesis}
+%%   \documentclass[degree=doctor,fontset=windows]{thuthesis}
+%%   \documentclass[degree=doctor,output=electronic,fontset=fandol]{thuthesis}
+\documentclass[degree=doctor,fontset=fandol]{thuthesis}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% STORY authoring layer and Tsinghua University metadata bridge.
+\usepackage{stys/story-thu}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% Optional theorem environments (load before setting math-font=newtx).
+% \usepackage{amsthm}
+
+%% Bibliography backend:
+%% Default: BibTeX + natbib (uncomment \bibliographystyle and \bibliography in
+%% \backmatter once manus/bibs/reference.bib contains cited entries).
+\usepackage[sort]{natbib}
+%% Alternative: BibLaTeX + Biber (comment out \usepackage[sort]{natbib} above,
+%% uncomment the two lines below, and enable \printbibliography in \backmatter):
+% \usepackage[backend=biber,style=thuthesis-numeric]{biblatex}
+% \addbibresource{bibs/reference.bib}
+
+%% One source of truth for degree and cover metadata.
+\storyloadprofile{../degree/profile}
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
 % \newcommand{\method}{MethodName\xspace}
 
+%% Load hyperref at the end of the preamble (thuthesis sets PDF metadata & links).
+\usepackage{hyperref}
+
 \begin{document}
 
-\hypersetup{pageanchor=false}
+%% Cover pages (bilingual covers for graduate theses; bachelor cover for degree=bachelor).
 \maketitle
-\hypersetup{pageanchor=true}
+
+%% Authorization statement (native thuthesis page; for signed scan use
+%% \copyrightpage[file=scan-copyright.pdf]).
+\copyrightpage
+
 \frontmatter
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
+
+%% Table of contents.
 \tableofcontents
-%% Uncomment when the thesis contains figures or tables.
+
+%% Uncomment once the thesis contains figures or tables
+%% (for degree=bachelor, move \listoffigures and \listoftables after main chapters).
 % \listoffigures
 % \listoftables
 
@@ -41,15 +69,25 @@
 %% input each one here in outline order.
 % \input{chaps/01_introduction}
 
-\appendix
-%% Uncomment once an appendix holds real supporting material; an empty appendix
-%% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
-
 \backmatter
 %% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
+%% manuscript cites it (for degree=bachelor use thuthesis-bachelor; for
+%% author-year use thuthesis-author-year).
+% \bibliographystyle{thuthesis-numeric}
 % \bibliography{bibs/reference}
+%% If using BibLaTeX + Biber above, uncomment \printbibliography instead:
+% \printbibliography
+
+%% Uncomment once an appendix holds real supporting material; an empty appendix
+%% fails Deposit Gate 7 (for degree=bachelor, move \appendix after \statement).
+% \appendix
+% \input{backs/a_supporting-material-zh}
+
+%% Uncomment once the author has written acknowledgements.
+% \input{fronts/acknowledgements-zh}
+
+%% Originality statement (native thuthesis page; for signed scan use
+%% \statement[file=scan-statement.pdf]).
+\statement
 
 \end{document}

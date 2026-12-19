@@ -1,3 +1,8 @@
+> **清华大学（`thu`）模板分支**
+> 已针对清华大学学位论文预适配 TeX Live 内置 [`thuthesis`](https://github.com/tuna/thuthesis)（XeLaTeX，LPPL 1.3c 协议，未内置上游 `.cls`）。
+> 学位层级、语言、字体、参考文献切换、`degree/profile.tex` 字段与 `execs/update.sh` 兼容性详见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 使用 `bash execs/run.sh` 构建，使用 `bash execs/scpts/lint.sh` 检查。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

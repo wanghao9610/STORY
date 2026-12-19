@@ -29,7 +29,7 @@
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
-% official_template:
+% official_template: https://github.com/tuna/thuthesis
 
 %% Allowed values: empty | stable https:// URL | repository-relative path.（合法值：留空 | 稳定的 https:// URL | 仓库相对路径。）
 %% Record the primary official source here and additional sources in degree/requirements.md.（此处记录首要正式来源；其他来源写入 degree/requirements.md。）
@@ -55,7 +55,7 @@
 \author{\storylocalized{Author Name}{作者姓名}}
 
 %% Value: \storylocalized{<official English institution>}{<official Chinese institution>}.（值格式：\storylocalized{<学校正式英文名>}{<学校正式中文名>}。）
-\university{\storylocalized{University Name}{学校名称}}
+\university{\storylocalized{Tsinghua University}{清华大学}}
 
 %% Value: \storylocalized{<official English unit>}{<official Chinese unit>}.（值格式：\storylocalized{<培养单位正式英文名>}{<培养单位正式中文名>}。）
 %% The unit may be a department, school, faculty, or program, as the template requires.（按模板要求填写院、系、学部或培养项目等单位。）
@@ -63,7 +63,7 @@
 
 %% Value: \storylocalized{<official English statement>}{<official Chinese statement>}, printed above the degree name.（值格式：\storylocalized{<正式英文提交说明>}{<正式中文提交说明>}，印在学位名称上方。）
 %% Use the official template's exact statement, or \submissionstatement{} when the template prints none.（使用正式模板中的原文；模板不印此说明时写 \submissionstatement{}。）
-\submissionstatement{\storylocalized{Submission Statement}{提交说明}}
+\submissionstatement{}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
 %% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
@@ -87,3 +87,46 @@
 
 %% Allowed values: \the\year while drafting | a confirmed four-digit year, for example 2027.（合法值：起草时使用 \the\year | 经确认的四位年份，例如 2027。）
 \copyrightyear{\the\year}
+
+%% ==============================================================================
+%% TSINGHUA UNIVERSITY (thuthesis) SPECIFIC FIELDS
+%% 清华大学（thuthesis）专用字段 — 经由 manus/stys/story-thu.sty 转发至 \thusetup。
+%% 注意：花括号内不要留空行；不需要的可选字段保持注释即可。
+%% ==============================================================================
+\storyunivsetup{
+  % 学位类型：academic（学术型，默认）| professional（专业型）
+  degree-type = academic,
+  % 学科（学术型研究生填写一级/二级学科；本科生填写专业名称；专业型请注释此两行并改用 professional-field）
+  discipline  = {学科名称},
+  discipline* = {Discipline Name},
+  % 专业学位领域（仅 degree-type = professional 时启用）
+  % professional-field  = {专业领域名称},
+  % professional-field* = {Professional Field},
+  % 副指导教师与联合指导教师（中文姓名与职称之间以英文逗号分隔，如 {张伟, 教授}）
+  % associate-supervisor  = {副导师姓名, 职称},
+  % associate-supervisor* = {Associate Professor Name},
+  % co-supervisor         = {联合导师姓名, 职称},
+  % co-supervisor*        = {Professor Name},
+  % 中英文关键词（用英文逗号分隔；也可在 manus/fronts/abstract*.tex 中以 \thusetup 局部覆盖）
+  keywords-zh = {关键词一, 关键词二, 关键词三},
+  keywords-en = {Keyword one, Keyword two, Keyword three},
+  % 显式日期（ISO 格式 YYYY-MM-DD；默认自动解析上方 \graduationdate，未识别时使用编译当日日期）
+  % date = {2026-06-01},
+  % 学号（仅 thesis-type = proposal 开题报告时启用）
+  % student-id = {2022310000},
+  % 密级与保密年限（秘密 | 机密 | 绝密；公开论文请保持注释）
+  % secret-level = {秘密},
+  % secret-year  = {10},
+  % 输出版式：print（双面打印版，默认）| electronic（电子提交版，不插入空白页）
+  % output = electronic,
+  % 是否在中文封面后的空白页生成书脊（false 默认 | true）
+  % include-spine = false,
+  % 博士后研究工作报告专用字段（仅 degree=postdoc 时启用）
+  % clc                = {TP391},
+  % udc                = {004},
+  % id                 = {编号},
+  % discipline-level-1 = {一级学科名称},
+  % discipline-level-2 = {二级学科名称},
+  % start-date         = {2024-07-01},
+  % end-date           = {2026-06-30},
+}

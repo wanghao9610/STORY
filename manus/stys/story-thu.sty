@@ -1,0 +1,362 @@
+%% manus/stys/story-thu.sty — STORY adapter for Tsinghua University (thuthesis).
+%%
+%% Responsibilities:
+%%   1. Guard package clashes with thuthesis BEFORE loading stys/story
+%%      (notably unicode-math / newtxmath vs amssymb, plus language sync because
+%%      thuthesis loads ctexbook with scheme=plain).
+%%   2. Provide \storyloadprofile{../degree/profile} and \storyunivsetup{...}
+%%      to capture STORY's canonical 1-arg profile macros, split
+%%      \storylocalized{EN}{ZH} without expanding fragile commands (\\, \&, \LaTeX),
+%%      restore native macros, and forward everything to \thusetup{...}.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-thu}[2026/12/19 v0.1 STORY bridge for Tsinghua University (thuthesis)]
+
+\@ifclassloaded{thuthesis}{}{%
+  \PackageError{stys/story-thu}%
+    {The `thuthesis' document class must be loaded before `stys/story-thu'}%
+    {Use \string\documentclass[degree=doctor,fontset=fandol]{thuthesis} in manus/main.tex.}%
+}
+
+%% ---------------------------------------------------------------------------
+%% 1. Pre-load guards before stys/story
+%% ---------------------------------------------------------------------------
+%% thuthesis loads ctexbook with scheme=plain, so sync STORY's language flag
+%% from thuthesis's active main language before stys/story defines \chapref,
+%% \figref, \tabref, \eqnref, \appref, \algref, and \parahead.
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\ifthu@main@language@chinese
+  \story@chinesetrue
+\else
+  \story@chinesefalse
+\fi
+
+%% thuthesis loads unicode-math (default math-font=xits) or newtxmath lazily at
+%% \AtEndPreamble or upon \thusetup{math-font=...}, and forbids amssymb/amsfonts
+%% (and executes \newcommand\square in \thu@load@unimath). Skip amssymb inside
+%% stys/story unless math-font=none is explicitly selected.
+\ifthu@math@font@none\else
+  \def\story@no@amssymb{}%
+\fi
+
+\RequirePackage{stys/story}
+
+%% Ensure hyperref is loaded at end of preamble if manus/main.tex did not load
+%% it explicitly (thuthesis hooks hyperref for PDF metadata and bookmarks).
+\AtEndPreamble{\@ifpackageloaded{hyperref}{}{\RequirePackage{hyperref}}}
+
+%% ---------------------------------------------------------------------------
+%% 2. Convenience aliases in thuthesis's `thu' keyval family
+%% ---------------------------------------------------------------------------
+%% Use \kvsetkeys{thu}{...} (not nested \thusetup) so \thu@setup@hook is never
+%% clobbered when combined with math-font or other hooked keys.
+\kv@define@key{thu}{keywords-zh}{\kvsetkeys{thu}{keywords={#1}}}
+\kv@define@key{thu}{keywords-en}{\kvsetkeys{thu}{keywords*={#1}}}
+\kv@define@key{thu}{discipline-zh}{\kvsetkeys{thu}{discipline={#1}}}
+\kv@define@key{thu}{discipline-en}{\kvsetkeys{thu}{discipline*={#1}}}
+
+%% Compatibility helper in case an abstract file calls \storykeywords.
+\providecommand{\storykeywords}[2][]{%
+  \def\story@thu@kw@lang{#1}%
+  \def\story@thu@kw@en{en}%
+  \def\story@thu@kw@zh{zh}%
+  \ifx\story@thu@kw@lang\story@thu@kw@en
+    \thusetup{keywords*={#2}}%
+  \else
+    \ifx\story@thu@kw@lang\story@thu@kw@zh
+      \thusetup{keywords={#2}}%
+    \else
+      \ifthu@language@chinese
+        \thusetup{keywords={#2}}%
+      \else
+        \thusetup{keywords*={#2}}%
+      \fi
+    \fi
+  \fi
+}
+
+%% ---------------------------------------------------------------------------
+%% 3. Raw token extraction from \storylocalized{EN}{ZH} (no fragile expansion)
+%% ---------------------------------------------------------------------------
+\long\def\story@thu@empty{}
+
+\long\def\story@thu@extract@loc#1\storylocalized#2#3#4\story@thu@stop{%
+  \if\relax\detokenize{#4}\relax
+    \long\def\story@thu@tmp@en{#1}%
+    \long\def\story@thu@tmp@zh{#1}%
+  \else
+    \long\def\story@thu@tmp@en{#2}%
+    \long\def\story@thu@tmp@zh{#3}%
+  \fi
+}
+
+\newcommand{\story@thu@capture}[2]{%
+  \story@thu@extract@loc#2\storylocalized{}{}\story@thu@stop
+  \expandafter\let\csname story@thu@#1@en\endcsname\story@thu@tmp@en
+  \expandafter\let\csname story@thu@#1@zh\endcsname\story@thu@tmp@zh
+  \ifthu@main@language@chinese
+    \expandafter\let\csname story@#1\endcsname\story@thu@tmp@zh
+  \else
+    \expandafter\let\csname story@#1\endcsname\story@thu@tmp@en
+  \fi
+}
+
+%% ---------------------------------------------------------------------------
+%% 4. Safe date normalization to ISO YYYY-MM-DD (required by \thu@format@date)
+%% ---------------------------------------------------------------------------
+\ExplSyntaxOn
+\seq_new:N \l__story_thu_date_seq
+\tl_new:N \l__story_thu_date_iso_tl
+\tl_new:N \l__story_thu_month_tl
+\tl_new:N \l__story_thu_date_src_tl
+\cs_generate_variant:Nn \regex_extract_once:nnNTF { nV }
+
+\cs_new:Npn \__story_thu_pad_two:n #1
+  {
+    \int_compare:nNnTF { #1 } < { 10 }
+      { 0 \int_eval:n { #1 } }
+      { \int_eval:n { #1 } }
+  }
+
+\cs_new:Npn \__story_thu_month_to_num:n #1
+  {
+    \str_case_e:nnF { \str_lowercase:n { #1 } }
+      {
+        { jan } { 01 }
+        { feb } { 02 }
+        { mar } { 03 }
+        { apr } { 04 }
+        { may } { 05 }
+        { jun } { 06 }
+        { jul } { 07 }
+        { aug } { 08 }
+        { sep } { 09 }
+        { oct } { 10 }
+        { nov } { 11 }
+        { dec } { 12 }
+      }
+      { }
+  }
+
+\cs_new_protected:Npn \__story_thu_try_parse_date:N #1
+  {
+    \tl_if_empty:NT \l__story_thu_date_iso_tl
+      {
+        \tl_set_eq:NN \l__story_thu_date_src_tl #1
+        %% Pattern 1: YYYY-MM-DD
+        \regex_extract_once:nVNTF
+          { \A \s* (\d{4}) - (\d{1,2}) - (\d{1,2}) \s* \Z }
+          \l__story_thu_date_src_tl
+          \l__story_thu_date_seq
+          {
+            \tl_set:Nx \l__story_thu_date_iso_tl
+              {
+                \seq_item:Nn \l__story_thu_date_seq { 2 } -
+                \__story_thu_pad_two:n { \seq_item:Nn \l__story_thu_date_seq { 3 } } -
+                \__story_thu_pad_two:n { \seq_item:Nn \l__story_thu_date_seq { 4 } }
+              }
+          }
+          {
+            %% Pattern 2: YYYY-MM
+            \regex_extract_once:nVNTF
+              { \A \s* (\d{4}) - (\d{1,2}) \s* \Z }
+              \l__story_thu_date_src_tl
+              \l__story_thu_date_seq
+              {
+                \tl_set:Nx \l__story_thu_date_iso_tl
+                  {
+                    \seq_item:Nn \l__story_thu_date_seq { 2 } -
+                    \__story_thu_pad_two:n { \seq_item:Nn \l__story_thu_date_seq { 3 } } -
+                    01
+                  }
+              }
+              {
+                %% Pattern 3: Chinese YYYY年M月D日 or YYYY年M月
+                \regex_extract_once:nVNTF
+                  { \A \s* (\d{4}) \s* 年 \s* (\d{1,2}) \s* 月 (?: \s* (\d{1,2}) \s* 日 )? \s* \Z }
+                  \l__story_thu_date_src_tl
+                  \l__story_thu_date_seq
+                  {
+                    \tl_set:Nx \l__story_thu_date_iso_tl
+                      {
+                        \seq_item:Nn \l__story_thu_date_seq { 2 } -
+                        \__story_thu_pad_two:n { \seq_item:Nn \l__story_thu_date_seq { 3 } } -
+                        \tl_if_empty:eTF { \seq_item:Nn \l__story_thu_date_seq { 4 } }
+                          { 01 }
+                          { \__story_thu_pad_two:n { \seq_item:Nn \l__story_thu_date_seq { 4 } } }
+                      }
+                  }
+                  {
+                    %% Pattern 4: English "Month YYYY" or "Month, YYYY"
+                    \regex_extract_once:nVNTF
+                      { \A \s* ([Jj][Aa][Nn]|[Ff][Ee][Bb]|[Mm][Aa][Rr]|[Aa][Pp][Rr]|[Mm][Aa][Yy]|[Jj][Uu][Nn]|[Jj][Uu][Ll]|[Aa][Uu][Gg]|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc]) [A-Za-z.]* \,? \s+ (\d{4}) \s* \Z }
+                      \l__story_thu_date_src_tl
+                      \l__story_thu_date_seq
+                      {
+                        \tl_set:Nx \l__story_thu_month_tl
+                          { \__story_thu_month_to_num:n { \seq_item:Nn \l__story_thu_date_seq { 2 } } }
+                        \tl_if_empty:NF \l__story_thu_month_tl
+                          {
+                            \tl_set:Nx \l__story_thu_date_iso_tl
+                              { \seq_item:Nn \l__story_thu_date_seq { 3 } - \l__story_thu_month_tl - 01 }
+                          }
+                      }
+                      {
+                        %% Pattern 5: English "Month D, YYYY"
+                        \regex_extract_once:nVNTF
+                          { \A \s* ([Jj][Aa][Nn]|[Ff][Ee][Bb]|[Mm][Aa][Rr]|[Aa][Pp][Rr]|[Mm][Aa][Yy]|[Jj][Uu][Nn]|[Jj][Uu][Ll]|[Aa][Uu][Gg]|[Ss][Ee][Pp]|[Oo][Cc][Tt]|[Nn][Oo][Vv]|[Dd][Ee][Cc]) [A-Za-z.]* \s+ (\d{1,2}) \,? \s+ (\d{4}) \s* \Z }
+                          \l__story_thu_date_src_tl
+                          \l__story_thu_date_seq
+                          {
+                            \tl_set:Nx \l__story_thu_month_tl
+                              { \__story_thu_month_to_num:n { \seq_item:Nn \l__story_thu_date_seq { 2 } } }
+                            \tl_if_empty:NF \l__story_thu_month_tl
+                              {
+                                \tl_set:Nx \l__story_thu_date_iso_tl
+                                  {
+                                    \seq_item:Nn \l__story_thu_date_seq { 4 } -
+                                    \l__story_thu_month_tl -
+                                    \__story_thu_pad_two:n { \seq_item:Nn \l__story_thu_date_seq { 3 } }
+                                  }
+                              }
+                          }
+                          { }
+                      }
+                  }
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \story@thu@parse@dates
+  {
+    \tl_clear:N \l__story_thu_date_iso_tl
+    \__story_thu_try_parse_date:N \story@thu@graduationdate@zh
+    \__story_thu_try_parse_date:N \story@thu@graduationdate@en
+    \tl_if_empty:NTF \l__story_thu_date_iso_tl
+      { \let\story@thu@date@iso\story@thu@empty }
+      { \long\edef\story@thu@date@iso{ \tl_use:N \l__story_thu_date_iso_tl } }
+  }
+\ExplSyntaxOff
+
+%% ---------------------------------------------------------------------------
+%% 5. \storyunivsetup and \storyloadprofile
+%% ---------------------------------------------------------------------------
+%% Outside \storyloadprofile, \storyunivsetup forwards directly to \thusetup.
+\newcommand{\storyunivsetup}[1]{\thusetup{#1}}
+
+\long\def\story@thu@append@univsetup#1{%
+  \ifx\story@thu@univsetup\story@thu@empty
+    \long\def\story@thu@univsetup{#1}%
+  \else
+    \long\edef\story@thu@univsetup{%
+      \unexpanded\expandafter{\story@thu@univsetup},%
+      \unexpanded{#1}%
+    }%
+  \fi
+}
+
+\newcommand{\storyloadprofile}[1]{%
+  %% Reset captured fields.
+  \let\story@thu@title@en\story@thu@empty
+  \let\story@thu@title@zh\story@thu@empty
+  \let\story@thu@author@en\story@thu@empty
+  \let\story@thu@author@zh\story@thu@empty
+  \let\story@thu@university@en\story@thu@empty
+  \let\story@thu@university@zh\story@thu@empty
+  \let\story@thu@department@en\story@thu@empty
+  \let\story@thu@department@zh\story@thu@empty
+  \let\story@thu@submissionstatement@en\story@thu@empty
+  \let\story@thu@submissionstatement@zh\story@thu@empty
+  \let\story@thu@degree@en\story@thu@empty
+  \let\story@thu@degree@zh\story@thu@empty
+  \let\story@thu@advisor@en\story@thu@empty
+  \let\story@thu@advisor@zh\story@thu@empty
+  \let\story@thu@committee@en\story@thu@empty
+  \let\story@thu@committee@zh\story@thu@empty
+  \let\story@thu@graduationdate@en\story@thu@empty
+  \let\story@thu@graduationdate@zh\story@thu@empty
+  \let\story@thu@copyrightyear@en\story@thu@empty
+  \let\story@thu@copyrightyear@zh\story@thu@empty
+  \let\story@thu@date@iso\story@thu@empty
+  \let\story@thu@univsetup\story@thu@empty
+  %% Save native definitions.
+  \let\story@thu@saved@title\title
+  \let\story@thu@saved@author\author
+  \let\story@thu@saved@university\university
+  \let\story@thu@saved@department\department
+  \let\story@thu@saved@submissionstatement\submissionstatement
+  \let\story@thu@saved@degree\degree
+  \let\story@thu@saved@advisor\advisor
+  \let\story@thu@saved@committee\committee
+  \let\story@thu@saved@graduationdate\graduationdate
+  \let\story@thu@saved@copyrightyear\copyrightyear
+  \let\story@thu@saved@univsetup\storyunivsetup
+  %% Capture STORY's 1-arg profile macros and \storyunivsetup.
+  \renewcommand{\title}[1]{\story@thu@capture{title}{##1}}%
+  \renewcommand{\author}[1]{\story@thu@capture{author}{##1}}%
+  \renewcommand{\university}[1]{\story@thu@capture{university}{##1}}%
+  \renewcommand{\department}[1]{\story@thu@capture{department}{##1}}%
+  \renewcommand{\submissionstatement}[1]{\story@thu@capture{submissionstatement}{##1}}%
+  \renewcommand{\degree}[1]{\story@thu@capture{degree}{##1}}%
+  \renewcommand{\advisor}[1]{\story@thu@capture{advisor}{##1}}%
+  \renewcommand{\committee}[1]{\story@thu@capture{committee}{##1}}%
+  \renewcommand{\graduationdate}[1]{\story@thu@capture{graduationdate}{##1}}%
+  \renewcommand{\copyrightyear}[1]{\story@thu@capture{copyrightyear}{##1}}%
+  \renewcommand{\storyunivsetup}[1]{\story@thu@append@univsetup{##1}}%
+  %% Load profile.
+  \input{#1}%
+  %% Restore native definitions immediately.
+  \let\title\story@thu@saved@title
+  \let\author\story@thu@saved@author
+  \let\university\story@thu@saved@university
+  \let\department\story@thu@saved@department
+  \let\submissionstatement\story@thu@saved@submissionstatement
+  \let\degree\story@thu@saved@degree
+  \let\advisor\story@thu@saved@advisor
+  \let\committee\story@thu@saved@committee
+  \let\graduationdate\story@thu@saved@graduationdate
+  \let\copyrightyear\story@thu@saved@copyrightyear
+  \let\storyunivsetup\story@thu@saved@univsetup
+  %% Normalize \graduationdate if it carries a recognizable date.
+  \story@thu@parse@dates
+  %% Forward raw (unexpanded) token lists and \storyunivsetup to \thusetup.
+  \expanded{%
+    \noexpand\thusetup{%
+      \ifx\story@thu@title@zh\story@thu@empty\else
+        title = {\unexpanded\expandafter{\story@thu@title@zh}},%
+      \fi
+      \ifx\story@thu@title@en\story@thu@empty\else
+        title* = {\unexpanded\expandafter{\story@thu@title@en}},%
+      \fi
+      \ifx\story@thu@author@zh\story@thu@empty\else
+        author = {\unexpanded\expandafter{\story@thu@author@zh}},%
+      \fi
+      \ifx\story@thu@author@en\story@thu@empty\else
+        author* = {\unexpanded\expandafter{\story@thu@author@en}},%
+      \fi
+      \ifx\story@thu@department@zh\story@thu@empty\else
+        department = {\unexpanded\expandafter{\story@thu@department@zh}},%
+      \fi
+      \ifx\story@thu@degree@zh\story@thu@empty\else
+        degree-category = {\unexpanded\expandafter{\story@thu@degree@zh}},%
+      \fi
+      \ifx\story@thu@degree@en\story@thu@empty\else
+        degree-category* = {\unexpanded\expandafter{\story@thu@degree@en}},%
+      \fi
+      \ifx\story@thu@advisor@zh\story@thu@empty\else
+        supervisor = {\unexpanded\expandafter{\story@thu@advisor@zh}},%
+      \fi
+      \ifx\story@thu@advisor@en\story@thu@empty\else
+        supervisor* = {\unexpanded\expandafter{\story@thu@advisor@en}},%
+      \fi
+      \ifx\story@thu@date@iso\story@thu@empty\else
+        date = {\unexpanded\expandafter{\story@thu@date@iso}},%
+      \fi
+      \ifx\story@thu@univsetup\story@thu@empty\else
+        \unexpanded\expandafter{\story@thu@univsetup}%
+      \fi
+    }%
+  }%
+}
+
+\endinput

@@ -1,3 +1,8 @@
+> **Tsinghua University (`thu`) Template Branch**
+> Pre-adapted for Tsinghua University theses using TeX Live's built-in [`thuthesis`](https://github.com/tuna/thuthesis) (XeLaTeX, LPPL 1.3c; not vendored).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/language/font/bibliography switches, `degree/profile.tex` fields, and `execs/update.sh` compatibility.
+> Build with `bash execs/run.sh` and lint with `bash execs/scpts/lint.sh`.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>
