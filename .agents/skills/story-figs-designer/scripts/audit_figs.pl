@@ -800,7 +800,7 @@ sub consume_balanced_chars {
 sub extract_tex_commands {
     my ($text) = @_;
     my ($stream, $line_starts) = build_tex_stream($text);
-    my (@inputs, @graphics);
+    my (@inputs, @graphics, @logos);
     my $has_inline = ($stream =~ /\\begin\s*\{(?:tikzpicture|pgfpicture|picture)\}/) ? 1 : 0;
 
     my @ch = split //, $stream;
@@ -822,7 +822,7 @@ sub extract_tex_commands {
             $i++;
         }
         my $cmd = $name_start <= $i - 1 ? join('', @ch[$name_start .. $i - 1]) : '';
-        next unless $cmd eq 'input' || $cmd eq 'include' || $cmd eq 'includegraphics';
+        next unless $cmd eq 'input' || $cmd eq 'include' || $cmd eq 'includegraphics' || $cmd eq 'thesislogo';
         my $pos = $i;
         if ($pos < $n && $ch[$pos] eq '*') {
             $pos++;
@@ -847,12 +847,34 @@ sub extract_tex_commands {
         $target = trim($target);
         if ($cmd eq 'input' || $cmd eq 'include') {
             push @inputs, [ $lno, $target ];
+        } elsif ($cmd eq 'thesislogo') {
+            push @logos, [ $lno, $target ];
         } else {
             push @graphics, [ $lno, $target ];
         }
         $i = $end_pos;
     }
-    return (\@inputs, \@graphics, $has_inline);
+    return (\@inputs, \@graphics, $has_inline, \@logos);
+}
+
+sub graphic_target_stem {
+    my ($target) = @_;
+    my $t = $target // '';
+    $t =~ s{\A[./]+}{};
+    return '' if $t eq '';
+    if (index($t, "$CFG{srcs_dir}/") == 0) {
+        my $after = substr($t, length("$CFG{srcs_dir}/"));
+        my ($stem) = index($after, '/') >= 0 ? split(m{/}, $after, 2) : split(/\./, $after, 2);
+        return $stem // '';
+    }
+    if (index($t, $CFG{srcs_rel_prefix}) == 0) {
+        my $after = substr($t, length($CFG{srcs_rel_prefix}));
+        my ($stem) = index($after, '/') >= 0 ? split(m{/}, $after, 2) : split(/\./, $after, 2);
+        return $stem // '';
+    }
+    my $base = posix_name($t);
+    my ($stem) = split /\./, $base, 2;
+    return $stem // '';
 }
 
 # ==============================================================================
@@ -1628,6 +1650,54 @@ sub run_audit {
         }
     }
 
+    # Collect \thesislogo{...} graphic stems from entry points, degree/profile.tex,
+    # and manus/fronts/*.tex so cover logos stored under manus/figs/srcs/ are exempt
+    # from figure-outline [unplanned-graphic] and [orphan-graphic] findings.
+    my %logo_stems;
+    my @logo_sources;
+    my %logo_seen;
+    my $manus_dir = join_path($root, $CFG{manus_prefix});
+    for my $main_rel (@{ $CFG{main_tex_files} }) {
+        my $p = join_path($root, $main_rel);
+        if (path_exists_or_symlink($p) && !path_is_dir($p)) {
+            $logo_seen{$main_rel} = 1;
+            push @logo_sources, $p;
+        }
+    }
+    if (path_exists_or_symlink($manus_dir) && path_is_dir($manus_dir)) {
+        for my $name (list_dir_sorted($manus_dir)) {
+            next if substr($name, 0, 1) eq '.' || $name !~ /\.tex\z/;
+            my $rel = "$CFG{manus_prefix}/$name";
+            next if $logo_seen{$rel};
+            my $p = join_path($manus_dir, $name);
+            next if path_is_dir($p);
+            $logo_seen{$rel} = 1;
+            push @logo_sources, $p;
+        }
+    }
+    my $profile_tex = join_path($root, 'degree/profile.tex');
+    if (path_exists_or_symlink($profile_tex) && !path_is_dir($profile_tex)) {
+        push @logo_sources, $profile_tex;
+    }
+    my $fronts_dir_logo = join_path($root, $CFG{fronts_dir});
+    if (path_exists_or_symlink($fronts_dir_logo) && path_is_dir($fronts_dir_logo)) {
+        for my $name (list_dir_sorted($fronts_dir_logo)) {
+            next if substr($name, 0, 1) eq '.' || $name !~ /\.tex\z/;
+            my $p = join_path($fronts_dir_logo, $name);
+            next if path_is_dir($p);
+            push @logo_sources, $p;
+        }
+    }
+    for my $lp (@logo_sources) {
+        ensure_regular_file($lp, $root);
+        my $ltext = safe_read_text($lp, $root);
+        my (undef, undef, undef, $logos) = extract_tex_commands($ltext);
+        for my $lg (@$logos) {
+            my $lstem = graphic_target_stem($lg->[1]);
+            $logo_stems{$lstem} = 1 if $lstem ne '';
+        }
+    }
+
     # 6. Scan disk manus/figs/srcs/ (and multi-file subdirs) for orphan graphics & unaudited maps
     my @disk_graphics;
     my %disk_editables_by_stem;
@@ -1679,6 +1749,7 @@ sub run_audit {
 
             if (endswith_any($name, \@GRAPHIC_EXTS)) {
                 push @disk_graphics, $rel;
+                next if exists $logo_stems{$stem};
                 my $has_local_origin = $disk_editables_by_stem{$stem} ? 1 : 0;
                 my $has_mates_origin = ($mates_origin_stems{$stem} || $manifest_basenames{$name}) ? 1 : 0;
                 if (!$has_local_origin && !$has_mates_origin) {
@@ -1711,6 +1782,7 @@ sub run_audit {
 
             if (endswith_any($name, \@GRAPHIC_EXTS)) {
                 push @disk_graphics, $rel;
+                next if exists $logo_stems{$stem};
                 my $has_local_origin = $disk_editables_by_stem{$stem} ? 1 : 0;
                 my $has_mates_origin = ($mates_origin_stems{$stem} || $manifest_basenames{$name}) ? 1 : 0;
                 if (!$has_local_origin && !$has_mates_origin) {
@@ -1790,27 +1862,7 @@ sub run_audit {
 
         for my $gr (@$graphics) {
             my ($lno, $target) = @$gr;
-            my $t = $target;
-            $t =~ s{\A[./]+}{};
-            my $stem;
-            if (index($t, "$CFG{srcs_dir}/") == 0) {
-                my $after = substr($t, length("$CFG{srcs_dir}/"));
-                if (index($after, '/') >= 0) {
-                    ($stem) = split m{/}, $after, 2;
-                } else {
-                    ($stem) = split /\./, $after, 2;
-                }
-            } elsif (index($t, $CFG{srcs_rel_prefix}) == 0) {
-                my $after = substr($t, length($CFG{srcs_rel_prefix}));
-                if (index($after, '/') >= 0) {
-                    ($stem) = split m{/}, $after, 2;
-                } else {
-                    ($stem) = split /\./, $after, 2;
-                }
-            } else {
-                my $base = posix_name($t);
-                ($stem) = split /\./, $base, 2;
-            }
+            my $stem = graphic_target_stem($target);
             if (!exists $planned_stems{$stem}) {
                 push @findings,
                     "[unplanned-includegraphics] $rel:$lno: \\includegraphics{$target} has no row in $CFG{outline_path}";
