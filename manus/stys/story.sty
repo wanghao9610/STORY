@@ -19,7 +19,7 @@
 \@ifpackageloaded{xcolor}{}{\RequirePackage{xcolor}}
 \@ifpackageloaded{graphicx}{}{\RequirePackage{graphicx}}
 \@ifpackageloaded{amsmath}{}{\RequirePackage{amsmath}}
-\@ifpackageloaded{amssymb}{}{\RequirePackage{amssymb}}
+\@ifpackageloaded{amssymb}{}{\@ifpackageloaded{unicode-math}{}{\RequirePackage{amssymb}}}
 \@ifpackageloaded{mathtools}{}{\RequirePackage{mathtools}}
 \RequirePackage{xspace}
 \@ifpackageloaded{booktabs}{}{\RequirePackage{booktabs}}

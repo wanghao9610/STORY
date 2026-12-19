@@ -1,0 +1,64 @@
+%% manus/stys/story-xjtu-pre.sty — Pre-class font compatibility hooks for
+%% verbatim XJTU-thesis.cls (LPPL-1.3c+).
+%%
+%% Load right before \documentclass[...]{XJTU-thesis} via
+%% \RequirePackage{stys/story-xjtu-pre}.
+%%
+%% Why this exists: without -shell-escape, ifplatform's \ifmacosx is false, so
+%% XJTU-thesis.cls falls into its Linux/Fandol branch and requests FandolSong,
+%% FandolHei, XITS, and XITS Math by family name. On macOS (and minimal Linux
+%% TeX Live setups without fontconfig indexing texmf-dist/fonts/opentype/),
+%% those names fail unless mapped to TeX Live's bundled OpenType .otf files.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-xjtu-pre}[2026/12/19 v1.0 Pre-class font hooks for XJTU-thesis]
+
+\AddToHook{package/fontspec/after}{%
+  \IfFontExistsTF{FandolSong-Regular.otf}{%
+    \defaultfontfeatures[FandolSong]{%
+      Extension = .otf,
+      UprightFont = FandolSong-Regular,
+      BoldFont = FandolSong-Bold
+    }%
+  }{}%
+  \IfFontExistsTF{FandolHei-Regular.otf}{%
+    \defaultfontfeatures[FandolHei]{%
+      Extension = .otf,
+      UprightFont = FandolHei-Regular,
+      BoldFont = FandolHei-Bold
+    }%
+  }{}%
+  \IfFontExistsTF{FandolKai-Regular.otf}{%
+    \defaultfontfeatures[FandolKai]{%
+      Extension = .otf,
+      UprightFont = FandolKai-Regular
+    }%
+  }{}%
+  \IfFontExistsTF{XITS-Regular.otf}{%
+    \defaultfontfeatures[XITS]{%
+      Extension = .otf,
+      UprightFont = XITS-Regular,
+      BoldFont = XITS-Bold,
+      ItalicFont = XITS-Italic,
+      BoldItalicFont = XITS-BoldItalic
+    }%
+  }{}%
+}
+
+\AddToHook{package/unicode-math/after}{%
+  \NewCommandCopy{\storyxjtu@orig@setmathfont}{\setmathfont}%
+  \RenewDocumentCommand{\setmathfont}{O{} m O{}}{%
+    \def\storyxjtu@tmp@mf{#2}%
+    \def\storyxjtu@tmp@xitsmath{XITS Math}%
+    \ifx\storyxjtu@tmp@mf\storyxjtu@tmp@xitsmath
+      \IfFontExistsTF{XITS Math}{%
+        \storyxjtu@orig@setmathfont[#1]{#2}[#3]%
+      }{%
+        \storyxjtu@orig@setmathfont[#1]{XITSMath-Regular.otf}[#3]%
+      }%
+    \else
+      \storyxjtu@orig@setmathfont[#1]{#2}[#3]%
+    \fi
+  }%
+}
+
+\endinput

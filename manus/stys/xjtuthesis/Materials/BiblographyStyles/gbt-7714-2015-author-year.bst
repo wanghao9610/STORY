@@ -1,121 +1,97 @@
-%% File: `story.bst', the generic bibliography style STORY ships.
 %%
-%% A derived work of `plainnat.bst' (Patrick W Daly, 1993-2007), redistributed
-%% under the LaTeX Project Public License, which is what permits the derivation
-%% provided the file is renamed and the changes recorded. Two changes, both of
-%% them marked below and nowhere else in the file:
+%% This is file `gbt-7714-2015-author-year.bst',
+%% generated with the docstrip utility.
 %%
-%%   1. `format.doi', `format.isbn' and `format.issn' return the empty string,
-%%      and `format.url' returns the empty string on standard published entry
-%%      types, keeping the generic thesis bibliography compact while keeping the
-%%      fields legal in manus/bibs/reference.bib for story-refs-curator
-%%      verification. In `@misc' (and fallback types routed through
-%%      `default.type', such as `@online' or `@software'), `format.misc.url'
-%%      retains `URL \url{...}' whenever `eprint' is empty so web, software, and
-%%      dataset references keep their locator.
+%% The original source files were:
 %%
-%%   2. `eprint', `archiveprefix' and `primaryclass' are added to ENTRY and
-%%      rendered by `format.eprint' in `misc', `unpublished', and `article'.
-%%      Leading `<prefix>:' (such as `arXiv:') is deduplicated, and non-arXiv
-%%      `archiveprefix' values format as `<archiveprefix>:<id>' without forcing
-%%      `preprint'.
-%%
-%% Numbering is plainnat's: entries sorted by author, cited as [3] through the
-%% `numbers' option manus/stys/story.cls passes to natbib. An official
-%% institution style replaces this file when the confirmed deposit format
-%% requires it.
-%%
-%% File: `plainnat.bst'
-%% A modification of `plain.bst' for use with natbib package 
-%%
-%% Copyright 1993-2007 Patrick W Daly
-%% Max-Planck-Institut f\"ur Sonnensystemforschung
-%% Max-Planck-Str. 2
-%% D-37191 Katlenburg-Lindau
-%% Germany
-%% E-mail: daly@mps.mpg.de
-%%
-%% This program can be redistributed and/or modified under the terms
-%% of the LaTeX Project Public License Distributed from CTAN
-%% archives in directory macros/latex/base/lppl.txt; either
-%% version 1 of the License, or any later version.
-%%
- % Version and source file information:
- % \ProvidesFile{natbst.mbs}[2007/11/26 1.93 (PWD)]
- %
- % BibTeX `plainnat' family
- %   version 0.99b for BibTeX versions 0.99a or later,
- %   for LaTeX versions 2.09 and 2e.
- %
- % For use with the `natbib.sty' package; emulates the corresponding
- %   member of the `plain' family, but with author-year citations.
- %
- % With version 6.0 of `natbib.sty', it may also be used for numerical
- %   citations, while retaining the commands \citeauthor, \citefullauthor,
- %   and \citeyear to print the corresponding information.
- %
- % For version 7.0 of `natbib.sty', the KEY field replaces missing
- %   authors/editors, and the date is left blank in \bibitem.
- %
- % Includes field EID for the sequence/citation number of electronic journals
- %  which is used instead of page numbers.
- %
- % Includes fields ISBN and ISSN.
- %
- % Includes field URL for Internet addresses.
- %
- % Includes field DOI for Digital Object Idenfifiers.
- %
- % Works best with the url.sty package of Donald Arseneau.
- %
- % Works with identical authors and year are further sorted by
- %   citation key, to preserve any natural sequence.
- %
+%% gbt-7714-2015.dtx  (with options: `authoryear')
+%% 
+%% Copyright (C) 2016-2016 by Zeping Lee <zepinglee AT gmail.com>
+%% 
+%% This file may be distributed and/or modified under the
+%% conditions of the LaTeX Project Public License, either
+%% version 1.2 of this license or (at your option) any later
+%% version. The latest version of this license is in:
+%% 
+%%     http://www.latex-project.org/lppl.txt
+%% 
+%% and version 1.2 or later is part of all distributions of
+%% LaTeX version 1999/12/01 or later.
+%% 
+%% This BibTeX style file is derived from `plainnat.bst' by Patrick W Daly,
+%% which was designed for use with the `natbib.sty' package.
+%% 
 ENTRY
   { address
-    archiveprefix
     author
     booktitle
     chapter
+    citedate
     doi
-    eprint
     eid
     edition
     editor
+    editdate
     howpublished
     institution
     isbn
     issn
     journal
     key
+    language
+    mark
+    media
     month
     note
     number
     organization
     pages
-    primaryclass
+    pinyin
     publisher
     school
     series
     title
+    translator
     type
     url
     volume
     year
   }
-  {}
+  { lang }
   { label extra.label sort.label short.list }
 
 INTEGERS { output.state before.all mid.sentence after.sentence after.block }
+INTEGERS { lang.zh lang.ja lang.en lang.ru lang.default }
 
 FUNCTION {init.state.consts}
 { #0 'before.all :=
   #1 'mid.sentence :=
   #2 'after.sentence :=
   #3 'after.block :=
+  #4 'lang.zh :=
+  #5 'lang.ja :=
+  #1 'lang.en :=
+  #3 'lang.ru :=
+  #0 'lang.default :=
 }
 
 STRINGS { s t }
+
+FUNCTION {debug}
+{ 's :=
+  duplicate$
+  "DEBUG: " s * " -> `" *
+  swap$ * "'" *
+  top$
+}
+
+FUNCTION {debug.int}
+{ 's :=
+  duplicate$ int.to.str$
+  "DEBUG: " s * " == " *
+  swap$ *
+  top$
+}
 
 FUNCTION {output.nonnull}
 { 's :=
@@ -143,6 +119,44 @@ FUNCTION {output}
     'pop$
     'output.nonnull
   if$
+}
+
+FUNCTION {output.after}
+{ 't :=
+  duplicate$ empty$
+    'pop$
+    { 's :=
+      output.state mid.sentence =
+        { t * write$ }
+        { output.state after.block =
+            { t * write$
+              newline$
+              "\newblock " write$
+            }
+            { output.state before.all =
+                'write$
+                { t * write$ }
+              if$
+            }
+          if$
+          mid.sentence 'output.state :=
+        }
+      if$
+      s
+    }
+  if$
+}
+
+FUNCTION {punct.colon}
+{ ": "
+}
+
+FUNCTION {punct.slash}
+{ "//"
+}
+
+FUNCTION {punct.space}
+{ " "
 }
 
 FUNCTION {output.check}
@@ -241,6 +255,24 @@ FUNCTION {emphasize}
   if$
 }
 
+FUNCTION {is.in.chinese}
+{ lang lang.zh =
+}
+
+FUNCTION {format.et.al}
+{ is.in.chinese
+    { "等"}
+    { "et~al." }
+  if$
+}
+
+FUNCTION {format.anonymous}
+{ is.in.chinese
+    { "佚名"}
+    { "Anon, " year * }
+  if$
+}
+
 INTEGERS { nameptr namesleft numnames }
 
 FUNCTION {format.names}
@@ -248,20 +280,20 @@ FUNCTION {format.names}
   #1 'nameptr :=
   s num.names$ 'numnames :=
   numnames 'namesleft :=
-    { namesleft #0 > }
-    { s nameptr "{ff~}{vv~}{ll}{, jj}" format.name$ 't :=
+    { namesleft #0 > nameptr #4 < and }
+    { s nameptr "{vv~}{ll}{ f{ }}{ jj}" format.name$ 't :=
       nameptr #1 >
         { namesleft #1 >
             { ", " * t * }
-            { numnames #2 >
-                { "," * }
-                'skip$
-              if$
-              t "others" =
-                { " et~al." * }
-                { " and " * t * }
+            { t "others" =
+                { ", " * format.et.al * }
+                { ", " * t * }
               if$
             }
+          if$
+          nameptr #3 = namesleft #1 > and
+            { ", " * format.et.al * }
+            'skip$
           if$
         }
         't
@@ -281,7 +313,7 @@ FUNCTION {format.key}
 
 FUNCTION {format.authors}
 { author empty$
-    { "" }
+    { format.anonymous }
     { author format.names }
   if$
 }
@@ -290,97 +322,47 @@ FUNCTION {format.editors}
 { editor empty$
     { "" }
     { editor format.names
-      editor num.names$ #1 >
-        { ", editors" * }
-        { ", editor" * }
+    }
+  if$
+}
+
+FUNCTION {format.translators}
+{ translator empty$
+    { "" }
+    { translator format.names
+      is.in.chinese
+        { ",译" * }
+        'skip$
       if$
     }
   if$
 }
 
 FUNCTION {format.isbn}
-{ %% STORY change 1: not typeset. The field is still read, so that
-  %% an entry carrying it stays legal.
-  isbn empty$
+{ isbn empty$
     { "" }
-    { "" }
+    { new.block "ISBN " isbn * }
   if$
 }
 
 FUNCTION {format.issn}
-{ %% STORY change 1: not typeset. The field is still read, so that
-  %% an entry carrying it stays legal.
-  issn empty$
+{ issn empty$
     { "" }
-    { "" }
+    { new.block "ISSN " issn * }
   if$
 }
 
 FUNCTION {format.url}
-{ %% STORY change 1: suppressed on published entries; `@misc' entries without
-  %% `eprint' use `format.misc.url' below. The field is still read, so that
-  %% an entry carrying it stays legal.
-  url empty$
+{ url empty$
     { "" }
-    { "" }
-  if$
-}
-
-FUNCTION {format.misc.url}
-{ %% STORY change 1: retain the URL locator on `@misc' (and `default.type'
-  %% fallbacks such as `@online' or `@software') when no `eprint' is present.
-  eprint empty$
-    { url empty$
-        { "" }
-        { new.block "URL \url{" url * "}" * }
-      if$
-    }
-    { "" }
+    { new.block "\url{" url * "}" * }
   if$
 }
 
 FUNCTION {format.doi}
-{ %% STORY change 1: not typeset. The field is still read, so that
-  %% an entry carrying it stays legal.
-  doi empty$
+{ doi empty$
     { "" }
-    { "" }
-  if$
-}
-
-INTEGERS { eprint.prefix.len }
-
-%% STORY change 2: render `eprint' (with optional `archiveprefix' and
-%% `primaryclass') in `misc', `unpublished', and `article'. Avoids duplicating
-%% an existing `<prefix>:' (such as `arXiv:') and formats non-arXiv archives
-%% cleanly as `<archiveprefix>:<id>' without forcing `preprint'.
-FUNCTION {format.eprint}
-{ eprint empty$
-    { "" }
-    { new.block
-      archiveprefix empty$
-        { "arXiv" 's := }
-        { archiveprefix 's := }
-      if$
-      s "l" change.case$ ":" * 't :=
-      t text.length$ 'eprint.prefix.len :=
-      eprint #1 eprint.prefix.len substring$ "l" change.case$ t =
-        { eprint eprint.prefix.len #1 + global.max$ substring$ }
-        { eprint }
-      if$
-      s "l" change.case$ "arxiv" =
-        { type$ "article" =
-            { "arXiv:" swap$ * }
-            { "arXiv preprint arXiv:" swap$ * }
-          if$
-        }
-        { s ":" * swap$ * }
-      if$
-      primaryclass empty$
-        'skip$
-        { " [" * primaryclass * "]" * }
-      if$
-    }
+    { new.block "\doi{" doi * "}" * }
   if$
 }
 
@@ -389,6 +371,23 @@ FUNCTION {format.title}
     { "" }
     { title "t" change.case$ }
   if$
+}
+
+FUNCTION {format.mark}
+{ mark empty$
+    'skip$
+    { pop$ mark }
+  if$
+  "[" swap$ *
+  media empty$
+    { url empty$
+        'skip$
+        { "/OL" * }
+      if$
+    }
+    { "/" * media * }
+  if$
+  "]" *
 }
 
 FUNCTION {format.full.names}
@@ -477,6 +476,7 @@ FUNCTION {output.bibitem}
   before.all 'output.state :=
 }
 
+
 FUNCTION {n.dashify}
 { 't :=
   ""
@@ -517,6 +517,20 @@ FUNCTION {format.date}
   extra.label *
 }
 
+FUNCTION {format.editdate}
+{ editdate empty$
+    { "" }
+    { "(" citedate * ")" * }
+  if$
+}
+
+FUNCTION {format.citedate}
+{ citedate empty$
+    { "" }
+    { "[" citedate * "]" * }
+  if$
+}
+
 FUNCTION {format.btitle}
 { title emphasize
 }
@@ -536,15 +550,66 @@ FUNCTION {either.or.check}
   if$
 }
 
+FUNCTION {is.digit}
+{ duplicate$ empty$
+    { pop$ #0 }
+    { chr.to.int$
+      duplicate$ "0" chr.to.int$ <
+      { pop$ #0 }
+      { "9" chr.to.int$ >
+          { #0 }
+          { #1 }
+        if$
+      }
+    if$
+    }
+  if$
+}
+
+INTEGERS { charptr stringlength }
+
+FUNCTION {is.number}
+{ 's :=
+  s empty$
+    { #0 }
+    { s text.length$ 'charptr :=
+        { charptr #0 >
+          s charptr #1 substring$ is.digit
+          and
+        }
+        { charptr #1 - 'charptr := }
+      while$
+      charptr not
+    }
+  if$
+}
+
 FUNCTION {format.bvolume}
 { volume empty$
     { "" }
-    { "volume" volume tie.or.space.connect
-      series empty$
-        'skip$
-        { " of " * series emphasize * }
+    { volume is.number
+        { is.in.chinese
+            { "第" volume * "卷" * }
+            { "volume" volume tie.or.space.connect }
+          if$
+        }
+        { volume }
       if$
-      "volume and number" number either.or.check
+    }
+  if$
+}
+
+FUNCTION {format.number}
+{ number empty$
+    { "" }
+    { number is.number
+        { is.in.chinese
+            { "第" volume * "册" * }
+            { "number" number tie.or.space.connect }
+          if$
+        }
+        { number }
+      if$
     }
   if$
 }
@@ -569,14 +634,99 @@ FUNCTION {format.number.series}
   if$
 }
 
+FUNCTION {format.series.volume.title}
+{ series empty$
+    { title
+      volume empty$
+        'skip$
+        { ": " * format.bvolume * }
+      if$
+    }
+    { series
+      volume empty$
+        { number empty$
+          'skip$
+          { ": " * format.number * }
+        if$ }
+        { volume empty$
+          'skip$
+          { ": " * format.bvolume * }
+        if$
+        }
+      if$
+      "\hspace{1em}" * title *
+    }
+  if$
+}
+
+FUNCTION {num.to.ordinal}
+{ duplicate$ text.length$ 'charptr :=
+  duplicate$ charptr #1 substring$ 's :=
+  s "1" =
+    { "st" * }
+    { s "2" =
+        { "nd" * }
+        { s "3" =
+            { "rd" * }
+            { "th" * }
+          if$
+        }
+      if$
+    }
+  if$
+}
+
 FUNCTION {format.edition}
 { edition empty$
     { "" }
-    { output.state mid.sentence =
-        { edition "l" change.case$ " edition" * }
-        { edition "t" change.case$ " edition" * }
+    { edition is.number
+        { is.in.chinese
+            { edition "版" * }
+            { edition num.to.ordinal " ed." * }
+          if$
+        }
+        { edition "t" change.case$
+          edition "Revised" =
+            { "Rev. ed." }
+            { edition "Revised edition" =
+                { "Rev. ed." }
+                'skip$
+              if$
+            }
+          if$
+         }
       if$
     }
+  if$
+}
+
+FUNCTION {format.address}
+{ address empty$
+    { url empty$
+        { is.in.chinese
+            { "[出版地不详]" }
+            { "[S.l.]" }
+          if$
+        }
+        { "" }
+      if$
+    }
+    { address }
+  if$
+}
+
+FUNCTION {format.publisher}
+{ publisher empty$
+    { url empty$
+        { is.in.chinese
+            { "[出版者不详]" }
+            { "[s.n.]" }
+          if$
+        }
+        { "" }
+      if$
+    }
+    { publisher }
   if$
 }
 
@@ -605,11 +755,7 @@ FUNCTION {multi.page.check}
 FUNCTION {format.pages}
 { pages empty$
     { "" }
-    { pages multi.page.check
-        { "pages" pages n.dashify tie.or.space.connect }
-        { "page" pages tie.or.space.connect }
-      if$
-    }
+    { pages }
   if$
 }
 
@@ -784,34 +930,63 @@ FUNCTION {format.incoll.inproc.crossref}
   " \citet{" * crossref * "}" *
 }
 
+FUNCTION {archive}
+{ output.bibitem
+  format.authors output
+  author format.key output
+  new.block
+  format.series.volume.title "title" output.check
+  "A" format.mark "" output.after
+  new.block
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
+  fin.entry
+}
+
 FUNCTION {article}
 { output.bibitem
   format.authors "author" output.check
   author format.key output
   new.block
   format.title "title" output.check
-  new.block
-  crossref missing$
-    { journal emphasize "journal" output.check
-      eid empty$
-        { format.vol.num.pages output }
-        { format.vol.num.eid output }
-      if$
+  journal empty$
+    { "M" format.mark "" output.after
+      new.block
+      format.translators output
+      new.block
+      format.editors punct.slash output.after
+      new.block
+      booktitle "booktitle" output.check
+      new.block
+      format.bvolume punct.colon output.after
+      new.block
+      format.edition output
+      new.block
+      format.address output
+      format.publisher punct.colon output.after
       format.date "year" output.check
+      format.pages punct.colon output.after
     }
-    { format.article.crossref output.nonnull
-      eid empty$
-        { format.pages output }
-        { format.eid output }
-      if$
+    { "J" format.mark "" output.after
+      new.block
+      journal "journal" output.check
+      new.block
+      format.date "year" output.check
+      format.vol.num.pages output
     }
   if$
-  format.issn output
-  format.doi output
-  format.eprint output
+  format.citedate "" output.after
   format.url output
-  new.block
-  note output
+  format.doi output
   fin.entry
 }
 
@@ -829,48 +1004,24 @@ FUNCTION {book}
     }
   if$
   new.block
-  format.btitle "title" output.check
-  crossref missing$
-    { format.bvolume output
-      new.block
-      format.number.series output
-      new.sentence
-      publisher "publisher" output.check
-      address output
-    }
-    { new.block
-      format.book.crossref output.nonnull
-    }
-  if$
+  format.series.volume.title "title" output.check
+  "M" format.mark "" output.after
+  new.block
+  format.translators output
+  new.block
   format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
   format.date "year" output.check
-  format.isbn output
-  format.doi output
+  format.pages punct.colon output.after
+  format.citedate "" output.after
   format.url output
-  new.block
-  note output
+  format.doi output
   fin.entry
 }
 
-FUNCTION {booklet}
-{ output.bibitem
-  format.authors output
-  author format.key output
-  new.block
-  format.title "title" output.check
-  howpublished address new.block.checkb
-  howpublished output
-  address output
-  format.date output
-  format.isbn output
-  format.doi output
-  format.url output
-  new.block
-  note output
-  fin.entry
-}
-
-FUNCTION {inbook}
+FUNCTION {collection}
 { output.bibitem
   author empty$
     { format.editors "author and editor" output.check
@@ -884,60 +1035,65 @@ FUNCTION {inbook}
     }
   if$
   new.block
-  format.btitle "title" output.check
-  crossref missing$
-    { format.bvolume output
-      format.chapter.pages "chapter and pages" output.check
-      new.block
-      format.number.series output
-      new.sentence
-      publisher "publisher" output.check
-      address output
-    }
-    { format.chapter.pages "chapter and pages" output.check
-      new.block
-      format.book.crossref output.nonnull
-    }
-  if$
-  format.edition output
-  format.date "year" output.check
-  format.isbn output
-  format.doi output
-  format.url output
+  format.series.volume.title "title" output.check
+  "G" format.mark "" output.after
   new.block
-  note output
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
   fin.entry
 }
 
-FUNCTION {incollection}
+FUNCTION {database}
 { output.bibitem
-  format.authors "author" output.check
+  format.authors output
   author format.key output
   new.block
-  format.title "title" output.check
+  format.series.volume.title "title" output.check
+  "DB" format.mark "" output.after
   new.block
-  crossref missing$
-    { format.in.ed.booktitle "booktitle" output.check
-      format.bvolume output
-      format.number.series output
-      format.chapter.pages output
-      new.sentence
-      publisher "publisher" output.check
-      address output
-      format.edition output
-      format.date "year" output.check
-    }
-    { format.incoll.inproc.crossref output.nonnull
-      format.chapter.pages output
-    }
-  if$
-  format.isbn output
-  format.doi output
+  format.date "year" output.check
+  format.editdate "" output.after
+  format.citedate "" output.after
   format.url output
-  new.block
-  note output
+  format.doi output
   fin.entry
 }
+
+FUNCTION {dataset}
+{ output.bibitem
+  format.authors output
+  author format.key output
+  new.block
+  format.series.volume.title "title" output.check
+  "DS" format.mark "" output.after
+  new.block
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.editdate "" output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
+  fin.entry
+}
+
+FUNCTION {inbook} { book }
+
+FUNCTION {incollection} { book }
 
 FUNCTION {inproceedings}
 { output.bibitem
@@ -945,35 +1101,31 @@ FUNCTION {inproceedings}
   author format.key output
   new.block
   format.title "title" output.check
+  "C" format.mark "" output.after
   new.block
-  crossref missing$
-    { format.in.ed.booktitle "booktitle" output.check
-      format.bvolume output
-      format.number.series output
-      format.pages output
-      address empty$
-        { organization publisher new.sentence.checkb
-          organization output
-          publisher output
-          format.date "year" output.check
-        }
-        { address output.nonnull
-          format.date "year" output.check
-          new.sentence
-          organization output
-          publisher output
-        }
-      if$
-    }
-    { format.incoll.inproc.crossref output.nonnull
-      format.pages output
-    }
-  if$
-  format.isbn output
-  format.doi output
+  format.translators output
+  new.block
+  editor empty$
+    { organization }
+    { format.editors }
+  if$ punct.slash output.after
+  new.block
+  booktitle "booktitle" output.check
+  new.block
+  format.bvolume punct.colon output.after
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  publisher empty$
+    { organization }
+    { format.publisher }
+  if$ punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
   format.url output
-  new.block
-  note output
+  format.doi output
   fin.entry
 }
 
@@ -984,10 +1136,10 @@ FUNCTION {manual}
   format.authors output
   author format.key output
   new.block
-  format.btitle "title" output.check
+  format.series.volume.title "title" output.check
   organization address new.block.checkb
   organization output
-  address output
+  format.address output
   format.edition output
   format.date output
   format.url output
@@ -996,20 +1148,50 @@ FUNCTION {manual}
   fin.entry
 }
 
-FUNCTION {mastersthesis}
+FUNCTION {map}
 { output.bibitem
-  format.authors "author" output.check
+  format.authors output
   author format.key output
   new.block
-  format.title "title" output.check
+  format.series.volume.title "title" output.check
+  "CM" format.mark "" output.after
   new.block
-  "Master's thesis" format.thesis.type output.nonnull
-  school "school" output.check
-  address output
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
   format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
   format.url output
+  format.doi output
+  fin.entry
+}
+
+FUNCTION {mastersthesis}
+{ output.bibitem
+  format.authors output
+  author format.key output
   new.block
-  note output
+  format.series.volume.title "title" output.check
+  "D" format.mark "" output.after
+  new.block
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  school empty$
+    { format.publisher }
+    { school }
+  if$ punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
   fin.entry
 }
 
@@ -1017,72 +1199,148 @@ FUNCTION {misc}
 { output.bibitem
   format.authors output
   author format.key output
-  title howpublished new.block.checkb
-  format.title output
-  format.eprint output
-  howpublished new.block.checka
-  howpublished output
-  format.date output
-  format.issn output
-  format.misc.url output
   new.block
-  note output
+  format.series.volume.title "title" output.check
+  "M" format.mark "" output.after
+  new.block
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
   fin.entry
-  empty.misc.check
 }
 
-FUNCTION {phdthesis}
+FUNCTION {newspaper}
 { output.bibitem
   format.authors "author" output.check
   author format.key output
   new.block
-  format.btitle "title" output.check
+  format.title "title" output.check
+  "N" format.mark "" output.after
   new.block
-  "PhD thesis" format.thesis.type output.nonnull
-  school "school" output.check
-  address output
+  journal "journal" output.check
+  new.block
   format.date "year" output.check
+  format.vol.num.pages output
+  format.citedate "" output.after
   format.url output
-  new.block
-  note output
+  format.doi output
   fin.entry
 }
+
+FUNCTION {patent}
+{ output.bibitem
+  format.authors output
+  author format.key output
+  new.block
+  format.title "title" output.check
+  "P" format.mark "" output.after
+  new.block
+  format.date "year" output.check
+  format.citedate "" output.after
+  format.url output
+  format.doi output
+  fin.entry
+}
+
+FUNCTION {phdthesis} { mastersthesis }
 
 FUNCTION {proceedings}
 { output.bibitem
   format.editors output
   editor format.key output
   new.block
-  format.btitle "title" output.check
-  format.bvolume output
-  format.number.series output
-  address output
-  format.date "year" output.check
-  new.sentence
-  organization output
-  publisher output
-  format.isbn output
-  format.doi output
-  format.url output
+  format.series.volume.title "title" output.check
+  "C" format.mark "" output.after
   new.block
-  note output
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  publisher empty$
+    { organization }
+    { format.publisher }
+  if$ punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
+  fin.entry
+}
+
+FUNCTION {program}
+{ output.bibitem
+  format.authors output
+  author format.key output
+  new.block
+  format.series.volume.title "title" output.check
+  "CP" format.mark "" output.after
+  new.block
+  format.date "year" output.check
+  format.editdate "" output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
+  fin.entry
+}
+
+FUNCTION {standard}
+{ output.bibitem
+  format.authors output
+  author format.key output
+  new.block
+  format.series.volume.title "title" output.check
+  "S" format.mark "" output.after
+  new.block
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
+  format.date "year" output.check
+  format.pages punct.colon output.after
+  format.citedate "" output.after
+  format.url output
+  format.doi output
   fin.entry
 }
 
 FUNCTION {techreport}
 { output.bibitem
-  format.authors "author" output.check
-  author format.key output
+  author empty$
+    { institution output
+      institution format.key output
+    }
+    { format.authors output
+      author format.key output
+    }
+  if$
   new.block
-  format.title "title" output.check
+  format.series.volume.title "title" output.check
+  "R" format.mark "" output.after
   new.block
-  format.tr.number output.nonnull
-  institution "institution" output.check
-  address output
+  format.translators output
+  new.block
+  format.edition output
+  new.sentence
+  format.address output
+  format.publisher punct.colon output.after
   format.date "year" output.check
+  format.pages punct.colon output.after
+  format.editdate "" output.after
+  format.citedate "" output.after
   format.url output
-  new.block
-  note output
+  format.doi output
   fin.entry
 }
 
@@ -1095,13 +1353,11 @@ FUNCTION {unpublished}
   new.block
   note "note" output.check
   format.date output
-  format.eprint output
   format.url output
   fin.entry
 }
 
 FUNCTION {default.type} { misc }
-
 
 MACRO {jan} {"January"}
 
@@ -1126,8 +1382,6 @@ MACRO {oct} {"October"}
 MACRO {nov} {"November"}
 
 MACRO {dec} {"December"}
-
-
 
 MACRO {acmcs} {"ACM Computing Surveys"}
 
@@ -1170,8 +1424,68 @@ MACRO {toplas} {"ACM Transactions on Programming Languages and Systems"}
 
 MACRO {tcs} {"Theoretical Computer Science"}
 
-
 READ
+
+EXECUTE {init.state.consts}
+
+INTEGERS { ascii }
+
+FUNCTION {char.lang}
+{ chr.to.int$ 'ascii :=
+  ascii #31 > ascii #128 < and
+    { lang.en }
+    { ascii #227 > ascii #234 < and
+        { lang.zh }
+        { ascii #227 =
+            { lang.ja }
+            { lang.default }
+          if$
+        }
+      if$
+    }
+  if$
+}
+
+FUNCTION {set.language}
+{ language empty$
+    { lang.default 'lang :=
+      author field.or.null title field.or.null * 's :=
+      s empty$
+        'skip$
+        { #1 'charptr :=
+          s text.length$ #1 + 'stringlength :=
+            { charptr stringlength < }
+            { s charptr #1 substring$ char.lang
+              duplicate$ #3 >
+                { charptr #2 + 'charptr := }
+                'skip$
+              if$
+              duplicate$ lang >
+                { 'lang := }
+                'pop$
+              if$
+              charptr #1 + 'charptr :=
+            }
+          while$
+        }
+      if$
+    }
+    { language "en" =
+        { lang.en }
+        { language "zh" =
+            { lang.zh }
+            { language "ja" =
+                { lang.ja }
+                { lang.default }
+              if$
+            }
+          if$
+        }
+      if$
+      'lang :=
+    }
+  if$
+}
 
 FUNCTION {sortify}
 { purify$
@@ -1192,18 +1506,9 @@ FUNCTION {chop.word}
 FUNCTION {format.lab.names}
 { 's :=
   s #1 "{vv~}{ll}" format.name$
-  s num.names$ duplicate$
-  #2 >
-    { pop$ " et~al." * }
-    { #2 <
-        'skip$
-        { s #2 "{ff }{vv }{ll}{ jj}" format.name$ "others" =
-            { " et~al." * }
-            { " and " * s #2 "{vv~}{ll}" format.name$ * }
-          if$
-        }
-      if$
-    }
+  s num.names$ #1 >
+    { ", " * format.et.al * }
+    'skip$
   if$
 }
 
@@ -1295,10 +1600,34 @@ FUNCTION {calc.label}
   'label :=
 }
 
+FUNCTION {sort.language.label}
+{ lang lang.zh =
+    { "a   "
+      pinyin empty$
+        'skip$
+        { pinyin * "   " * }
+      if$
+    }
+    { lang lang.ja =
+        { "b   " }
+        { lang lang.en =
+            { "c   " }
+            { lang lang.ru =
+                { "d   " }
+                { "e   " }
+              if$
+            }
+          if$
+        }
+      if$
+    }
+  if$
+}
+
 FUNCTION {sort.format.names}
 { 's :=
   #1 'nameptr :=
-  ""
+  sort.language.label
   s num.names$ 'numnames :=
   numnames 'namesleft :=
     { namesleft #0 > }
@@ -1339,9 +1668,7 @@ FUNCTION {sort.format.title}
 FUNCTION {author.sort}
 { author empty$
     { key empty$
-        { "to sort, need author or key in " cite$ * warning$
-          ""
-        }
+        { format.anonymous }
         { key sortify }
       if$
     }
@@ -1400,9 +1727,9 @@ FUNCTION {editor.organization.sort}
   if$
 }
 
-
 FUNCTION {presort}
-{ calc.label
+{ set.language
+  calc.label
   label sortify
   "    "
   *
@@ -1507,15 +1834,13 @@ FUNCTION {begin.bib}
   write$ newline$
   "\expandafter\ifx\csname urlstyle\endcsname\relax"
   write$ newline$
-  "  \providecommand{\doi}[1]{doi: #1}\else"
+  "  \providecommand{\doi}[1]{DOI: #1}\else"
   write$ newline$
-  "  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi"
+  "  \providecommand{\doi}{DOI: \begingroup \urlstyle{rm}\Url}\fi"
   write$ newline$
 }
 
 EXECUTE {begin.bib}
-
-EXECUTE {init.state.consts}
 
 ITERATE {call.type$}
 

@@ -1,3 +1,8 @@
+> **西安交通大学（XJTU）模板分支（`xjtu`）**
+> 本分支将 STORY 适配至 [`XJTU-thesis`](https://github.com/obster-y/XJTU-thesis) v1.2.4（遵循 LPPL-1.3c+ 原样收录于 `manus/stys/xjtuthesis/`），默认使用 XeLaTeX 与 BibTeX（`gbt7714`，GB/T 7714-2015）。
+> 学位层级、中英文/盲审切换、`degree/profile.tex` 与 `\storyunivsetup` 字段、`biblatex`+`biber` 切换及 `execs/update.sh` 兼容性详见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 以下为 STORY 通用说明文档。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

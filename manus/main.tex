@@ -1,55 +1,99 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
-%% Build: bash execs/run.sh
-%% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY 西安交通大学（XJTU）学位论文入口（基于 XJTU-thesis v1.2.4，LPPL-1.3c+ 原样收录）。
+%% 构建：bash execs/run.sh
+%% 检查：bash execs/scpts/lint.sh
+%% 详细说明与选项切换参见仓库根目录 TEMPLATE.md。
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% 跨平台 OpenType 字体映射钩子（无需 -shell-escape 即可在 macOS/Linux/Windows 解析 Fandol/XITS 字体）。
+\RequirePackage{stys/story-xjtu-pre}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% 默认参考文献后端：BibTeX + gbt7714（GB/T 7714-2015，与 STORY 主线及无 biber 环境兼容）。
+%% 如需切换至 XJTU-thesis 原生 biblatex + biber 后端（如启用 \thesisachivements[auto]）：
+%%   1. 注释掉下方 \makeatletter..\makeatother 预加载桩；
+%%   2. 取消正文前 \addreferenceresource{bibs/reference} 与文末 \thesisbibliography 的注释。
+\makeatletter
+\AddToHook{package/tocloft/after}{%
+  \@namedef{ver@biblatex.sty}{9999/01/01}%
+  \@namedef{opt@biblatex.sty}{hyperref=true,backend=biber,defernumbers=true,style=gb7714-2015,gbalign=left,gbpub=false,gbnamefmt=lowercase}%
+  \providecommand{\bibfont}{}%
+  \newlength{\bibitemsep}\newlength{\bibnamesep}\newlength{\bibinitsep}%
+  \providecommand*{\mkbibnamegiven}[1]{#1}\providecommand*{\mkbibnamefamily}[1]{#1}%
+  \providecommand{\ifitemannotation}[3]{#3}%
+}
+\makeatother
 
-%% Thesis-wide notation belongs here and in notes/notation.md.
-% \newcommand{\method}{MethodName\xspace}
+\documentclass[
+  doctor,               % 必选项：doctor（博士）| master（硕士）| bachelor（本科，上游实验性支持）
+  % master,             % 硕士学位论文请改选此项并注释上方 doctor
+  % bachelor,           % 本科毕业设计（论文）可尝试此项（参见 TEMPLATE.md 说明）
+  % english,            % 英文正文请取消注释，并同步更新 degree/profile.tex 中的 dissertation_language
+  % blind,              % 双盲评审模式：隐去题名页、答辩委员会页人名及致谢/决议/评阅人内容
+  % plgck,              % 查重模式：仅输出摘要至附录，并隐藏所有图片
+  % fancyemptypage,     % 开启后奇数页对齐插入的空白页仍显示页眉与页码
+]{XJTU-thesis}
+
+%% 加载 STORY-XJTU 适配层（内部自动加载 stys/story.sty 并修复兼容性问题）。
+\usepackage{stys/story-xjtu}
+
+%% 学位与标题页元数据以 degree/profile.tex 为唯一事实源（含底部的 \storyunivsetup{...}）。
+\storyloadprofile{../degree/profile}
+
+%% 可选：参考文献数据库（无 .bib 后缀）。
+%% 默认 BibTeX 模式下不调用此项时，\thesisbibliography 默认读取 bibs/reference.bib；
+%% 切换至原生 biblatex + biber 模式时必须取消下方注释。
+% \addreferenceresource{bibs/reference}
+% \addachivementresource{bibs/achievement}
+
+%% 可选：答辩委员会委员与常规评阅人（按 degree/committee.md 中 Confirmed: yes 的记录填写；第一位为主席）。
+% \addcommitteemember{西安交通大学,主席姓名,教授}
+% \addcommitteemember{西安交通大学,委员姓名,教授}
+% \addgeneralreviewer{西安交通大学,评阅人姓名,教授}
+
+%% 全文统一使用的符号命令写在这里，并同步登记到 notes/notation.md。
+% \newcommand{\method}{方法名称\xspace}
 
 \begin{document}
 
-\hypersetup{pageanchor=false}
-\maketitle
-\hypersetup{pageanchor=true}
-\frontmatter
-\input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
-\tableofcontents
-%% Uncomment when the thesis contains figures or tables.
-% \listoffigures
-% \listoftables
+%% [自动生成] 中英文题名页
+\thesistitles
 
-\mainmatter
-%% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
-%% input each one here in outline order.
+%% [自动生成] 答辩委员会页（填写上方 \addcommitteemember 后取消注释）
+% \thesiscommittes
+
+%% 中英文摘要（读取 fronts/abstract-zh.tex 与 fronts/abstract.tex）
+\thesisabstract
+
+%% [自动生成] 中英文目录页
+\thesistableofcontens
+
+%% 主要符号表（填写词条后取消注释）
+% \thesisglossarylist
+
+%% 正文部分（按 notes/outline.md 顺序加载章节；支持标准 \chapter 及 XJTU 双语目录命令 \xchapter{中文}{English}）
+\thesisbodybegin
 % \input{chaps/01_introduction}
+\thesisbodyend
 
-\appendix
-%% Uncomment once an appendix holds real supporting material; an empty appendix
-%% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
+%% 致谢（读取 fronts/acknowledgements-zh.tex；盲审模式下自动隐去正文内容）
+% \thesisacknowledegment
 
-\backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
-% \bibliography{bibs/reference}
+%% 参考文献（manus/bibs/reference.bib 至少包含一条记录且正文已有引用后再取消注释）
+% \thesisbibliography
+
+%% 附录（写入实质补充材料后再取消注释；路径不加 .tex 后缀）
+% \thesisappendix{backs/a_supporting-material-zh}
+
+%% 攻读学位期间取得的研究成果（默认读取 backs/achievements.tex；biblatex 模式下可用 \thesisachivements[auto]）
+% \thesisachivements
+
+%% 答辩委员会会议决议（读取 backs/decision.tex；盲审模式下自动隐去正文内容）
+% \thesisdecision
+
+%% [自动生成] 常规评阅人名单（两参数分别为：总评阅专家数、常规评阅人数；需先填写 \addgeneralreviewer）
+% \thesisreviewers{7}{5}
+
+%% [自动生成] 学位论文独创性声明与知识产权权属声明（XJTU 内置）
+\thesisdeclarations
 
 \end{document}

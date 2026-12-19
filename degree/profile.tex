@@ -29,7 +29,7 @@
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
-% official_template:
+% official_template: https://github.com/obster-y/XJTU-thesis
 
 %% Allowed values: empty | stable https:// URL | repository-relative path.（合法值：留空 | 稳定的 https:// URL | 仓库相对路径。）
 %% Record the primary official source here and additional sources in degree/requirements.md.（此处记录首要正式来源；其他来源写入 degree/requirements.md。）
@@ -55,7 +55,7 @@
 \author{\storylocalized{Author Name}{作者姓名}}
 
 %% Value: \storylocalized{<official English institution>}{<official Chinese institution>}.（值格式：\storylocalized{<学校正式英文名>}{<学校正式中文名>}。）
-\university{\storylocalized{University Name}{学校名称}}
+\university{\storylocalized{Xi'an Jiaotong University}{西安交通大学}}
 
 %% Value: \storylocalized{<official English unit>}{<official Chinese unit>}.（值格式：\storylocalized{<培养单位正式英文名>}{<培养单位正式中文名>}。）
 %% The unit may be a department, school, faculty, or program, as the template requires.（按模板要求填写院、系、学部或培养项目等单位。）
@@ -63,7 +63,7 @@
 
 %% Value: \storylocalized{<official English statement>}{<official Chinese statement>}, printed above the degree name.（值格式：\storylocalized{<正式英文提交说明>}{<正式中文提交说明>}，印在学位名称上方。）
 %% Use the official template's exact statement, or \submissionstatement{} when the template prints none.（使用正式模板中的原文；模板不印此说明时写 \submissionstatement{}。）
-\submissionstatement{\storylocalized{Submission Statement}{提交说明}}
+\submissionstatement{}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
 %% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
@@ -87,3 +87,48 @@
 
 %% Allowed values: \the\year while drafting | a confirmed four-digit year, for example 2027.（合法值：起草时使用 \the\year | 经确认的四位年份，例如 2027。）
 \copyrightyear{\the\year}
+
+%% ==============================================================================
+%% Xi'an Jiaotong University (XJTU-thesis) specific metadata fields.
+%% Read by \storyloadprofile{../degree/profile} in manus/stys/story-xjtu.sty.
+%% 西安交通大学（XJTU-thesis）专用元数据字段，由 manus/stys/story-xjtu.sty 解析。
+%% ==============================================================================
+\storyunivsetup{
+  %% 学位类别：A（学术型学位，默认）| P（专业型学位）
+  degree-category = {A},
+  %% 指导教师职称（留空时不附加额外空格；例如：{教授} 与 {Prof.}）
+  advisor-title-zh = {},
+  advisor-title-en = {},
+  %% 学科名称 / 专业学位领域（中英文；留空时暂以 \department 占位）
+  subject-zh = {},
+  subject-en = {},
+  %% 论文提交年月（阿拉伯数字，如 2027 与 6；留空时默认使用当前年月）
+  submit-year = {},
+  submit-month = {},
+  %% 论文类型（印于中英文摘要关键词下方，如：基础研究 / 应用基础研究 / 应用研究 / 工程设计）
+  thesis-type-zh = {应用基础研究},
+  thesis-type-en = {Applied Basic Research},
+  %% 可选：在此集中覆盖摘要关键词（留空时使用 manus/fronts/abstract*.tex 中的 \storykeywords）
+  keywords-zh = {},
+  keywords-en = {},
+  %% 可选：合作指导教师或导师团队（二者择一）
+  % co-advisor-zh = {},
+  % co-advisor-title-zh = {},
+  % co-advisor-en = {},
+  % co-advisor-title-en = {},
+  % advisor-team-zh = {},
+  % advisor-team-en = {},
+  %% 可选：答辩时间与地点（启用 \thesiscommittes 时填写）
+  % defense-year = {},
+  % defense-month = {},
+  % defense-day = {},
+  % defense-location = {西安交通大学},
+  %% 可选：学士学位预留字段
+  % student-id = {},
+  % major-zh = {},
+  % major-en = {},
+  % admin-class-zh = {},
+  % admin-class-en = {},
+  %% 可选：BibTeX 样式覆盖（默认 gbt-7714-2015-numerical；也可改为 gbt-7714-2015-author-year 或 gbt7714-numerical）
+  % bib-style = {gbt-7714-2015-numerical},
+}

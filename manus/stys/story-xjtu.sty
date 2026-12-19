@@ -1,0 +1,706 @@
+%% manus/stys/story-xjtu.sty — STORY adapter for Xi'an Jiaotong University's
+%% XJTU-thesis.cls (v1.2.4, vendored verbatim under LPPL-1.3c+).
+%%
+%% Responsibilities (all applied cleanly without modifying XJTU-thesis.cls):
+%%   1. Guard amssymb against unicode-math and set \ifstory@chinese before
+%%      loading stys/story.
+%%   2. Extend \graphicspath after stys/story so figs/srcs/ and
+%%      stys/xjtuthesis/Materials/VI/XJTU.pdf both resolve cleanly.
+%%   3. Provide fallback \kaiti (FandolKai-Regular.otf) when ifplatform takes
+%%      the Linux/Fandol branch without -shell-escape.
+%%   4. Default bibliography backend to BibTeX + gbt7714 (GB/T 7714-2015) when
+%%      biblatex is stubbed pre-class, while staying hands-off when native
+%%      biblatex + biber is enabled in manus/main.tex.
+%%   5. Redirect hardcoded Main_Miscellaneous/... paths to STORY's fronts/ and
+%%      backs/ directories and fix minor upstream quirks (bachelor
+%%      \englishthesistypea, \keywordswithtype overfull hbox, empty-committee
+%%      guard, cleveref appendix/English labels, correctly spelled aliases).
+%%   6. Provide \storyloadprofile{../degree/profile} and \storyunivsetup{...}
+%%      that save/restore XJTU-thesis's multi-arg \title, \author, \degree, and
+%%      \advisor commands and extract raw EN/ZH token lists without expanding
+%%      fragile commands.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-xjtu}[2026/12/19 v1.0 STORY adapter for XJTU-thesis]
+
+%% 1. Save XJTU-thesis's native multi-argument metadata commands immediately.
+\NewCommandCopy{\storyxjtu@cls@title}{\title}
+\NewCommandCopy{\storyxjtu@cls@author}{\author}
+\NewCommandCopy{\storyxjtu@cls@degree}{\degree}
+\NewCommandCopy{\storyxjtu@cls@advisor}{\advisor}
+
+%% 2. Suppress amssymb clash with unicode-math and sync Chinese/English mode
+%%    before loading STORY's authoring layer (stys/story.sty).
+\@ifpackageloaded{unicode-math}{%
+  \@ifundefined{ver@amssymb.sty}{%
+    \@namedef{ver@amssymb.sty}{9999/12/31}%
+  }{}%
+}{}
+
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\@ifundefined{ifthesis@english}{%
+  \story@chinesetrue
+}{%
+  \ifthesis@english
+    \story@chinesefalse
+  \else
+    \story@chinesetrue
+  \fi
+}
+
+\RequirePackage{stys/story}
+
+%% Override commath.sty's hardcoded English \figref and \appref (loaded by
+%% XJTU-thesis.cls line 173 before stys/story.sty's \providecommand definitions).
+%% Inside \thesisappendix, XJTU sets \thechapter to "附录 A" / "Appendix A", so
+%% \ref{#1} prints the localized appendix label cleanly without duplication.
+\renewcommand{\figref}[1]{\story@figref{#1}}
+\renewcommand{\appref}[1]{\ref{#1}}
+
+%% 3. Keep STORY's figs/srcs/ first and append XJTU's vendored VI logo path so
+%%    Materials/VI/XJTU.pdf resolves reliably without modifying XJTU-thesis.cls.
+\graphicspath{{figs/srcs/}{stys/xjtuthesis/}{stys/xjtuthesis/Materials/VI/}}
+
+%% 4. Define fallback \kaiti when ifplatform enters the Linux/Fandol branch
+%%    without -shell-escape (XJTU-thesis.cls leaves \kaiti commented there).
+\@ifundefined{kaiti}{%
+  \IfFontExistsTF{FandolKai-Regular.otf}{%
+    \newCJKfontfamily{\kaiti}[AutoFakeBold=true]{FandolKai-Regular.otf}%
+  }{%
+    \IfFontExistsTF{FandolKai}{%
+      \newCJKfontfamily{\kaiti}[AutoFakeBold=true]{FandolKai}%
+    }{%
+      \let\kaiti\kaishu
+    }%
+  }%
+}{}
+
+%% 5. Minor upstream fixes (all outside XJTU-thesis.cls for LPPL compliance).
+%%    (a) XJTU-thesis.cls omits \englishthesistypea under the bachelor option.
+\providecommand{\englishthesistypea}{THESIS}
+
+%%    (b) Eliminate 4pt Overfull \hbox caused by un-commented newlines between
+%%        adjacent \parbox calls in XJTU-thesis.cls's \keywordswithtype.
+\renewcommand{\keywordswithtype}[4]{%
+  \par\noindent
+  \begin{minipage}[t]{\linewidth}%
+    \setlength{\parskip}{0pt}%
+    \vspace{0.1\baselineskip}%
+    \noindent\parbox[t]{\widthof{#1}}{#1}\hspace{0.4em}%
+    \parbox[t]{\linewidth - \widthof{#1} - 0.4em}{\fontsize{12pt}{12pt}\selectfont #3}%
+    \par\vspace{0.833\baselineskip}%
+    \noindent\parbox[t]{\widthof{#2}}{#2}\hspace{0.4em}%
+    \parbox[t]{\linewidth - \widthof{#2} - 0.4em}{\fontsize{12pt}{12pt}\selectfont #4}%
+  \end{minipage}\par
+}
+
+%%    (c) PDF bookmark / metadata safety for multi-line titles containing \\.
+\pdfstringdefDisableCommands{%
+  \def\\{ }%
+  \def\quad{ }%
+  \def\qquad{ }%
+}
+
+%%    (d) Harmonize cleveref labels for appendices and English mode.
+%%        Inside \thesisappendix, XJTU sets \thechapter to "附录 A" / "Appendix A",
+%%        so omitting an extra prefix avoids "appendix 附录 A" / "Appendix Appendix A".
+\@ifpackageloaded{cleveref}{%
+  \crefformat{appendix}{#2#1#3}%
+  \Crefformat{appendix}{#2#1#3}%
+  \ifthesis@english
+    \crefname{chapter}{Chapter}{Chapters}%
+    \crefname{section}{Section}{Sections}%
+    \crefname{subsection}{Section}{Sections}%
+    \crefname{equation}{Equation}{Equations}%
+  \fi
+}{}
+
+%% 6. Bibliography backend: BibTeX + gbt7714 (default when biblatex is stubbed
+%%    pre-class in manus/main.tex). If biblatex was genuinely loaded,
+%%    \printbibliography is defined and XJTU-thesis's native biblatex + biber
+%%    commands remain untouched.
+\def\storyxjtu@bibstyle{gbt-7714-2015-numerical}
+\newcommand{\storyxjtubibstyle}[1]{\def\storyxjtu@bibstyle{#1}}
+
+\@ifundefined{printbibliography}{%
+  \expandafter\let\csname ver@biblatex.sty\endcsname\@undefined
+  \expandafter\let\csname opt@biblatex.sty\endcsname\@undefined
+  \RequirePackage[sort&compress]{gbt7714}%
+  \citestyle{super}%
+  \@namedef{bibstyle@gbt-7714-2015-numerical}{\bibstyle@super}%
+  \@namedef{bibstyle@gbt-7714-2015-author-year}{\bibstyle@authoryear}%
+  \renewcommand{\bibfont}{\zihao{5}}%
+  \setlength{\bibsep}{0pt}%
+  \providecommand{\supercite}{\cite}%
+  \providecommand{\parencite}{\citep}%
+  \providecommand{\textcite}{\citet}%
+  \def\storyxjtu@bibresources{}%
+  \def\storyxjtu@stripbib#1.bib#2\storyxjtu@end{#1}%
+  \newcommand{\storyxjtu@appendbib}[1]{%
+    \edef\storyxjtu@cleanbib{\storyxjtu@stripbib#1.bib\storyxjtu@end}%
+    \ifx\storyxjtu@bibresources\@empty
+      \let\storyxjtu@bibresources\storyxjtu@cleanbib
+    \else
+      \edef\storyxjtu@bibresources{\storyxjtu@bibresources,\storyxjtu@cleanbib}%
+    \fi
+  }%
+  \renewcommand{\addreferenceresource}[1]{%
+    \storyxjtu@appendbib{#1}%
+  }%
+  \renewcommand{\addachivementresource}[1]{}%
+  \renewcommand{\bibsection}{%
+    \renewcommand{\thesisbibname}{参考文献}%
+    \ifthesis@english
+      \renewcommand{\thesisbibname}{References}%
+    \fi
+    \chapter*{\thesisbibname}%
+    \markboth{\thesisbibname}{\thesisbibname}%
+    \pdfbookmark{\thesisbibname}{References}%
+    \hypersetup{bookmarksdepth=-2}%
+    \addcontentsline{toc}{chapter}{参考文献}%
+    \addcontentsline{toe}{chapter}{References}%
+    \hypersetup{bookmarksdepth=2}%
+  }%
+  \RenewDocumentCommand{\thesisbibliography}{O{bibs/reference}}{%
+    \ifgbt@bib@style@written\else
+      \bibliographystyle{\storyxjtu@bibstyle}%
+    \fi
+    \begingroup
+    \interlinepenalty=10000
+    \begin{spacing}{1.5}\wuhao
+    \ifx\storyxjtu@bibresources\@empty
+      \bibliography{#1}%
+    \else
+      \expandafter\bibliography\expandafter{\storyxjtu@bibresources}%
+    \fi
+    \end{spacing}%
+    \endgroup
+    \pagecheck
+  }%
+}{}
+
+%% 7. Redirect hardcoded Main_Miscellaneous/... paths to STORY's fronts/ and
+%%    backs/ trees, and provide correctly spelled command aliases.
+\renewcommand{\thesisabstract}{%
+  \pagestyle{fancy}%
+  \fancyhf{}%
+  \setcounter{page}{1}%
+  \fancyhead[CE]{\fontsize{10.5pt}{12.6pt}\selectfont\display@header}%
+  \fancyhead[CO]{\fontsize{10.5pt}{12.6pt}\selectfont\nouppercase\leftmark}%
+  \fancyfoot[LE,RO]{\fontsize{9pt}{10.8pt}\selectfont\Roman{page}}%
+  \input{fronts/abstract-zh}%
+  \cleardoublepage
+  \input{fronts/abstract}%
+  \cleardoublepage
+}
+
+\renewcommand{\thesisacknowledegment}{%
+  \renewcommand{\thechapter}{}%
+  \begin{acknowledgement}%
+  \ifthesis@blind\else
+    \input{fronts/acknowledgements-zh}%
+  \fi
+  \end{acknowledgement}%
+  \pagecheck
+}
+
+%% Compatibility environment if STORY acknowledgement prose wraps its body.
+\newenvironment{storyacknowledgements}{}{}
+
+\RenewDocumentCommand{\thesisachivements}{o}{%
+  \ifthesis@plgck\else
+    \renewcommand{\thesisbibname}{攻读学位期间取得的研究成果}%
+    \ifthesis@english
+      \renewcommand{\thesisbibname}{Achievements}%
+    \fi
+    \IfNoValueTF{#1}{%
+      \chapter*{\thesisbibname}%
+      \markboth{\thesisbibname}{\thesisbibname}%
+      \pdfbookmark{\thesisbibname}{Achievements}%
+      \hypersetup{bookmarksdepth=-2}%
+      \addcontentsline{toc}{chapter}{攻读学位期间取得的研究成果}%
+      \addcontentsline{toe}{chapter}{Achievements}%
+      \hypersetup{bookmarksdepth=2}%
+      \IfFileExists{backs/achievements.tex}{%
+        \input{backs/achievements}%
+      }{%
+        \IfFileExists{Main_Miscellaneous/achievement.tex}{%
+          \input{Main_Miscellaneous/achievement}%
+        }{%
+          \PackageWarning{stys/story-xjtu}{No backs/achievements.tex found for \string\thesisachivements}%
+        }%
+      }%
+    }{%
+      \@ifundefined{printbibliography}{%
+        \PackageWarning{stys/story-xjtu}{\string\thesisachivements[auto] requires biblatex + biber; use manual \string\thesisachivements with backs/achievements.tex in BibTeX mode}%
+        \chapter*{\thesisbibname}%
+        \markboth{\thesisbibname}{\thesisbibname}%
+        \pdfbookmark{\thesisbibname}{Achievements}%
+        \hypersetup{bookmarksdepth=-2}%
+        \addcontentsline{toc}{chapter}{攻读学位期间取得的研究成果}%
+        \addcontentsline{toe}{chapter}{Achievements}%
+        \hypersetup{bookmarksdepth=2}%
+      }{%
+        \clearpage
+        \pdfbookmark{\thesisbibname}{Achievements}%
+        \hypersetup{bookmarksdepth=-2}%
+        \addcontentsline{toc}{chapter}{攻读学位期间取得的研究成果}%
+        \addcontentsline{toe}{chapter}{Achievements}%
+        \hypersetup{bookmarksdepth=2}%
+        \begin{refsection}%
+          \nocite{*}%
+          \printbibliography[heading=bibliography,title=\thesisbibname,keyword={achievements},resetnumbers=true]%
+        \end{refsection}%
+      }%
+    }%
+    \pagecheck
+  \fi
+}
+
+\ifthesis@plgck\else
+  \renewcommand{\thesisdecision}{%
+    \def\thesisdecisiontitle{答辩委员会会议决议}%
+    \ifthesis@english
+      \def\thesisdecisiontitle{Decision of Defense Committee}%
+    \fi
+    \chapter*{\sanhao \thesisdecisiontitle}%
+    \markboth{\thesisdecisiontitle}{\thesisdecisiontitle}%
+    \pdfbookmark{\thesisdecisiontitle}{Decision of Defense Committee}%
+    \hypersetup{bookmarksdepth=-2}%
+    \addcontentsline{toc}{chapter}{答辩委员会会议决议}%
+    \addcontentsline{toe}{chapter}{Decision of Defense Committee}%
+    \hypersetup{bookmarksdepth=2}%
+    \fancyhead[CO]{\fontsize{10.5pt}{12.6pt}\selectfont 答辩委员会决议}%
+    \ifthesis@blind\else
+      \begin{spacing}{1.5}%
+      \IfFileExists{backs/decision.tex}{%
+        \input{backs/decision}%
+      }{%
+        \IfFileExists{Main_Miscellaneous/decision.tex}{%
+          \input{Main_Miscellaneous/decision}%
+        }{}%
+      }%
+      \end{spacing}%
+    \fi
+    \pagecheck
+    \fancyhead[CO]{\fontsize{10.5pt}{12.6pt}\selectfont\nouppercase\leftmark}%
+  }
+\fi
+
+%% Guard \thesistitles (avoid duplicate Roman page anchors before \thesisabstract),
+%% \thesiscommittes (skip cleanly when no members added), and \thesisdeclarations
+%% (avoid stale "0 声明" running header when \thesisacknowledegment is skipped).
+\NewCommandCopy{\storyxjtu@orig@thesistitles}{\thesistitles}
+\renewcommand{\thesistitles}{%
+  \hypersetup{pageanchor=false}%
+  \storyxjtu@orig@thesistitles
+  \hypersetup{pageanchor=true}%
+}
+
+\NewCommandCopy{\storyxjtu@orig@thesiscommittes}{\thesiscommittes}
+
+\NewCommandCopy{\storyxjtu@orig@thesisappendix}{\thesisappendix}
+\RenewDocumentCommand{\thesisappendix}{m}{%
+  \storyxjtu@orig@thesisappendix{#1}%
+  \pagecheck
+}
+
+\NewCommandCopy{\storyxjtu@orig@thesisdeclarations}{\thesisdeclarations}
+\renewcommand{\thesisdeclarations}{%
+  \clearpage
+  \begingroup
+  \renewcommand{\thechapter}{}%
+  \renewcommand{\chaptermark}[1]{\markboth{##1}{##1}}%
+  \storyxjtu@orig@thesisdeclarations
+  \endgroup
+}
+
+%% Properly spelled aliases alongside upstream's spellings.
+\newcommand{\thesisacknowledgement}{\thesisacknowledegment}
+\newcommand{\thesisachievements}{\thesisachivements}
+\newcommand{\thesistableofcontents}{\thesistableofcontens}
+\newcommand{\thesiscommittees}{\thesiscommittes}
+
+%% 8. Profile loader (\storyloadprofile) and XJTU setup (\storyunivsetup)
+%%    implemented in expl3 to preserve raw EN/ZH token lists without expanding
+%%    fragile commands (\\, \&, \LaTeX, math, etc.).
+\ExplSyntaxOn
+
+\bool_new:N \l__storyxjtu_in_profile_bool
+\bool_new:N \l__storyxjtu_is_loc_bool
+\bool_new:N \g__storyxjtu_profile_loaded_bool
+
+\tl_new:N \l__storyxjtu_raw_tl
+\tl_new:N \l__storyxjtu_degcat_norm_tl
+
+%% Captured STORY profile fields (EN + ZH raw token lists)
+\tl_new:N \g__storyxjtu_title_en_tl
+\tl_new:N \g__storyxjtu_title_zh_tl
+\tl_new:N \g__storyxjtu_author_en_tl
+\tl_new:N \g__storyxjtu_author_zh_tl
+\tl_new:N \g__storyxjtu_univ_en_tl
+\tl_new:N \g__storyxjtu_univ_zh_tl
+\tl_new:N \g__storyxjtu_dept_en_tl
+\tl_new:N \g__storyxjtu_dept_zh_tl
+\tl_new:N \g__storyxjtu_substmt_en_tl
+\tl_new:N \g__storyxjtu_substmt_zh_tl
+\tl_new:N \g__storyxjtu_degree_en_tl
+\tl_new:N \g__storyxjtu_degree_zh_tl
+\tl_new:N \g__storyxjtu_advisor_en_tl
+\tl_new:N \g__storyxjtu_advisor_zh_tl
+\tl_new:N \g__storyxjtu_committee_en_tl
+\tl_new:N \g__storyxjtu_committee_zh_tl
+\tl_new:N \g__storyxjtu_graddate_en_tl
+\tl_new:N \g__storyxjtu_graddate_zh_tl
+\tl_new:N \g__storyxjtu_copyyear_tl
+
+%% XJTU-specific setup fields (\storyunivsetup)
+\tl_new:N \g__storyxjtu_degcat_tl
+\tl_gset:Nn \g__storyxjtu_degcat_tl { A }
+\tl_new:N \g__storyxjtu_advtitle_zh_tl
+\tl_new:N \g__storyxjtu_advtitle_en_tl
+\tl_new:N \g__storyxjtu_coadv_zh_tl
+\tl_new:N \g__storyxjtu_coadv_title_zh_tl
+\tl_new:N \g__storyxjtu_coadv_en_tl
+\tl_new:N \g__storyxjtu_coadv_title_en_tl
+\tl_new:N \g__storyxjtu_advteam_zh_tl
+\tl_new:N \g__storyxjtu_advteam_en_tl
+\tl_new:N \g__storyxjtu_subject_zh_tl
+\tl_new:N \g__storyxjtu_subject_en_tl
+\tl_new:N \g__storyxjtu_school_zh_tl
+\tl_new:N \g__storyxjtu_school_en_tl
+\tl_new:N \g__storyxjtu_subyear_tl
+\tl_new:N \g__storyxjtu_submonth_tl
+\tl_new:N \g__storyxjtu_keywords_zh_tl
+\tl_new:N \g__storyxjtu_keywords_en_tl
+\tl_new:N \g__storyxjtu_thesistype_zh_tl
+\tl_gset:Nn \g__storyxjtu_thesistype_zh_tl { 应用基础研究 }
+\tl_new:N \g__storyxjtu_thesistype_en_tl
+\tl_gset:Nn \g__storyxjtu_thesistype_en_tl { Applied~Basic~Research }
+\tl_new:N \g__storyxjtu_defyear_tl
+\tl_new:N \g__storyxjtu_defmonth_tl
+\tl_new:N \g__storyxjtu_defday_tl
+\tl_new:N \g__storyxjtu_defloc_tl
+\tl_new:N \g__storyxjtu_stuid_tl
+\tl_new:N \g__storyxjtu_major_zh_tl
+\tl_new:N \g__storyxjtu_major_en_tl
+\tl_new:N \g__storyxjtu_adminclass_zh_tl
+\tl_new:N \g__storyxjtu_adminclass_en_tl
+
+\keys_define:nn { storyxjtu }
+  {
+    degree-category .tl_gset:N = \g__storyxjtu_degcat_tl,
+    advisor-title-zh .tl_gset:N = \g__storyxjtu_advtitle_zh_tl,
+    advisor-title-en .tl_gset:N = \g__storyxjtu_advtitle_en_tl,
+    co-advisor-zh .tl_gset:N = \g__storyxjtu_coadv_zh_tl,
+    co-advisor-title-zh .tl_gset:N = \g__storyxjtu_coadv_title_zh_tl,
+    co-advisor-en .tl_gset:N = \g__storyxjtu_coadv_en_tl,
+    co-advisor-title-en .tl_gset:N = \g__storyxjtu_coadv_title_en_tl,
+    advisor-team-zh .tl_gset:N = \g__storyxjtu_advteam_zh_tl,
+    advisor-team-en .tl_gset:N = \g__storyxjtu_advteam_en_tl,
+    subject-zh .tl_gset:N = \g__storyxjtu_subject_zh_tl,
+    subject-en .tl_gset:N = \g__storyxjtu_subject_en_tl,
+    school-zh .tl_gset:N = \g__storyxjtu_school_zh_tl,
+    school-en .tl_gset:N = \g__storyxjtu_school_en_tl,
+    submit-year .tl_gset:N = \g__storyxjtu_subyear_tl,
+    submit-month .tl_gset:N = \g__storyxjtu_submonth_tl,
+    keywords-zh .tl_gset:N = \g__storyxjtu_keywords_zh_tl,
+    keywords-en .tl_gset:N = \g__storyxjtu_keywords_en_tl,
+    thesis-type-zh .tl_gset:N = \g__storyxjtu_thesistype_zh_tl,
+    thesis-type-en .tl_gset:N = \g__storyxjtu_thesistype_en_tl,
+    defense-year .tl_gset:N = \g__storyxjtu_defyear_tl,
+    defense-month .tl_gset:N = \g__storyxjtu_defmonth_tl,
+    defense-day .tl_gset:N = \g__storyxjtu_defday_tl,
+    defense-location .tl_gset:N = \g__storyxjtu_defloc_tl,
+    student-id .tl_gset:N = \g__storyxjtu_stuid_tl,
+    major-zh .tl_gset:N = \g__storyxjtu_major_zh_tl,
+    major-en .tl_gset:N = \g__storyxjtu_major_en_tl,
+    admin-class-zh .tl_gset:N = \g__storyxjtu_adminclass_zh_tl,
+    admin-class-en .tl_gset:N = \g__storyxjtu_adminclass_en_tl,
+    bib-style .code:n = { \storyxjtubibstyle{#1} },
+  }
+
+%% Extract EN (#2) and ZH (#3) raw token lists from #1 without expansion.
+%% Handles \storylocalized{<EN>}{<ZH>} and plain monolingual text identically.
+\cs_new_protected:Npn \__storyxjtu_extract_two:nnnNN #1#2#3#4#5
+  {
+    \tl_gset:Nn #4 {#2}
+    \tl_gset:Nn #5 {#3}
+  }
+\cs_new_protected:Npn \__storyxjtu_split_localized:nNN #1#2#3
+  {
+    \tl_set:Nn \l__storyxjtu_raw_tl {#1}
+    \tl_trim_spaces:N \l__storyxjtu_raw_tl
+    \bool_set_false:N \l__storyxjtu_is_loc_bool
+    \tl_if_empty:NF \l__storyxjtu_raw_tl
+      {
+        \exp_args:NV \tl_if_head_is_N_type:nT \l__storyxjtu_raw_tl
+          {
+            \exp_args:NV \tl_if_head_eq_meaning:nNT \l__storyxjtu_raw_tl \storylocalized
+              {
+                \int_compare:nNnT { \tl_count:N \l__storyxjtu_raw_tl } = { 3 }
+                  { \bool_set_true:N \l__storyxjtu_is_loc_bool }
+              }
+          }
+      }
+    \bool_if:NTF \l__storyxjtu_is_loc_bool
+      {
+        \exp_after:wN \__storyxjtu_extract_two:nnnNN \l__storyxjtu_raw_tl #2 #3
+      }
+      {
+        \tl_gset_eq:NN #2 \l__storyxjtu_raw_tl
+        \tl_gset_eq:NN #3 \l__storyxjtu_raw_tl
+      }
+  }
+
+%% Unexpanded-value wrappers for XJTU-thesis's native metadata commands.
+\cs_new_protected:Npn \__storyxjtu_call_title:nn #1#2
+  { \storyxjtu@cls@title{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_title:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_author:nn #1#2
+  { \storyxjtu@cls@author{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_author:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_univ:nn #1#2
+  {
+    \tl_if_empty:nF {#1} { \renewcommand{\zh@UNIV}{#1} }
+    \tl_if_empty:nF {#2} { \renewcommand{\en@UNIV}{#2} }
+  }
+\cs_generate_variant:Nn \__storyxjtu_call_univ:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_school:nn #1#2
+  { \school{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_school:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_subject:nn #1#2
+  { \subject{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_subject:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_degree:nnn #1#2#3
+  { \storyxjtu@cls@degree[#1]{#2}{#3} }
+\cs_generate_variant:Nn \__storyxjtu_call_degree:nnn { VVV }
+
+\cs_new_protected:Npn \__storyxjtu_call_advisor:nnnn #1#2#3#4
+  {
+    \storyxjtu@cls@advisor{#1}{#2}{#3}{#4}
+    \tl_if_empty:nT {#2} { \renewcommand{\zh@theadvisor}{#1} }
+    \tl_if_empty:nT {#4} { \renewcommand{\en@theadvisor}{#3} }
+  }
+\cs_generate_variant:Nn \__storyxjtu_call_advisor:nnnn { VVVV }
+
+\cs_new_protected:Npn \__storyxjtu_call_coadv:nnnn #1#2#3#4
+  {
+    \advisorassociate{#1}{#2}{#3}{#4}
+    \tl_if_empty:nT {#2} { \renewcommand{\zh@theadvisorassociate}{#1} }
+    \tl_if_empty:nT {#4} { \renewcommand{\en@theadvisorassociate}{#3} }
+  }
+\cs_generate_variant:Nn \__storyxjtu_call_coadv:nnnn { VVVV }
+
+\cs_new_protected:Npn \__storyxjtu_call_advteam:nn #1#2
+  { \advisorteam{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_advteam:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_submitdate:nn #1#2
+  { \submitdate[#1][#2] }
+\cs_generate_variant:Nn \__storyxjtu_call_submitdate:nn { VV, Vn, nV }
+
+\cs_new_protected:Npn \__storyxjtu_call_defensedate:nnn #1#2#3
+  { \defensedate{#1}{#2}{#3} }
+\cs_generate_variant:Nn \__storyxjtu_call_defensedate:nnn { VVV }
+
+\cs_new_protected:Npn \__storyxjtu_call_defenseloc:n #1
+  { \defenseloc{#1} }
+\cs_generate_variant:Nn \__storyxjtu_call_defenseloc:n { V }
+
+\cs_new_protected:Npn \__storyxjtu_call_stuid:n #1
+  { \stuid{#1} }
+\cs_generate_variant:Nn \__storyxjtu_call_stuid:n { V }
+
+\cs_new_protected:Npn \__storyxjtu_call_stumajor:nn #1#2
+  { \stumajor{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_stumajor:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_adminclass:nn #1#2
+  { \adminclass{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_adminclass:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_call_pdfmeta:nn #1#2
+  { \hypersetup{pdftitle={#1}, pdfauthor={#2}} }
+\cs_generate_variant:Nn \__storyxjtu_call_pdfmeta:nn { VV }
+
+\cs_new_protected:Npn \__storyxjtu_apply_metadata:
+  {
+    %% Title & author
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_title_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_title_en_tl }
+      { \__storyxjtu_call_title:VV \g__storyxjtu_title_zh_tl \g__storyxjtu_title_en_tl }
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_author_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_author_en_tl }
+      { \__storyxjtu_call_author:VV \g__storyxjtu_author_zh_tl \g__storyxjtu_author_en_tl }
+    %% University
+    \__storyxjtu_call_univ:VV \g__storyxjtu_univ_zh_tl \g__storyxjtu_univ_en_tl
+    %% School (department)
+    \bool_if:nTF { !\tl_if_empty_p:N \g__storyxjtu_school_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_school_en_tl }
+      { \__storyxjtu_call_school:VV \g__storyxjtu_school_zh_tl \g__storyxjtu_school_en_tl }
+      {
+        \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_dept_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_dept_en_tl }
+          { \__storyxjtu_call_school:VV \g__storyxjtu_dept_zh_tl \g__storyxjtu_dept_en_tl }
+      }
+    %% Subject (fallback to department while subject-zh/en remain empty)
+    \bool_if:nTF { !\tl_if_empty_p:N \g__storyxjtu_subject_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_subject_en_tl }
+      { \__storyxjtu_call_subject:VV \g__storyxjtu_subject_zh_tl \g__storyxjtu_subject_en_tl }
+      {
+        \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_dept_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_dept_en_tl }
+          { \__storyxjtu_call_subject:VV \g__storyxjtu_dept_zh_tl \g__storyxjtu_dept_en_tl }
+      }
+    %% Degree (normalize A/academic vs P/professional)
+    \str_case_e:nnF { \str_lowercase:f { \tl_use:N \g__storyxjtu_degcat_tl } }
+      {
+        { p }            { \tl_set:Nn \l__storyxjtu_degcat_norm_tl { P } }
+        { professional } { \tl_set:Nn \l__storyxjtu_degcat_norm_tl { P } }
+      }
+      { \tl_set:Nn \l__storyxjtu_degcat_norm_tl { A } }
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_degree_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_degree_en_tl }
+      { \__storyxjtu_call_degree:VVV \l__storyxjtu_degcat_norm_tl \g__storyxjtu_degree_zh_tl \g__storyxjtu_degree_en_tl }
+    %% Advisor
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_advisor_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_advisor_en_tl }
+      {
+        \__storyxjtu_call_advisor:VVVV
+          \g__storyxjtu_advisor_zh_tl \g__storyxjtu_advtitle_zh_tl
+          \g__storyxjtu_advisor_en_tl \g__storyxjtu_advtitle_en_tl
+      }
+    %% Optional co-advisor / advisor team
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_coadv_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_coadv_en_tl }
+      {
+        \__storyxjtu_call_coadv:VVVV
+          \g__storyxjtu_coadv_zh_tl \g__storyxjtu_coadv_title_zh_tl
+          \g__storyxjtu_coadv_en_tl \g__storyxjtu_coadv_title_en_tl
+      }
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_advteam_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_advteam_en_tl }
+      { \__storyxjtu_call_advteam:VV \g__storyxjtu_advteam_zh_tl \g__storyxjtu_advteam_en_tl }
+    %% Submission date
+    \tl_if_empty:NTF \g__storyxjtu_subyear_tl
+      {
+        \tl_if_empty:NTF \g__storyxjtu_submonth_tl
+          { \submitdate }
+          { \__storyxjtu_call_submitdate:nV { \the\year } \g__storyxjtu_submonth_tl }
+      }
+      {
+        \tl_if_empty:NTF \g__storyxjtu_submonth_tl
+          { \__storyxjtu_call_submitdate:Vn \g__storyxjtu_subyear_tl { \the\month } }
+          { \__storyxjtu_call_submitdate:VV \g__storyxjtu_subyear_tl \g__storyxjtu_submonth_tl }
+      }
+    %% Optional defense / bachelor fields
+    \bool_if:nT
+      {
+        !\tl_if_empty_p:N \g__storyxjtu_defyear_tl
+        && !\tl_if_empty_p:N \g__storyxjtu_defmonth_tl
+        && !\tl_if_empty_p:N \g__storyxjtu_defday_tl
+      }
+      {
+        \__storyxjtu_call_defensedate:VVV
+          \g__storyxjtu_defyear_tl \g__storyxjtu_defmonth_tl \g__storyxjtu_defday_tl
+      }
+    \tl_if_empty:NF \g__storyxjtu_defloc_tl
+      { \__storyxjtu_call_defenseloc:V \g__storyxjtu_defloc_tl }
+    \tl_if_empty:NF \g__storyxjtu_stuid_tl
+      { \__storyxjtu_call_stuid:V \g__storyxjtu_stuid_tl }
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_major_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_major_en_tl }
+      { \__storyxjtu_call_stumajor:VV \g__storyxjtu_major_zh_tl \g__storyxjtu_major_en_tl }
+    \bool_if:nT { !\tl_if_empty_p:N \g__storyxjtu_adminclass_zh_tl || !\tl_if_empty_p:N \g__storyxjtu_adminclass_en_tl }
+      { \__storyxjtu_call_adminclass:VV \g__storyxjtu_adminclass_zh_tl \g__storyxjtu_adminclass_en_tl }
+    %% PDF metadata (suppressed in blind-review mode)
+    \ifthesis@blind
+      \hypersetup{pdftitle={}, pdfauthor={}}
+    \else
+      \ifthesis@english
+        \__storyxjtu_call_pdfmeta:VV \g__storyxjtu_title_en_tl \g__storyxjtu_author_en_tl
+      \else
+        \__storyxjtu_call_pdfmeta:VV \g__storyxjtu_title_zh_tl \g__storyxjtu_author_zh_tl
+      \fi
+    \fi
+  }
+
+\NewDocumentCommand{\storyunivsetup}{m}
+  {
+    \keys_set:nn { storyxjtu } {#1}
+    \bool_if:nT { !\l__storyxjtu_in_profile_bool && \g__storyxjtu_profile_loaded_bool }
+      { \__storyxjtu_apply_metadata: }
+  }
+
+\NewDocumentCommand{\storyloadprofile}{m}
+  {
+    \bool_set_true:N \l__storyxjtu_in_profile_bool
+    %% Install temporary 1-arg STORY capture macros while reading degree/profile.tex
+    \RenewDocumentCommand{\title}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_title_en_tl \g__storyxjtu_title_zh_tl }
+    \RenewDocumentCommand{\author}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_author_en_tl \g__storyxjtu_author_zh_tl }
+    \RenewDocumentCommand{\university}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_univ_en_tl \g__storyxjtu_univ_zh_tl }
+    \RenewDocumentCommand{\department}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_dept_en_tl \g__storyxjtu_dept_zh_tl }
+    \RenewDocumentCommand{\submissionstatement}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_substmt_en_tl \g__storyxjtu_substmt_zh_tl }
+    \RenewDocumentCommand{\degree}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_degree_en_tl \g__storyxjtu_degree_zh_tl }
+    \RenewDocumentCommand{\advisor}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_advisor_en_tl \g__storyxjtu_advisor_zh_tl }
+    \RenewDocumentCommand{\committee}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_committee_en_tl \g__storyxjtu_committee_zh_tl }
+    \RenewDocumentCommand{\graduationdate}{m}
+      { \__storyxjtu_split_localized:nNN {##1} \g__storyxjtu_graddate_en_tl \g__storyxjtu_graddate_zh_tl }
+    \RenewDocumentCommand{\copyrightyear}{m}
+      { \tl_gset:Nn \g__storyxjtu_copyyear_tl {##1} }
+    \input{#1}
+    %% Restore XJTU-thesis's native multi-argument commands
+    \RenewCommandCopy{\title}{\storyxjtu@cls@title}
+    \RenewCommandCopy{\author}{\storyxjtu@cls@author}
+    \RenewCommandCopy{\degree}{\storyxjtu@cls@degree}
+    \RenewCommandCopy{\advisor}{\storyxjtu@cls@advisor}
+    \bool_set_false:N \l__storyxjtu_in_profile_bool
+    \bool_gset_true:N \g__storyxjtu_profile_loaded_bool
+    \__storyxjtu_apply_metadata:
+  }
+
+%% Guard \thesiscommittes if called before any \addcommitteemember entries exist.
+\RenewDocumentCommand{\thesiscommittes}{}
+  {
+    \seq_if_empty:NTF \g_defense_committee_seq
+      {
+        \PackageWarning{stys/story-xjtu}
+          {No~defense~committee~members~added;~skipping~\string\thesiscommittes}
+      }
+      {
+        \hypersetup{pageanchor=false}
+        \storyxjtu@orig@thesiscommittes
+        \hypersetup{pageanchor=true}
+      }
+  }
+
+%% Bridge STORY's \storykeywords[zh|en]{...} to XJTU's \chinesekeywordstype /
+%% \englishkeywordstype (with optional override via \storyunivsetup).
+\cs_new_protected:Npn \__storyxjtu_call_zhkw:nn #1#2
+  { \chinesekeywordstype{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_zhkw:nn { VV, nV }
+
+\cs_new_protected:Npn \__storyxjtu_call_enkw:nn #1#2
+  { \englishkeywordstype{#1}{#2} }
+\cs_generate_variant:Nn \__storyxjtu_call_enkw:nn { VV, nV }
+
+\NewDocumentCommand{\storykeywords}{O{zh} m}
+  {
+    \str_if_eq:nnTF {#1} { en }
+      {
+        \tl_if_empty:NTF \g__storyxjtu_keywords_en_tl
+          { \__storyxjtu_call_enkw:nV {#2} \g__storyxjtu_thesistype_en_tl }
+          { \__storyxjtu_call_enkw:VV \g__storyxjtu_keywords_en_tl \g__storyxjtu_thesistype_en_tl }
+      }
+      {
+        \tl_if_empty:NTF \g__storyxjtu_keywords_zh_tl
+          { \__storyxjtu_call_zhkw:nV {#2} \g__storyxjtu_thesistype_zh_tl }
+          { \__storyxjtu_call_zhkw:VV \g__storyxjtu_keywords_zh_tl \g__storyxjtu_thesistype_zh_tl }
+      }
+  }
+
+\ExplSyntaxOff
+
+\endinput

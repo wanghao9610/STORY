@@ -1,3 +1,8 @@
+> **Xi'an Jiaotong University (XJTU / 西安交通大学) Template Branch (`xjtu`)**
+> Adapts STORY to [`XJTU-thesis`](https://github.com/obster-y/XJTU-thesis) v1.2.4 (vendored verbatim under LPPL-1.3c+ in `manus/stys/xjtuthesis/`), defaulting to XeLaTeX + BibTeX (`gbt7714`, GB/T 7714-2015).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/language/blind-review switches, `degree/profile.tex` + `\storyunivsetup` fields, `biblatex`+`biber` toggling, and `execs/update.sh` compatibility.
+> General STORY documentation follows below.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>
