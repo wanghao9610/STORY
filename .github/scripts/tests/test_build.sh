@@ -3,7 +3,7 @@
 # stay in a temporary clone of the starter; the working manuscript is untouched.
 set -euo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
-for tool in latexmk pdflatex xelatex pdfinfo pdftotext; do
+for tool in latexmk pdflatex xelatex pdfinfo pdftotext pdffonts; do
     command -v "${tool}" >/dev/null 2>&1 || { printf 'FAIL  build: install %s before this test\n' "${tool}" >&2; exit 1; }
 done
 WORK_DIR="$(mktemp -d)"
@@ -14,16 +14,16 @@ cd "${WORK_DIR}"
 
 check_tex_log() {
     local label="$1" log="$2"
-    if grep -Eq '^!|Missing character:|undefined references|Citation .* undefined' "${log}"; then
-        printf 'FAIL  build: %s has TeX errors, missing glyphs or unresolved references\n' "${label}" >&2
-        grep -En '^!|Missing character:|undefined references|Citation .* undefined' "${log}" | head -40 >&2 || true
+    if LC_ALL=C grep -a -Eq '^!|Missing character:|undefined references|undefined citations|(Citation|Reference) .* undefined|Label .* multiply defined|There were multiply-defined labels' "${log}"; then
+        printf 'FAIL  build: %s has TeX errors, missing glyphs, multiply-defined labels, or unresolved references\n' "${label}" >&2
+        LC_ALL=C grep -a -En '^!|Missing character:|undefined references|undefined citations|(Citation|Reference) .* undefined|Label .* multiply defined|There were multiply-defined labels' "${log}" | head -40 >&2 || true
         exit 1
     fi
 }
 
 check_pdffonts() {
     local label="$1" pdf="$2"
-    command -v pdffonts >/dev/null 2>&1 || return 0
+    command -v pdffonts >/dev/null 2>&1 || { printf 'FAIL  build: pdffonts missing when checking %s (%s)\n' "${label}" "${pdf}" >&2; exit 1; }
     local out counts total unembedded type3
     if ! out="$(LC_ALL=C pdffonts "${pdf}" 2>&1)"; then
         printf '%s\n' "${out}" >&2
@@ -291,6 +291,7 @@ Text referencing \chapref{chap:nb}.
 \end{document}
 TEX
 run_fixture nobib_opt manus/nobib_opt.tex
+check_tex_log nobib_opt wkdrs/builds/nobib_opt.log
 
 cat > manus/authoryear_opt.tex <<'TEX'
 \documentclass[authoryear]{stys/story}
@@ -303,23 +304,32 @@ See \citet{web2026}.
 \end{document}
 TEX
 run_fixture authoryear_opt manus/authoryear_opt.tex
+check_tex_log authoryear_opt wkdrs/builds/authoryear_opt.log
 pdftotext wkdrs/builds/authoryear_opt.pdf authoryear_opt.txt
 grep -qF 'Researcher' authoryear_opt.txt || { cat authoryear_opt.txt >&2; printf 'FAIL  build: authoryear citation did not render author name\n' >&2; exit 1; }
 if command -v kpsewhich >/dev/null 2>&1 && kpsewhich biblatex.sty >/dev/null 2>&1; then
     cat > manus/biblatex_opt.tex <<'TEX'
 \documentclass[biblatex]{stys/story}
 \usepackage{stys/story}
+\usepackage[backend=bibtex,style=numeric]{biblatex}
+\addbibresource{bibs/bst_test.bib}
 \makeatletter
 \@ifpackageloaded{natbib}{\errmessage{natbib should not load with biblatex}}{}
+\@ifpackageloaded{biblatex}{}{\errmessage{biblatex did not load}}
 \makeatother
 \begin{document}
 \chapter{BibLaTeX}
-Clean handoff.
+Clean handoff citing \autocite{web2026}.
+\printbibliography
 \end{document}
 TEX
     run_fixture biblatex_opt manus/biblatex_opt.tex
+    check_tex_log biblatex_opt wkdrs/builds/biblatex_opt.log
+    pdftotext wkdrs/builds/biblatex_opt.pdf biblatex_opt.txt
+    grep -qF 'Online Dataset Notes' biblatex_opt.txt || { cat biblatex_opt.txt >&2; printf 'FAIL  build: biblatex fixture did not render bibliography entry\n' >&2; exit 1; }
+    check_pdffonts biblatex_opt wkdrs/builds/biblatex_opt.pdf
 fi
-printf 'ok    real build: story.cls nobib and authoryear options verified\n'
+printf 'ok    real build: story.cls nobib, authoryear, and biblatex options verified\n'
 
 # 2b. story.cls en+cjk bilingual mode under XeLaTeX: English chapter prose plus
 #     English and Chinese storyabstract / \storykeywords with embedded fonts.
@@ -391,7 +401,7 @@ TEX
 run_fixture zh_cref manus/zh_cref.tex
 check_tex_log zh_cref wkdrs/builds/zh_cref.log
 pdftotext wkdrs/builds/zh_cref.pdf zh_cref.txt
-for expected in '第 一 章' '第 一 章和第 二 章' '第 一 章至第 三 章' '第 1.1 节' '算法 1.1' '算法 1.1.1' '中文短标题'; do
+for expected in '第一章' '第一章和第二章' '第一章至第三章' '第 1.1 节' '算法 1.1' '算法 1.1.1' '中文短标题'; do
     grep -qF "${expected}" zh_cref.txt || { cat zh_cref.txt >&2; printf 'FAIL  build: zh output omitted %s\n' "${expected}" >&2; exit 1; }
 done
 grep -Eq '算法 1\.1([^.0-9]|$)' zh_cref.txt || { cat zh_cref.txt >&2; printf 'FAIL  build: zh output omitted standalone 算法 1.1 reference\n' >&2; exit 1; }
@@ -462,6 +472,7 @@ if ! env -u STORY_MAIN -u LATEX_ENGINE bash execs/run.sh --main miles/def/materi
 fi
 grep -qF 'engine: xelatex' deck-build.log || { cat deck-build.log >&2; printf 'FAIL  build: external deck did not override .env LATEX_ENGINE with %% !TeX program\n' >&2; exit 1; }
 [[ -s miles/def/materials/.build/deck.pdf ]] || { printf 'FAIL  build: external deck PDF missing\n' >&2; exit 1; }
+check_tex_log deck miles/def/materials/.build/deck.log
 rm -f .env
 printf 'ok    real build: external defense deck (%s + stys/story + %% !TeX program override) verified\n' "${DECK_CLASS}"
 
