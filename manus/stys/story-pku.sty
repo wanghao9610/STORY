@@ -1,0 +1,386 @@
+%% manus/stys/story-pku.sty — STORY adapter for Peking University (pkuthss).
+%%
+%% Loads TeX Live's system `pkuthss` class without vendoring any LPPL class
+%% files, guards package clashes before loading `stys/story`, maps STORY's
+%% canonical `degree/profile.tex` fields into `\pkuthssinfo{...}`, and provides
+%% PKU's copyright and originality/authorization statements (`\pkucopyright`,
+%% `\origin`) adapted from pkuthss's BSD-3-Clause example files.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-pku}[2026/12/19 v0.1 STORY adapter for pkuthss (Peking University)]
+
+\@ifclassloaded{pkuthss}{}{%
+  \PackageWarning{stys/story-pku}{Expected the `pkuthss' document class; some macros may be unavailable}%
+}
+
+%% Double-blind switch (matches pkuthss's example/thesis.tex idiom).
+\@ifundefined{ifblind}{\newif\ifblind\blindfalse}{}
+
+%% Convenience degree/review options (accepted on either \documentclass[...]{pkuthss}
+%% or \usepackage[...]{stys/story-pku}; explicit keys in \storyunivsetup always win).
+\newcommand*{\story@pku@def@cthesisname}{博士学位论文}
+\newcommand*{\story@pku@def@ethesisname}{Doctor Thesis}
+\newcommand*{\story@pku@def@thesiscover}{博士研究生学位论文}
+
+\DeclareOption{doctor}{%
+  \renewcommand*{\story@pku@def@cthesisname}{博士学位论文}%
+  \renewcommand*{\story@pku@def@ethesisname}{Doctor Thesis}%
+  \renewcommand*{\story@pku@def@thesiscover}{博士研究生学位论文}%
+}
+\DeclareOption{master}{%
+  \renewcommand*{\story@pku@def@cthesisname}{硕士学位论文}%
+  \renewcommand*{\story@pku@def@ethesisname}{Master Thesis}%
+  \renewcommand*{\story@pku@def@thesiscover}{硕士研究生学位论文}%
+}
+\DeclareOption{blind}{\blindtrue}
+\ProcessOptions\relax
+
+%% Guard package clashes BEFORE loading stys/story:
+%% - Ensure story.sty selects Chinese localization (\parahead, \chapref..\algref)
+%%   unambiguously even if ctex options are customized.
+%% - When pkuthss uses default `pkufont` under XeLaTeX, it loads `unicode-math`
+%%   and defines `\Box` / `\blacksquare`. Loading `amssymb` afterwards would
+%%   clash; stys/story also guards `amssymb` against `unicode-math`.
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\story@chinesetrue
+\RequirePackage{stys/story}
+
+%% Clean PDF metadata string for `\thssnl` line breaks inside `\etitle`.
+\@ifpackageloaded{hyperref}{%
+  \pdfstringdefDisableCommands{\def\thssnl{ }}%
+}{}
+
+%% At \begin{document}:
+%% 1. In double-blind mode, switch `eabstract` to `beabstract` automatically so
+%%    `manus/fronts/abstract.tex` needs no conditional wrapper.
+%% 2. Prefer `.eps` inside `\maketitle` so TeX Live's `pkulogo.eps` is converted
+%%    on the fly with embedded Base-14 fonts (via `latexmkrc`'s `xdvipdfmx -D`)
+%%    instead of using TeX Live's prebuilt `pkulogo.pdf` (unembedded Times-Bold).
+%% 3. When BibTeX + `gbt7714` (`natbib`) is active (and `biblatex` is not),
+%%    match PKU's TOC/header/font/spacing conventions for the bibliography.
+\AtBeginDocument{%
+  \ifblind
+    \let\eabstract\beabstract
+    \let\endeabstract\endbeabstract
+  \fi
+  \let\story@pku@orig@maketitle\maketitle
+  \renewcommand{\maketitle}{%
+    \let\story@pku@saved@ext\Gin@extensions
+    \DeclareGraphicsExtensions{.eps,.pdf,.png,.jpg,.jpeg}%
+    \story@pku@orig@maketitle
+    \let\Gin@extensions\story@pku@saved@ext
+  }%
+  \@ifpackageloaded{biblatex}{}{%
+    \@ifpackageloaded{natbib}{%
+      \renewcommand{\bibsection}{\specialchap{\bibname}}%
+      \renewcommand{\bibfont}{\zihao{5}\linespread{1.27}\selectfont}%
+      \setlength{\bibsep}{3bp}%
+    }{}%
+  }%
+}
+
+%% ---------------------------------------------------------------------------
+%% Profile loader (\storyloadprofile) and PKU metadata hook (\storyunivsetup)
+%% ---------------------------------------------------------------------------
+\RequirePackage{expl3}
+\ExplSyntaxOn
+
+\tl_new:N \l__story_pku_title_en_tl
+\tl_new:N \l__story_pku_title_zh_tl
+\tl_new:N \l__story_pku_author_en_tl
+\tl_new:N \l__story_pku_author_zh_tl
+\tl_new:N \l__story_pku_univ_en_tl
+\tl_new:N \l__story_pku_univ_zh_tl
+\tl_new:N \l__story_pku_dept_en_tl
+\tl_new:N \l__story_pku_dept_zh_tl
+\tl_new:N \l__story_pku_sub_en_tl
+\tl_new:N \l__story_pku_sub_zh_tl
+\tl_new:N \l__story_pku_deg_en_tl
+\tl_new:N \l__story_pku_deg_zh_tl
+\tl_new:N \l__story_pku_adv_en_tl
+\tl_new:N \l__story_pku_adv_zh_tl
+\tl_new:N \l__story_pku_comm_en_tl
+\tl_new:N \l__story_pku_comm_zh_tl
+\tl_new:N \l__story_pku_date_en_tl
+\tl_new:N \l__story_pku_date_zh_tl
+\tl_new:N \l__story_pku_copy_tl
+
+\tl_new:N \l__story_pku_work_tl
+\tl_new:N \l__story_pku_pre_tl
+\tl_new:N \l__story_pku_post_tl
+\tl_new:N \g__story_pku_univsetup_tl
+\bool_new:N \g__story_pku_in_profile_bool
+
+%% Extract raw EN (#1) and ZH (#2) token lists from #3 without expanding any
+%% fragile commands (\thssnl, \\, \&, \LaTeX, etc.). Handles bilingual
+%% \storylocalized{EN}{ZH} as well as plain monolingual text and mixed forms.
+\cs_new_protected:Npn \__story_pku_split:NNn #1#2#3
+  {
+    \tl_clear:N #1
+    \tl_clear:N #2
+    \tl_set:Nn \l__story_pku_work_tl {#3}
+    \tl_trim_spaces:N \l__story_pku_work_tl
+    \__story_pku_split_loop:NNV #1 #2 \l__story_pku_work_tl
+  }
+
+\cs_new_protected:Npn \__story_pku_split_loop:NNn #1#2#3
+  {
+    \tl_if_empty:nF {#3}
+      {
+        \__story_pku_split_scan:NNw #1 #2
+          \q_mark #3 \q_mark \storylocalized { \q_nil } { \q_nil } \q_stop
+      }
+  }
+\cs_generate_variant:Nn \__story_pku_split_loop:NNn { NNV }
+
+\cs_new_protected:Npn \__story_pku_split_scan:NNw
+    #1#2 #3 \storylocalized #4#5#6 \q_stop
+  {
+    \tl_set:Nn \l__story_pku_pre_tl {#3}
+    \tl_remove_once:Nn \l__story_pku_pre_tl { \q_mark }
+    \quark_if_nil:nTF {#4}
+      {
+        \tl_remove_once:Nn \l__story_pku_pre_tl { \q_mark }
+        \tl_put_right:NV #1 \l__story_pku_pre_tl
+        \tl_put_right:NV #2 \l__story_pku_pre_tl
+      }
+      {
+        \tl_put_right:NV #1 \l__story_pku_pre_tl
+        \tl_put_right:NV #2 \l__story_pku_pre_tl
+        \tl_put_right:Nn #1 {#4}
+        \tl_put_right:Nn #2 {#5}
+        \__story_pku_strip_sentinel:w \q_mark #6 \q_stop
+        \__story_pku_split_loop:NNV #1 #2 \l__story_pku_post_tl
+      }
+  }
+
+\cs_new_protected:Npn \__story_pku_strip_sentinel:w
+    #1 \q_mark \storylocalized #2#3 \q_stop
+  {
+    \tl_set:Nn \l__story_pku_post_tl {#1}
+    \tl_remove_once:Nn \l__story_pku_post_tl { \q_mark }
+  }
+
+\cs_new_protected:Npn \storyunivsetup #1
+  {
+    \bool_if:NTF \g__story_pku_in_profile_bool
+      {
+        \tl_if_blank:nF {#1}
+          {
+            \tl_if_empty:NF \g__story_pku_univsetup_tl
+              { \tl_gput_right:Nn \g__story_pku_univsetup_tl { , } }
+            \tl_gput_right:Nn \g__story_pku_univsetup_tl {#1}
+          }
+      }
+      {
+        \tl_if_blank:nF {#1}
+          { \pkuthssinfo {#1} }
+      }
+  }
+
+\cs_new_protected:Npn \storyloadprofile #1
+  {
+    \tl_gclear:N \g__story_pku_univsetup_tl
+    \tl_clear:N \l__story_pku_title_en_tl
+    \tl_clear:N \l__story_pku_title_zh_tl
+    \tl_clear:N \l__story_pku_author_en_tl
+    \tl_clear:N \l__story_pku_author_zh_tl
+    \tl_clear:N \l__story_pku_univ_en_tl
+    \tl_clear:N \l__story_pku_univ_zh_tl
+    \tl_clear:N \l__story_pku_dept_en_tl
+    \tl_clear:N \l__story_pku_dept_zh_tl
+    \tl_clear:N \l__story_pku_sub_en_tl
+    \tl_clear:N \l__story_pku_sub_zh_tl
+    \tl_clear:N \l__story_pku_deg_en_tl
+    \tl_clear:N \l__story_pku_deg_zh_tl
+    \tl_clear:N \l__story_pku_adv_en_tl
+    \tl_clear:N \l__story_pku_adv_zh_tl
+    \tl_clear:N \l__story_pku_comm_en_tl
+    \tl_clear:N \l__story_pku_comm_zh_tl
+    \tl_clear:N \l__story_pku_date_en_tl
+    \tl_clear:N \l__story_pku_date_zh_tl
+    \tl_clear:N \l__story_pku_copy_tl
+
+    %% Save native/STORY field commands before loading profile.tex.
+    \cs_set_eq:NN \__story_pku_orig_title:               \title
+    \cs_set_eq:NN \__story_pku_orig_author:              \author
+    \cs_set_eq:NN \__story_pku_orig_university:          \university
+    \cs_set_eq:NN \__story_pku_orig_department:          \department
+    \cs_set_eq:NN \__story_pku_orig_submissionstatement: \submissionstatement
+    \cs_set_eq:NN \__story_pku_orig_degree:              \degree
+    \cs_set_eq:NN \__story_pku_orig_advisor:             \advisor
+    \cs_set_eq:NN \__story_pku_orig_committee:           \committee
+    \cs_set_eq:NN \__story_pku_orig_graduationdate:      \graduationdate
+    \cs_set_eq:NN \__story_pku_orig_copyrightyear:       \copyrightyear
+
+    %% Capture STORY's 1-arg fields without expanding fragile commands.
+    \cs_set_protected:Npn \title ##1
+      { \__story_pku_split:NNn \l__story_pku_title_en_tl \l__story_pku_title_zh_tl {##1} }
+    \cs_set_protected:Npn \author ##1
+      { \__story_pku_split:NNn \l__story_pku_author_en_tl \l__story_pku_author_zh_tl {##1} }
+    \cs_set_protected:Npn \university ##1
+      {
+        \tl_gset:Nn \story@university {##1}
+        \__story_pku_split:NNn \l__story_pku_univ_en_tl \l__story_pku_univ_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \department ##1
+      {
+        \tl_gset:Nn \story@department {##1}
+        \__story_pku_split:NNn \l__story_pku_dept_en_tl \l__story_pku_dept_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \submissionstatement ##1
+      {
+        \tl_gset:Nn \story@submissionstatement {##1}
+        \__story_pku_split:NNn \l__story_pku_sub_en_tl \l__story_pku_sub_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \degree ##1
+      {
+        \tl_gset:Nn \story@degree {##1}
+        \__story_pku_split:NNn \l__story_pku_deg_en_tl \l__story_pku_deg_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \advisor ##1
+      {
+        \tl_gset:Nn \story@advisor {##1}
+        \__story_pku_split:NNn \l__story_pku_adv_en_tl \l__story_pku_adv_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \committee ##1
+      {
+        \tl_gset:Nn \story@committee {##1}
+        \__story_pku_split:NNn \l__story_pku_comm_en_tl \l__story_pku_comm_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \graduationdate ##1
+      {
+        \tl_gset:Nn \story@graduationdate {##1}
+        \__story_pku_split:NNn \l__story_pku_date_en_tl \l__story_pku_date_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \copyrightyear ##1
+      {
+        \tl_gset:Nn \story@copyrightyear {##1}
+        \tl_set:Nn \l__story_pku_copy_tl {##1}
+      }
+
+    \bool_gset_true:N \g__story_pku_in_profile_bool
+    \input{#1}
+    \bool_gset_false:N \g__story_pku_in_profile_bool
+
+    %% Restore native/STORY field commands immediately.
+    \cs_set_eq:NN \title               \__story_pku_orig_title:
+    \cs_set_eq:NN \author              \__story_pku_orig_author:
+    \cs_set_eq:NN \university          \__story_pku_orig_university:
+    \cs_set_eq:NN \department          \__story_pku_orig_department:
+    \cs_set_eq:NN \submissionstatement \__story_pku_orig_submissionstatement:
+    \cs_set_eq:NN \degree              \__story_pku_orig_degree:
+    \cs_set_eq:NN \advisor             \__story_pku_orig_advisor:
+    \cs_set_eq:NN \committee           \__story_pku_orig_committee:
+    \cs_set_eq:NN \graduationdate      \__story_pku_orig_graduationdate:
+    \cs_set_eq:NN \copyrightyear       \__story_pku_orig_copyrightyear:
+
+    %% Forward safe defaults, extracted STORY fields, and \storyunivsetup{...}
+    %% to \pkuthssinfo{...} without expanding fragile payload commands.
+    \expanded
+      {
+        \noexpand\pkuthssinfo
+          {
+            cthesisname = { \exp_not:o \story@pku@def@cthesisname },
+            ethesisname = { \exp_not:o \story@pku@def@ethesisname },
+            thesiscover = { \exp_not:o \story@pku@def@thesiscover },
+            studentid   = {},
+            cmajor      = {},
+            emajor      = {},
+            direction   = {},
+            mentorlines = { 1 },
+            ckeywords   = {},
+            ekeywords   = {},
+            degreetype  = { 1 },
+            blindid     = {},
+            discipline  = {},
+            ctitle      = { \exp_not:V \l__story_pku_title_zh_tl },
+            etitle      = { \exp_not:V \l__story_pku_title_en_tl },
+            cauthor     = { \exp_not:V \l__story_pku_author_zh_tl },
+            eauthor     = { \exp_not:V \l__story_pku_author_en_tl },
+            \tl_if_empty:NF \l__story_pku_univ_zh_tl
+              { cuniversity = { \exp_not:V \l__story_pku_univ_zh_tl }, }
+            \tl_if_empty:NF \l__story_pku_univ_en_tl
+              { euniversity = { \exp_not:V \l__story_pku_univ_en_tl }, }
+            school      = { \exp_not:V \l__story_pku_dept_zh_tl },
+            cmentor     = { \exp_not:V \l__story_pku_adv_zh_tl },
+            ementor     = { \exp_not:V \l__story_pku_adv_en_tl },
+            date        = { \exp_not:V \l__story_pku_date_zh_tl }
+            \tl_if_empty:NF \g__story_pku_univsetup_tl
+              { , \exp_not:V \g__story_pku_univsetup_tl }
+          }
+      }
+
+    %% Guard numeric fields expected by pkuthss.cls (\ifnum\@degreetype, \mentorlines).
+    \tl_if_empty:NT \@degreetype { \degreetype{0} }
+    \tl_if_empty:NT \mentorlines { \def\mentorlines{1} }
+  }
+
+\ExplSyntaxOff
+
+%% ---------------------------------------------------------------------------
+%% PKU copyright & originality/authorization statements
+%% ---------------------------------------------------------------------------
+%% pkuthss.cls v1.9.4 does not define built-in `\pkucopyright` or `\origin`
+%% macros; instead, the official pkuthss distribution provides
+%% `example/chap/copy.tex` and `example/chap/origin.tex` under the 3-clause BSD
+%% license:
+%%   Copyright (c) 2008-2009 solvethis
+%%   Copyright (c) 2010-2017,2021 Casper Ti. Vector
+%%   Copyright (c) 2021 Kurapica
+%%   All rights reserved. (BSD-3-Clause; see texdoc pkuthss / example/chap/.)
+%% Wrapped here with `\providecommand` so any future native class command wins.
+\providecommand{\pkucopyright}{%
+  \chapter*{版权声明}%
+  \thispagestyle{empty}%
+  任何收存和保管本论文各种版本的单位和个人，%
+  未经本论文作者同意，不得将本论文转借他人，%
+  亦不得随意复制、抄录、拍照或以任何方式传播。%
+  否则，引起有碍作者著作权之问题，将可能承担法律责任。\par
+}
+
+\providecommand{\origin}{%
+  {%
+    \ctexset{section = {
+      format+ = {\centering}, beforeskip = {40bp}, afterskip = {15bp}
+    }}%
+    \specialchap{北京大学学位论文原创性声明和使用授权说明}%
+    \thispagestyle{empty}%
+    \mbox{}\vspace*{-3em}%
+    \section*{原创性声明}%
+    本人郑重声明：所呈交的学位论文，是本人在导师的指导下，%
+    独立进行研究工作所取得的成果。%
+    除文中已经注明引用的内容外，%
+    本论文不含任何其他个人或集体已经发表或撰写过的作品或成果。%
+    对本文的研究做出重要贡献的个人和集体，均已在文中以明确方式标明。%
+    本声明的法律结果由本人承担。\par
+    \vskip 1em
+    \rightline{%
+      论文作者签名：\hspace{5em}%
+      日期：\hspace{2em}年\hspace{2em}月\hspace{2em}日%
+    }%
+    \section*{%
+      学位论文使用授权说明\\[-0.33em]%
+      \textmd{\zihao{5}（必须装订在提交学校图书馆的印刷本）}%
+    }%
+    本人完全了解北京大学关于收集、保存、使用学位论文的规定，即：\par
+    \begin{itemize}
+      \item 按照学校要求提交学位论文的印刷本和电子版本；
+      \item 学校有权保存学位论文的印刷本和电子版，%
+            并提供目录检索与阅览服务，在校园网上提供服务；
+      \item 学校可以采用影印、缩印、数字化或其它复制手段保存论文；
+      \item 因某种特殊原因须要延迟发布学位论文电子版，%
+            授权学校 $\Box$\nobreakspace{}一年 /
+            $\Box$\nobreakspace{}两年 /
+            $\Box$\nobreakspace{}三年以后，在校园网上全文发布。
+    \end{itemize}
+    \centerline{（保密论文在解密后遵守此规定）}%
+    \vskip 1em
+    \rightline{%
+      论文作者签名：\hspace{5em}导师签名：\hspace{5em}%
+      日期：\hspace{2em}年\hspace{2em}月\hspace{2em}日%
+    }%
+    \par
+  }%
+}
+
+\endinput

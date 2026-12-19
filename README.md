@@ -1,3 +1,8 @@
+> **Peking University (PKU) Template Branch (`pku`)**
+> Adapted for Peking University graduate theses (master's and doctoral) using TeX Live's built-in `pkuthss` class (XeLaTeX + `gbt7714` BibTeX default, with optional `biblatex`/`biber`).
+> See [TEMPLATE.md](TEMPLATE.md) for PKU-specific options, metadata mapping (`degree/profile.tex` + `\storyunivsetup`), double-blind review, and bibliography switches.
+> Upstream STORY workflow documentation follows below.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

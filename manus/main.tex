@@ -1,55 +1,94 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
-%% Build: bash execs/run.sh
-%% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY 北京大学学位论文入口（基于 TeX Live 内置 pkuthss 文档类，仅支持硕士/博士研究生学位论文）。
+%% 构建：bash execs/run.sh
+%% 检查：bash execs/scpts/lint.sh
+%%
+%% 常用选项说明（pkuthss 基于 ctexbook）：
+%%   - UTF8：XeLaTeX 编译必需。
+%%   - fontset=fandol：默认采用 TeX Live 内置的 Fandol 开源中文字体，保证 macOS/Linux/Windows 零配置可编译；
+%%     如遇生僻字或正式提交需改用系统字体，可改为 fontset=mac、fontset=windows、fontset=ubuntu 或 fontset=none。
+%%   - doctor（默认）/ master：由 stys/story-pku 提供的学位层级便捷开关，自动设定封面与页眉的博士/硕士名称
+%%     （也可在 degree/profile.tex 的 \storyunivsetup 中显式指定 cthesisname / ethesisname / thesiscover 覆盖）。
+%%   - blind：启用双盲评审模式（封面切换为 \makeblind，英文摘要切换为 beabstract，自动跳过致谢）；
+%%     也可保留默认类选项并取消下方 \blindtrue 注释。
+%%   - ugly：严格按学校书面格式说明调整字号与页边距（详见 texdoc pkuthss）。
+%%   - openany：取消双面排版时章末自动插入的空白页。
+%%
+%% 硕士学位论文示例：
+%% \documentclass[UTF8,fontset=fandol,master]{pkuthss}
+%% 双盲评审版示例：
+%% \documentclass[UTF8,fontset=fandol,blind]{pkuthss}
+%% 严格字号与去空白页示例：
+%% \documentclass[UTF8,fontset=fandol,ugly,openany]{pkuthss}
+\documentclass[UTF8,fontset=fandol]{pkuthss}
+\usepackage{stys/story-pku}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% 方式一（默认，兼容全部 TeX Live 平台）：BibTeX + gbt7714（GB/T 7714-2015 顺序编码制）。
+%% manus/bibs/reference.bib 至少包含一条记录且正文已有引用后，取消文末 \bibliographystyle 与 \bibliography 注释。
+\usepackage{gbt7714}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% 方式二（pkuthss 原生推荐，需可用的 biber 程序）：biblatex + biber。
+%% 启用此方式时请先注释上方 \usepackage{gbt7714} 与文末 BibTeX 两行，再取消下列配置与文末 \printbibliography 注释：
+%% - pkuthss 原生 caspervector 样式（西文在前 sorting=ecnyt，中文在前 sorting=cenyt，按引用顺序 sorting=none；
+%%   需更接近国标可加 ugly 选项）：
+% \usepackage[backend=biber,style=caspervector,utf8,sorting=ecnyt]{biblatex}
+%% - 或 GB/T 7714-2015 biblatex 样式：
+% \usepackage[backend=biber,style=gb7714-2015]{biblatex}
+% \renewcommand*{\bibfont}{\zihao{5}\linespread{1.27}\selectfont}
+% \setlength{\bibitemsep}{3bp}
+% \addbibresource{bibs/reference.bib}
 
-%% Thesis-wide notation belongs here and in notes/notation.md.
-% \newcommand{\method}{MethodName\xspace}
+%% 如需双盲评审，除在 \documentclass 中加入 blind 外，也可取消下行注释：
+% \blindtrue
+
+%% 学位与封面元数据以 degree/profile.tex 为唯一事实源。
+\storyloadprofile{../degree/profile}
+
+%% 如需去掉 PDF 中超链接彩色边框（默认仅屏幕可见、打印不显示），取消下行注释：
+% \hypersetup{hidelinks}
+
+%% 全文统一使用的符号命令写在这里，并同步登记到 notes/notation.md。
+% \newcommand{\method}{方法名称\xspace}
 
 \begin{document}
 
-\hypersetup{pageanchor=false}
-\maketitle
-\hypersetup{pageanchor=true}
+%% 前置部分（封面与版权声明不编页码，摘要与目录使用大写罗马数字页码）。
 \frontmatter
+\pagestyle{empty}
+\ifblind\makeblind\else\maketitle\fi
+\cleardoublepage
+\pkucopyright
+
+\cleardoublepage
+\pagestyle{plain}
+\pagenumbering{Roman}
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
-%% Uncomment when the thesis contains figures or tables.
+%% 论文包含图或表且学院要求图/表目录时，取消相应注释。
 % \listoffigures
 % \listoftables
 
+%% 正文部分。
 \mainmatter
-%% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
-%% input each one here in outline order.
+%% 按 notes/outline.md 的顺序加载已确认的章节。
 % \input{chaps/01_introduction}
 
-\appendix
-%% Uncomment once an appendix holds real supporting material; an empty appendix
-%% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
-
-\backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
+%% 参考文献（manus/bibs/reference.bib 至少包含一条记录且正文已有引用后再取消注释）。
+%% 默认方式一（BibTeX + gbt7714）：
+% \bibliographystyle{gbt7714-numerical}
 % \bibliography{bibs/reference}
+%% 方式二（biblatex + biber，需先在导言区切换为 biblatex）：
+% \printbibliography[heading=bibintoc,title={参考文献}]
+
+%% 附录部分（写入实质补充材料后再取消注释；空附录无法通过归档门控 7）。
+\appendix
+% \input{backs/a_supporting-material-zh}
+
+%% 后置部分（双盲评审时自动跳过致谢）。
+\backmatter
+\ifblind\else\input{fronts/acknowledgements-zh}\fi
+\origin
 
 \end{document}

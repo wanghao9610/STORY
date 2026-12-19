@@ -1,3 +1,8 @@
+> **北京大学学位论文模板分支（`pku`）**
+> 本分支基于 TeX Live 内置的 `pkuthss` 文档类适配北京大学研究生（硕士/博士）学位论文（默认 XeLaTeX + `gbt7714` BibTeX，可选 `biblatex`/`biber`）。
+> 北京大学专属选项、元数据映射（`degree/profile.tex` 与 `\storyunivsetup`）、双盲评审及参考文献切换请参阅 [TEMPLATE.md](TEMPLATE.md)。
+> 以下为 STORY 上游通用工作流文档。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>
