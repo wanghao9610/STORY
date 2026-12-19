@@ -8,7 +8,7 @@
 
 **语言：** [English](README.md) | 简体中文
 
-STORY 把多年的研究生阶段研究组织成一部连贯、可答辩、可归档的硕士学位论文或博士学位论文。它把手稿、研究证据、出版物复用、学位要求、章节计划、贡献与论断记录、委员会反馈、答辩材料、修改过程及归档历史放在可预测的位置。研究者和 AI 写作 agent 依据同一套由仓库拥有的指令协作，因此即使一次对话早已结束，学位论文仍可在后续会话中继续推进并接受复核。
+STORY 把学术研究与工程实践成果组织成一部连贯、可答辩、可归档的本科毕业论文（或本科毕业设计）、硕士学位论文或博士学位论文。它把手稿、研究证据、出版物复用、学位要求、章节计划、贡献与论断记录、委员会反馈、答辩材料、修改过程及归档历史放在可预测的位置。研究者和 AI 写作 agent 依据同一套由仓库拥有的指令协作，因此即使一次对话早已结束，学位论文仍可在后续会话中继续推进并接受复核。
 
 这套系统的核心契约是来源可追溯。论文中的每项定量或比较性陈述，都必须追溯到 `mates/` 下带指纹的文件，否则就以 `\todo{...}` 显式保留为未解决项；关于引用文献的每项断言，都必须能由阅读笔记或已导入材料核验；每项学位贡献都要记录对应的证据、章节、出版物和归属边界。因此，STORY 把学位论文视为对研究的综合，而不是把若干论文简单拼接在一起。
 
@@ -54,17 +54,17 @@ STORY 有两层：本仓库是**模板**；一部学位论文对应一个**实�
 | --- | --- | --- |
 | **STAR** — Systematic Toolchain for AI Research | 推进一个研究项目：从想法出发，经可复现实验，产出可直接用于论文的证据。 | [官网](https://wanghao9610.github.io/STAR/index_zh.html) · [GitHub](https://github.com/wanghao9610/STAR) |
 | **STAGE** — Systematic Toolchain for Authoring, Guiding, and Editing | 把一项研究贡献写成可追溯的论文，贯穿评审、回复与投稿打包。 | [官网](https://wanghao9610.github.io/STAGE/index_zh.html) · [GitHub](https://github.com/wanghao9610/STAGE) |
-| **STORY** — Systematic Toolchain for Organizing Research over Years | 把研究生阶段的研究组织成可答辩、可归档的硕士或博士学位论文。 | **当前项目** · [官网](https://wanghao9610.github.io/STORY/index_zh.html) · [GitHub](https://github.com/wanghao9610/STORY) |
+| **STORY** — Systematic Toolchain for Organizing Research over Years | 把学术研究或毕业设计成果组织成可答辩、可归档的本科毕业论文（或毕业设计）、硕士或博士学位论文。 | **当前项目** · [官网](https://wanghao9610.github.io/STORY/index_zh.html) · [GitHub](https://github.com/wanghao9610/STORY) |
 
 三者之间的交接是单向且可审计的：STAR 产出研究记录与实验结果；STAGE 把一项贡献写成论文并保存其评审历史；STORY 把相关材料快照为只读证据，并在学位尺度上进行综合。上游数值有误时，应在来源处修正后重新导入，绝不能直接修改快照。
 
 ## STORY 提供什么
 
 - **完整的学位论文工作区**：前置部分、章节、附录、图、表、参考文献、学校记录、里程碑和持久化待办各归其位。
-- **通用且可构建的 LaTeX 模板**：同时支持英文与简体中文的硕士、博士学位论文，把可复用 class、写作宏和参考文献样式与论文内容分离。
+- **通用且可构建的 LaTeX 模板**：同时支持英文与简体中文的本科毕业论文（含毕业设计）、硕士与博士学位论文，把可复用 class、写作宏和参考文献样式与论文内容分离。
 - **带指纹的证据层**：`mates/` 可以从多个 STAR、STAGE、STORY 或结构化通用仓库导入指定材料，并保留来源路径、commit、导入日期和 SHA-256 指纹。
 - **学位论文层面的事实源**：`notes/` 下的中心论点、研究主线、贡献映射、出版与复用映射、章节结构、符号表、风格、阅读笔记和论断记录表由各自负责的工作流按需创建。
-- **学位层级感知标准**：`degree/profile.tex` 选择 `master` 或 `doctoral`；该事实未知时，层级相关的综合、评审、答辩和归档关口不会启用。
+- **学位层级感知标准**：`degree/profile.tex` 选择 `bachelor`（学术研究型本科毕业论文或工程/毕业设计）、`master` 或 `doctoral`；该事实未知时，层级相关的综合、评审与答辩要求不会启用，而归档关口 1–8 及证据与归属标准在三个层级上保持一致。
 - **学校事实与猜测分离**：正式要求、标题页措辞、委员会记录、模板、限制、批准和截止日期只能来自作者确认过的来源，并放在 `degree/` 与 `miles/` 下。
 - **由十六个 skill 覆盖完整生命周期**：接入、证据整理、综合、提纲、章节起草、图、表、参考文献、文字润色、审计、模拟评审、反馈处理、答辩、归档和状态汇报。
 - **确定性的构建、检查与机械辅助脚本**：`execs/run.sh` 在源目录外构建；`lint.sh` 检查引用、todo、学位档案一致性、页数限制、格式，并通过 `--deposit` 核验全部确定性归档门控；`fmt.sh` 让英文正文保持一句一行并支持仅加锚点的等价校验（`--check-equiv`）；`import.sh` 支持漂移对比（`--diff`）、完整性校验（`--check`）、人工登记（`--register`）与论断影响反查（`--impact`）；`.agents/scripts/{rekey,refs}.sh` 自动化章节/资源重编键与文献引用同步。
@@ -113,7 +113,12 @@ STORY/
 │   ├── run.sh                     # 学位论文构建入口
 │   ├── update.sh                  # 同步上游工作流；--adopt 安装骨架
 │   └── scpts/                     # import.sh、lint.sh、fmt.sh、inputs.sh
-├── docs/                          # 文档网站与工作流指南
+├── docs/                          # 项目文档
+│   ├── index.html                 # GitHub Pages 文档入口（→ htmls/story.html）
+│   ├── exmps/                     # 自述式双语 LaTeX 示例学位论文及预构建中英文 PDF
+│   ├── htmls/                     # 落地页：story.html + story_zh.html
+│   ├── mds/story-workflow/        # 工作流规约与 skill 指南（由上游管理）
+│   └── srcs/                      # 文档图片及其他静态资源
 ├── .story/memory/                 # 项目记忆；local/ 被 git 忽略
 ├── .agents/                       # 中立 skill（含 references/ 与 7 个 Perl 工具）、/story、/story-auto、8 核 scripts/ 与 rekey/refs
 ├── .codex/                        # Codex hook、manifest 与 $story / $story-auto 插件
@@ -141,6 +146,7 @@ STORY/
 | `miles/` | Milestones | 每次开题、考核、答辩、修改轮或归档尝试一个目录 |
 | `execs/` | Executions | 构建与更新入口；`scpts/` 保存工具脚本 |
 | `wkdrs/` | Work directories | 构建产物与临时报告，不是持久项目状态 |
+| `exmps/` | Examples | 自述式双语 LaTeX 学位论文模板示例与预构建 PDF |
 | `mds/` | Markdowns | 按主题组织的 Markdown 文档 |
 | `srcs/` | Static sources | 文档图片与可编辑视觉源文件 |
 
@@ -155,14 +161,32 @@ STORY/
 | 层 | 文件 | 负责内容 |
 | --- | --- | --- |
 | 学位论文入口 | `manus/main.tex` 或 `manus/main-zh.tex` | 前置/章节/后置顺序、全文宏、参考文献启用 |
-| 外观层 | `manus/stys/story.cls` | book 布局、页面尺寸、标题页、标题、本地化、链接与引用 |
-| 写作层 | `manus/stys/story.sty` | 章节和表格使用的 `\todo`、交叉引用辅助、受保护表格宏（`\tablestyle`、`Light*` 高亮色）与写作宏 |
+| 外观层 | `manus/stys/story.cls` | 极简全衬线出版级 book 版式、页面尺寸、专著式封面、页眉页脚、标题层级、图表标题、算法排版、本地化、链接与引用 |
+| 写作层 | `manus/stys/story.sty` | `\todo`、纯黑 `\cmark`/`\xmark`、双语交叉引用辅助、受保护表格宏（`\tablestyle`、`x`/`y`/`z`/`P`/`Y`、`Light*` 高亮色）、`\graphicspath` 及换类兜底宏 |
 | 参考文献样式 | `manus/stys/story.bst` | 参考文献条目的排版方式 |
 | 学位事实 | `degree/profile.tex` | 学位层级、论文语言、正式标题页字段、经确认页数上限 |
 
 项目专属命令，例如 `\newcommand{\method}{...}`，应写在入口文件中，而不是写入 `story.cls` 或 `story.sty`。这种分层便于审查学校格式适配；实例拥有整个 `manus/` 树，`execs/update.sh` 永远不会替换它。
 
-class 接受常规 `book` 选项（包括 `letterpaper`、`b5paper`、`openright` 及 `geometry` 的 `paper=` 选项），以及 `draft|final`、`en|english|zh|chinese`、`cjk`、`fontset=<name>`（默认 `fandol`）、`nobib|biblatex`（跳过 `natbib`）与 `authoryear|numbers`。默认模式是英文正式版（final mode），默认 A4 纸张与 `openany`。英文入口使用 `\documentclass[oneside]{stys/story}`；中文起始模板使用 `\documentclass[oneside,zh]{stys/story}`，并包含 `% !TeX program = xelatex` 指令。`cjk` 让英文学位论文也能排印中文：在 XeLaTeX 或 LuaLaTeX 下，它以 `scheme=plain` 与所选 `fontset` 加载 `ctex`，英文标题与版式保持不变；在 pdfLaTeX 下，class 报错停止，并提示改用 `% !TeX program = xelatex`；与 `zh` 同用时不起作用。class 在 `\begin{document}` 自动填充 PDF 的 `pdftitle`/`pdfauthor` 元数据（尊重手动 `\hypersetup` 覆盖），内置中文 `cleveref` 交叉引用格式（`第 ... 章`、`第 ... 节` 及中文连接词 `和`/`、`/`至`），并在前置环境中尊重 `\if@openright`。`manus/stys/story.sty` 为 `degree/profile.tex` 宏提供 `\providecommand` 兜底及宏包冲突保护，因此切换学校官方模板类时 `\input{../degree/profile}` 不会崩溃；`manus/stys/story.bst` 在无 `eprint` 的 `@misc` 条目中保留 URL，并在 `@misc`、`@unpublished`、`@article` 中规范输出去重后的 `eprint`。两个起始模板默认注释掉空的附录 A（避免新克隆直接触发归档门控 7 失败）；`manus/main-zh.tex` 还提供 `fontset=` 覆盖及 `nobib` + `biblatex` + `biber` + `gb7714-2015` 的注释切换示例。
+**`story.cls`（v0.7）——选项与出版级字体排印。** class 接受常规 `book` 选项（`10pt|11pt|12pt`、`oneside|twoside`、`openany|openright`、`letterpaper`、`b5paper` 及 `geometry` 的 `paper=` 选项），以及 `draft|final`、`en|english|zh|chinese`、`cjk`、`fontset=<name>`（默认 `fandol`）、中文模式下的 `zihao=<value>` 透传、`nobib|biblatex`（跳过 `natbib`）与 `authoryear|numbers`。默认模式为英文正式版（final mode），采用 A4 纸张、`oneside`、`openany`、`margin=2.5cm` 与 `bindingoffset=0.6cm` 装订偏移；正文字号与行距默认英文 `11pt`（`1.25` 倍行距）、中文 `zihao=-4`（可用 `zihao=` 覆盖，`1.38` 倍行距）。字体采用极简全衬线出版级组合——`XCharter` + `newtxmath` + `zi4`/`Inconsolatazi4`（缺失时自动回退至 `lmodern`/`cmvtt`）——并在 `zh` 与 `en+cjk` 模式下衔接 `ctexbook`/`ctex` 中文字体（默认 `fandol`，可通过 `fontset=` 覆盖）。`cjk` 让英文学位论文也能排印中文：在 XeLaTeX 或 LuaLaTeX 下，它以 `scheme=plain` 加载 `ctex`，英文标题与版式保持不变；在 pdfLaTeX 下，class 报错停止，并提示改用 `% !TeX program = xelatex`；与 `zh` 同用时不起作用。
+
+**专著式版面、页眉、标题与算法。** 正文、标题与封面均采用纯黑出版墨色；可选的 `\thesiscolor{black|blue|green}`（默认 `black`）仅用于超链接与文献引用着色。`\maketitle` 排版居中的极简专著式封面，支持可选的 `\thesislogo[height]{file}` 与 `\shorttitle{...}`（供页眉短标题使用，缺省时回退到 `\title`）。页眉基于 `fancyhdr` 单顶细线样式（`oneside` 为左短标题 + 右章名；`twoside` 为偶数页章名 + 奇数页节名；章首页 `plain` 样式仅保留页码、无顶线），搭配极简眉标式章标题（英文用 `titlesec`，中文用原生 `\ctexset`）。`caption`/`subcaption` 采用竖线分隔符（`|`）并将表题置于表上方；`algorithm`/`algpseudocode` 按章编号，行号标签为 `<algorithm>.<line>` 并提供双语 `\algref`（`Algorithm` / `算法`）。class 还在 `\begin{document}` 自动填充 PDF 的 `pdftitle`/`pdfauthor` 元数据（尊重手动 `\hypersetup` 覆盖），内置中文 `cleveref` 交叉引用格式（`第 ... 章`、`第 ... 节`、`算法 ...` 及中文连接词 `和`/`、`/`至`），并在前置环境中尊重 `\if@openright`。
+
+**`story.sty`（v0.5）、`story.bst` 与起始模板。** `manus/stys/story.sty` 提供 `\todo{...}`、纯黑墨色 `pifont` `\cmark`/`\xmark`（兼容三线表，宏包缺失时优雅回退）、`\parahead`/`\headbf`、双语 `\chapref`/`\figref`/`\tabref`/`\eqnref`/`\appref`/`\algref`、受保护表格宏（`\tablestyle`、`x`/`y`/`z`/`P`/`Y` 列型、`Light*` 高亮色）、`\graphicspath{{figs/srcs/}}`，以及 `degree/profile.tex` 元数据宏和 `\thesiscolor`/`\thesislogo`/`\shorttitle` 的 `\providecommand` 兜底——配合宏包冲突保护，确保将 `story.cls` 替换为学校官方模板类或编译 `beamer` 答辩演示文稿时均不崩溃。`manus/stys/story.bst` 在无 `eprint` 的 `@misc` 条目中保留 URL，并在 `@misc`、`@unpublished`、`@article` 中规范输出去重后的 `eprint`。英文入口使用 `\documentclass[oneside]{stys/story}`，中文起始模板使用 `\documentclass[oneside,zh]{stys/story}` 并包含 `% !TeX program = xelatex` 指令；两者均附有字号/`twoside,openright` 选项及 `\thesiscolor`/`\shorttitle`/`\thesislogo` 的注释示例，且默认注释掉空的附录 A（避免新克隆直接触发归档门控 7 失败）；`manus/main-zh.tex` 还提供 `fontset=` 覆盖及 `nobib` + `biblatex` + `biber` + `gb7714-2015` 的注释切换示例。
+
+**模板示例。** [`docs/exmps/main.tex`](docs/exmps/main.tex)（英文，`pdflatex`）与 [`docs/exmps/main-zh.tex`](docs/exmps/main-zh.tex)（简体中文、含中英双摘要，`xelatex`）是两份自述式双语示例学位论文，共用同一份 [`docs/exmps/profile.tex`](docs/exmps/profile.tex) 并沿用相同的模块化布局（`fronts/`、`chaps/`、`backs/`、`figs/`、`tabs/`、`bibs/`，以及指向 `manus/stys` 的 `stys/`），完整展示专著式封面、眉标式章标题、公式、按章编号算法、本地化矢量插图、正文色带表与附录开放表、参考文献排版以及一处演示用 `\todo{}` 标记。仓库已内置两个版本的预构建 PDF——[英文 PDF](docs/exmps/story-en.pdf)（[网页预览](https://wanghao9610.github.io/STORY/exmps/story-en.pdf)）与[简体中文 PDF](docs/exmps/story-zh.pdf)（[网页预览](https://wanghao9610.github.io/STORY/exmps/story-zh.pdf)）——也可以随时用 `execs/run.sh` 在本地以默认 `oneside` 或双面印刷 `twoside,openright` 版式重新编译：
+
+```bash
+# 默认 oneside 单面版式（英文由 pdflatex 编译，简体中文由 xelatex 编译）
+bash execs/run.sh --main docs/exmps/main.tex --outdir wkdrs/builds/exmps_en
+bash execs/run.sh --main docs/exmps/main-zh.tex --outdir wkdrs/builds/exmps_zh
+
+# 双面印刷版式（twoside,openright，无需修改 main.tex / main-zh.tex）
+bash execs/run.sh --main docs/exmps/main.tex --outdir wkdrs/builds/exmps_en_twoside \
+  -usepretex='\PassOptionsToClass{twoside,openright}{stys/story}'
+bash execs/run.sh --main docs/exmps/main-zh.tex --outdir wkdrs/builds/exmps_zh_twoside \
+  -usepretex='\PassOptionsToClass{twoside,openright}{stys/story}'
+```
 
 ### 英文与简体中文
 
@@ -189,11 +213,12 @@ bash execs/scpts/lint.sh
 在 `degree/profile.tex` 中只设置一个经作者确认的学位模式：
 
 ```tex
-% degree_level: master
+% degree_level: bachelor
+% 或：degree_level: master
 % 或：degree_level: doctoral
 ```
 
-学位层级特意不做成 `.env` 选项，因为它是持久的学校事实。缺失值保持未知；非法值，以及 `\degree` 字段中与所选层级冲突的措辞，会使 lint 失败；题名不参与检查，因此经批准的题名可以含有“Doctor”或“Master”这样的学科用词。`% dissertation_language` 取 `en` 或 `zh`：留空时 lint 发出警告，其他任何值都会使 lint 失败。STORY 只应用已选层级的贡献标准，也只应用学校实际要求的里程碑。
+学位层级特意不做成 `.env` 选项，因为它是持久的学校事实。缺失值保持未知；非法值，以及 `\degree` 字段中与所选层级冲突的措辞（在本科/学士、硕士、博士三者间双向互斥检查），会使 lint 失败；题名不参与检查，因此经批准的题名可以含有“Bachelor”、“Master”或“Doctor”这样的学科用词。`% dissertation_language` 取 `en` 或 `zh`：留空时 lint 发出警告，其他任何值都会使 lint 失败。STORY 只应用已选层级的贡献标准——在本科层级同时覆盖学术研究型毕业论文与工程/毕业设计（`% thesis_type:` 常见值包括 `monograph`、`publication-based`、`hybrid`、`research-thesis`、`capstone-design`）——并只应用学校实际要求的里程碑。归档关口 1–8 以及证据、引用与归属标准在三个层级上完全一致；没有复用或相关出版物时，`notes/publications.md` 支持写明带日期的确认缺席行，而 `degree/committee.md` 只需保留培养项目实际要求的 confirmed 角色行（适用时可仅为导师，或导师 + 评阅教师）。
 
 仓库自带的 class 有意保持通用。学校正式模板、标题页措辞、页边距、前置部分顺序、页数限制、截止日期、提交门户、延迟公开选择和审批规则，都必须来自作者确认过的正式材料。规范档案写在 `degree/profile.tex`，带来源的检查表写在 `degree/requirements.md`，里程碑专属规则写在 `miles/<slug>/milestone.yml`。标题页上印在学位名称上方的提交说明也是学位档案字段之一：把 `\submissionstatement{...}` 设为正式模板中的原文；模板不印此说明时写 `\submissionstatement{}`，该行随之省去。在此之前，标题页印出占位文字 `Submission Statement`（中文为 `提交说明`），lint 会把它与其他标题页占位符一起报告；学位档案中根本没有 `\submissionstatement` 行时，lint 也会警告。你拿到的正式模板原样保存在 `miles/<slug>/template/` 下，`fmt.sh` 从不重排它；论文实际用来构建的 class 放在 `manus/stys/`。不得凭记忆静默改写 STORY 的通用源文件树。
 
@@ -312,7 +337,7 @@ bash execs/scpts/fmt.sh --check
 - **`execs/scpts/lint.sh`** 默认先构建（`--no-build` 复用上次构建；`--outdir` 指定构建目录；`--deposit` 执行完整的确定性归档门控预检）。每次运行都以 `Result:` 行结尾：
   - **硬失败：** 构建失败、未定义或重复定义的标签/引用、BibTeX/Biber 错误、可见 `\todo` 标记（按 TeX 规则读取，跳过 verbatim 环境与未接线的 `retired` 章节）、`manus/` 下不可读/UTF-16/UTF-32 `.tex` 文件或坏软链、不可读的 `degree/profile.tex`、非法或冲突的学位元数据、非法的 `milestone.yml` 或台账状态值、篡改/缺失/未登记的 `mates/` 条目，以及超出已确认的 `max_pages` 上限（取非 supervision 的 `status: active` 里程碑，否则取 `degree/profile.tex`）。
   - **警告：** 标题页占位符、STORY class 下未设置或不一致的 `dissertation_language`、未设置的 `degree_level`、`degree/requirements.md` 未勾选条目、未接线或顺序错位的章节 `\input`、不合 §5 的文件名、PDF 过期（活跃输入比 PDF 更新）、overfull box、缺失字符、格式漂移（英文），以及建议性公式化正文模式（即使在 `LC_ALL=C` 下仍按 UTF-8 检查中文，且绝不作为 AI 创作的证明）。
-- **全新克隆首次运行的正常告警（Day 1）：** 在全新克隆上运行 `bash execs/scpts/lint.sh` 会以 `0` 退出（`Result: pass with ... warning(s)`）。在确认学校事实前，以下四类警告属于正常开局状态：未设置的 `degree_level`、未设置的 `dissertation_language`、`degree/profile.tex` 中的标题页占位符，以及 `degree/requirements.md` 中 16 条未解决项。起草期间因 `\todo{...}` 导致的 lint 报红同样是预期状态，只阻塞归档，不阻塞起草。
+- **全新克隆首次运行的正常告警（Day 1）：** 在全新克隆上运行 `bash execs/scpts/lint.sh` 会以 `0` 退出（`Result: pass with ... warning(s)`）。在确认学校事实前，以下四类警告属于正常开局状态：未设置的 `degree_level`、未设置的 `dissertation_language`、`degree/profile.tex` 中的标题页占位符，以及 `degree/requirements.md` 中 18 条未解决项。起草期间因 `\todo{...}` 导致的 lint 报红同样是预期状态，只阻塞归档，不阻塞起草。
 - **`execs/scpts/fmt.sh`** 使用 `.latexindent.yaml` 在不改变排版文本的前提下让英文正文保持一句一行：逐字节保留 `verbatim`/`Verbatim`/`lstlisting`/`minted`/`alltt` 环境、保护手动断行的中文段落、跳过 `manus/stys/`、`manus/figs/srcs/` 与 `miles/*/template/`，并拒绝任何会改变排版文本的改写（以 `2` 退出且不改文件）。可用 `fmt.sh --check-equiv <orig> <new>` 校验仅加注释/锚点的修改（如 `story-chap-drafter trace`）；中文正文请手动保持一句一行。
 
 ### 6. 启动学位论文工作流
@@ -394,7 +419,7 @@ slug 为缩写：`proj` 项目（project），`evid` 证据（evidence），`syn
 - source-commit: 3f2a91c
 - sha256: 8a31...
 - imported: 2026-08-23
-- covers: imported graduate-research evidence
+- covers: imported thesis evidence
 ```
 
 随后，`manus/` 中每个定量或比较性句子都必须有邻近来源锚点，或论断记录表中的证据链接：
@@ -414,7 +439,7 @@ slug 为缩写：`proj` 项目（project），`evid` 证据（evidence），`syn
 
 ## 学位里程碑
 
-每个适用的开题、考核、年度考核、预答辩、外审、答辩、修改轮、归档或学校专属事件，都有一个 `miles/<slug>/` 目录。STORY 不会仅仅因为其他学校或另一学位层级使用某个里程碑，就要求当前论文也创建它。
+每个适用的开题、考核、中期检查、年度考核、预答辩、外审、答辩、修改轮、归档或学校专属事件，都有一个 `miles/<slug>/` 目录。STORY 不会仅仅因为其他学校或另一学位层级使用某个里程碑，就要求当前论文也创建它。
 
 ```text
 miles/<slug>/
@@ -427,7 +452,7 @@ miles/<slug>/
 └── RECORD_<date>.md        # 冻结结果；status: completed 前必须存在
 ```
 
-`milestone.yml` 的类型可以是 `proposal`、`review`、`annual-review`、`pre-defense`、`external-examination`、`defense`、`correction`、`deposit`、`supervision` 或 `other`；状态可以是 `planned`、`active`、`blocked`、`completed` 或 `cancelled`。`supervision` 是存放导师或合作者非正式反馈的常设 `miles/supervision/` 记录：它从不是当前里程碑，不需要 RECORD，只以自己的承诺为关口。日期、页数限制、正式名称和要求来源在确认前保持为空。
+`milestone.yml` 的类型可以是 `proposal`、`review`、`midterm-review`、`annual-review`、`pre-defense`、`external-examination`、`defense`、`correction`、`deposit`、`supervision` 或 `other`；状态可以是 `planned`、`active`、`blocked`、`completed` 或 `cancelled`。`supervision` 是存放导师或合作者非正式反馈的常设 `miles/supervision/` 记录：它从不是当前里程碑，不需要 RECORD，只以自己的承诺为关口。日期、页数限制、正式名称和要求来源在确认前保持为空。
 
 收到的反馈永远不在原处编辑。回复为每点记录 `accepted`、`completed`、`planned`、`disagreed` 或 `needs-author`，承诺的修改也会成为 `tasks/` 下的复选框。只有当 `story-depo-packer` 报告[规约 §6（Deposit gates）](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates)（英文）中的每个关口都通过时，归档才算就绪。
 
@@ -583,7 +608,7 @@ bash execs/update.sh --prune-retired
 ## 环境要求
 
 - Git 2.25+、Bash 3.2+ 与系统核心 Perl 5（仅用标准库；七个确定性 skill 工具 `audit_inputs.pl`、`cite_check.pl`、`check_conservation.pl`、`style_metrics.pl`、`audit_figs.pl`、`fig_render.pl`、`fig_check.pl` 零 CPAN、零 Python 依赖）
-- 带 `latexmk` 的较完整 TeX Live 或 MacTeX
+- 带 `latexmk` 的较完整 TeX Live（2022+）或 MacTeX（`story.cls` 使用 `fancyhdr`、`titlesec`、`caption`、`enumitem`、`algorithm`/`algpseudocode`、`cleveref` 与 `natbib`；可选宏包 `XCharter`、`newtxmath`、`zi4`、`pifont`、`nicematrix` 与 `siunitx` 缺失时自动优雅降级）
 - 用于手稿格式化的 `latexindent`
 - 简体中文模板以及 `cjk` 选项下的中文摘要所需的 CTeX，以及 XeLaTeX 或 LuaLaTeX
 - Poppler 命令行工具（`pdfinfo`、`pdffonts`、`pdftotext`、`pdftoppm`），用于页数统计、归档字体与 Type 3 检查、`fig_check.pl` 的 PDF/重叠/`strays` 核验与 3× PNG 预览（缺失时显式降级并给出说明）

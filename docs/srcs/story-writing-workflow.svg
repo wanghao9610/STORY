@@ -405,8 +405,8 @@
 
   <rect x="960" y="1068" width="340" height="92" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
   <text class="lh" x="978" y="1092">THE DEGREE LEVEL IS CONFIRMED, NEVER INFERRED</text>
-  <text class="cb" x="978" y="1114">% degree_level in degree/profile.tex decides which</text>
-  <text class="cb" x="978" y="1132">contributions and milestones apply: master’s or doctoral.</text>
+  <text class="cb" x="978" y="1114">% degree_level in profile.tex sets which contributions</text>
+  <text class="cb" x="978" y="1132">and milestones apply: bachelor’s, master’s, or doctoral.</text>
   <text class="ef" x="978" y="1152">author-confirmed facts only · conventions §1</text>
 
   <!-- ============ LEGEND ============ -->

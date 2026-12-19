@@ -2,7 +2,7 @@
 
 **Language:** English | [简体中文](writing-workflow-skills.zh-CN.md)
 
-STORY provides sixteen connected thesis-workflow skills that turn years of graduate research into a defensible, deposit-ready master's thesis or doctoral dissertation: a repository wired to one or more research/paper projects or standalone evidence, a read-only fingerprinted evidence store under `mates/`, an author-confirmed degree profile and institutional checklist under `degree/`, a thesis-level narrative whose degree contributions and reused publications are tracked separately from claims, an outline with chapter briefs and owner-keyed visual plans, evidence-bound chapters and tables and figures, a verified bibliography and reading-note base, prose polished without moving a single fact or number, deterministic zero-Python claims and citations audits bound by `inputs_sha256`, a degree-appropriate mock examination, an immutable feedback-and-promise loop, an optional defense deck, and a deposit preflight and freeze record.
+STORY provides sixteen connected thesis-workflow skills that turn academic research or engineering/capstone work into a defensible, deposit-ready bachelor's thesis (or undergraduate capstone design), master's thesis, or doctoral dissertation: a repository wired to one or more research/paper projects or standalone evidence, a read-only fingerprinted evidence store under `mates/`, an author-confirmed degree profile and institutional checklist under `degree/`, a thesis-level narrative whose degree contributions and reused publications are tracked separately from claims, an outline with chapter briefs and owner-keyed visual plans, evidence-bound chapters and tables and figures, a verified bibliography and reading-note base, prose polished without moving a single fact or number, deterministic zero-Python claims and citations audits bound by `inputs_sha256`, a degree-appropriate mock examination, an immutable feedback-and-promise loop, an optional defense deck, and a deposit preflight and freeze record.
 
 This guide is one tight reference per skill. The rules every skill shares — sources of truth, degree-level contract, lazy creation, evidence anchors, record statuses, publication reuse, chapter and file naming, the [human-writing contract](writing-workflow-conventions.md#human-writing-contract), milestones and Deposit Gates 1–8, git auto-commit and outward-transfer rules, verification, project memory, and harness adapters — live in [writing-workflow-conventions.md](writing-workflow-conventions.md); each skill loads only the sections its manifest names via the conventions' top-level `Section loading map`. A fresh clone ships no prefilled `notes/*.md` files: each owning skill creates its artifacts on first use, and downstream consumers treat absence as an uninitialized stage.
 
@@ -14,7 +14,7 @@ an existing thesis draft, or a fresh clone
     seed unsourced claims, verify build (never commits)
 
 institutional facts (author-confirmed in degree/profile.tex, requirements.md, committee.md)
-  % degree_level: master | doctoral   % dissertation_language: en | zh
+  % degree_level: bachelor | master | doctoral   % dissertation_language: en | zh
 
 evidence (STAR / STAGE / STORY / generic repos, or manual files)
   → story-evid-curator: snapshot, register, pin, integrity-check — mates/MANIFEST.md (never commits)
@@ -108,7 +108,7 @@ The evidence gate. Imports selected artifacts from STAR, STAGE, STORY, or struct
 
 ### story-syns-coach
 
-Explicit-only (`†`). Shapes the thesis-level research narrative after confirming `% degree_level` (`master` vs `doctoral`) in `degree/profile.tex`. It creates or updates `notes/story.md` (one-sentence thesis, problem, central argument, `RQ1`+, research arc, synthesis, scope/limitations), `notes/contributions.md` (`D001`+ mapped to RQs, evidence, publications, chapters, and attribution), `notes/publications.md` (`P001`+ with full authorship, candidate contribution, reuse/overlap, and sourced permission/policy status — or a dated confirmed-absence line when none is in scope), and `notes/claims.md` (`C001`+ seeded as `proposed`), plus a fast record-only path for author-supplied publication facts. Moves `notes/story.md` to `status: finalized` and contributions to `confirmed` only on explicit confirmation, then commits its explicit paths.
+Explicit-only (`†`). Shapes the thesis-level narrative after confirming `% degree_level` (`bachelor`, `master`, or `doctoral`) in `degree/profile.tex`, covering both academic research theses and undergraduate engineering/capstone designs. It creates or updates `notes/story.md` (one-sentence thesis, problem, central argument, `RQ1`+, research or design arc, synthesis, scope/limitations), `notes/contributions.md` (`D001`+ mapped to RQs, evidence, publications, chapters, and attribution), `notes/publications.md` (`P001`+ with full authorship, candidate contribution, reuse/overlap, and sourced permission/policy status — or a dated confirmed-absence line when none is in scope), and `notes/claims.md` (`C001`+ seeded as `proposed`), plus a fast record-only path for author-supplied publication facts. Moves `notes/story.md` to `status: finalized` and contributions to `confirmed` only on explicit confirmation, then commits its explicit paths.
 
 ### story-outl-planner
 

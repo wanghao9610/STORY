@@ -4,7 +4,7 @@
 
 本文件是 `writing-workflow-skills.md` 的中文对照版，随英文版同步维护，供人阅读；两版冲突时以英文版为准。
 
-STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的研究生阶段研究组织成一部可答辩、可归档的硕士学位论文或博士学位论文：一个与多个研究/论文仓库或独立证据衔接的工作区、一份位于 `mates/` 的带指纹只读证据库、一份位于 `degree/` 的经作者确认的学位档案与学校要求检查表、一套将学位贡献与出版物复用同论断记录分开管理的论文总叙事、一份带章节简报与按宿主编键视觉计划的大纲、受证据约束的章节与图表、核验过的参考文献与阅读笔记库、不改动任何事实与数字的文字润色、基于 `inputs_sha256` 的零 Python 确定性论断与引用审计、适合学位层级的模拟评审、不可篡改的反馈与承诺闭环、按需启用的答辩准备，以及归档预检与冻结记录。
+STORY 提供十六个彼此衔接的学位论文工作流 skill，把学术研究或工程实践成果组织成一部可答辩、可归档的本科毕业论文（或本科毕业设计）、硕士学位论文或博士学位论文：一个与多个研究/论文仓库或独立证据衔接的工作区、一份位于 `mates/` 的带指纹只读证据库、一份位于 `degree/` 的经作者确认的学位档案与学校要求检查表、一套将学位贡献与出版物复用同论断记录分开管理的论文总叙事、一份带章节简报与按宿主编键视觉计划的大纲、受证据约束的章节与图表、核验过的参考文献与阅读笔记库、不改动任何事实与数字的文字润色、基于 `inputs_sha256` 的零 Python 确定性论断与引用审计、适合学位层级的模拟评审、不可篡改的反馈与承诺闭环、按需启用的答辩准备，以及归档预检与冻结记录。
 
 本指南为每个 skill 提供一段紧凑参考。所有 skill 共同遵守的规则——事实源、学位层级契约、按需创建、证据锚点、记录状态、出版物复用、章节与文件命名、[学术自然写作契约](writing-workflow-conventions.md#human-writing-contract)、里程碑与归档关口 1–8、Git 自动提交与向外传输边界、验证、项目记忆以及 harness 适配——统一定义在 [writing-workflow-conventions.md](writing-workflow-conventions.md)（英文）；每个 skill 借助该文件顶部的 `Section loading map` 按需只读其清单点名的章节。新克隆不预置 `notes/*.md` 文件：各负责 skill 在首次使用时创建自己拥有的产物，下游 skill 把缺失视为阶段尚未初始化。
 
@@ -16,7 +16,7 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
     将既有定量陈述登记为 unsourced 论断并验证构建（从不提交）
 
 学校事实（由作者在 degree/profile.tex、requirements.md、committee.md 中确认）
-  % degree_level: master | doctoral   % dissertation_language: en | zh
+  % degree_level: bachelor | master | doctoral   % dissertation_language: en | zh
 
 证据（STAR / STAGE / STORY / 通用仓库，或人工文件）
   → story-evid-curator：快照、登记、固定版本与完整性检查 —— mates/MANIFEST.md（从不提交）
@@ -110,7 +110,7 @@ STORY 提供十六个彼此衔接的学位论文工作流 skill，把多年的�
 
 ### story-syns-coach
 
-仅限显式调用（`†`）。在确认 `degree/profile.tex` 中的 `% degree_level`（`master` 或 `doctoral`）后塑造论文整体叙事。它创建或更新 `notes/story.md`（一句话核心论点、研究问题、中心论证、`RQ1`+、研究主线、论文级综合、范围与局限）、`notes/contributions.md`（`D001`+ 映射到研究问题、证据、出版物、章节与作者归属）、`notes/publications.md`（`P001`+ 记录完整作者、候选人贡献、复用与重叠、带来源的许可/政策状态；无复用时写带日期的确认缺席行）以及 `notes/claims.md`（将 `C001`+ 登记为 `proposed`），并支持只记录作者提供出版物复用事实的快捷路径。仅在作者明确确认后才把 `notes/story.md` 置为 `status: finalized`、贡献置为 `confirmed`，随后按显式路径提交。
+仅限显式调用（`†`）。在确认 `degree/profile.tex` 中的 `% degree_level`（`bachelor`、`master` 或 `doctoral`）后塑造论文整体叙事，同时覆盖学术研究型论文与本科工程/毕业设计。它创建或更新 `notes/story.md`（一句话核心论点、研究问题、中心论证、`RQ1`+、研究或设计主线、论文级综合、范围与局限）、`notes/contributions.md`（`D001`+ 映射到研究问题、证据、出版物、章节与作者归属）、`notes/publications.md`（`P001`+ 记录完整作者、候选人贡献、复用与重叠、带来源的许可/政策状态；无复用时写带日期的确认缺席行）以及 `notes/claims.md`（将 `C001`+ 登记为 `proposed`），并支持只记录作者提供出版物复用事实的快捷路径。仅在作者明确确认后才把 `notes/story.md` 置为 `status: finalized`、贡献置为 `confirmed`，随后按显式路径提交。
 
 ### story-outl-planner
 

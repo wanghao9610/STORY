@@ -8,7 +8,7 @@
 
 **Language:** English | [简体中文](README.zh-CN.md)
 
-STORY turns years of graduate research into one coherent, defensible, and deposit-ready master's thesis or doctoral dissertation. It keeps the manuscript, research evidence, publication reuse, degree requirements, chapter plans, contribution and claim records, committee feedback, defense materials, corrections, and deposit history in predictable locations. Researchers and AI writing agents work from the same repository-owned instructions, so the thesis can be resumed across sessions and examined long after a particular chat has disappeared.
+STORY turns academic research and engineering work into one coherent, defensible, and deposit-ready bachelor's thesis (or undergraduate capstone design), master's thesis, or doctoral dissertation. It keeps the manuscript, research evidence, publication reuse, degree requirements, chapter plans, contribution and claim records, committee feedback, defense materials, corrections, and deposit history in predictable locations. Researchers and AI writing agents work from the same repository-owned instructions, so the thesis can be resumed across sessions and examined long after a particular chat has disappeared.
 
 The central contract is provenance. Every quantitative or comparative statement in the thesis traces to a fingerprinted file under `mates/` or remains visibly unresolved as `\todo{...}`; every assertion about cited work is checked against a reading note or imported source; every degree contribution records its evidence, chapter, publication, and attribution boundaries. STORY therefore treats a thesis as a synthesis of research rather than a stack of papers pasted together.
 
@@ -54,17 +54,17 @@ The three projects cover successive scales of a researcher's work. Use any one i
 | --- | --- | --- |
 | **STAR** — Systematic Toolchain for AI Research | Runs one research project from idea through reproducible experiments and paper-ready evidence. | [Website](https://wanghao9610.github.io/STAR/) · [GitHub](https://github.com/wanghao9610/STAR) |
 | **STAGE** — Systematic Toolchain for Authoring, Guiding, and Editing | Turns one research contribution into a traceable paper, review cycle, and submission package. | [Website](https://wanghao9610.github.io/STAGE/) · [GitHub](https://github.com/wanghao9610/STAGE) |
-| **STORY** — Systematic Toolchain for Organizing Research over Years | Shapes graduate research into a defensible master's thesis or doctoral dissertation, defense, and deposit. | **Current project** · [Website](https://wanghao9610.github.io/STORY/) · [GitHub](https://github.com/wanghao9610/STORY) |
+| **STORY** — Systematic Toolchain for Organizing Research over Years | Shapes academic research or capstone design work into a defensible bachelor's thesis (or undergraduate capstone design), master's thesis, or doctoral dissertation, defense, and deposit. | **Current project** · [Website](https://wanghao9610.github.io/STORY/) · [GitHub](https://github.com/wanghao9610/STORY) |
 
 The handoff is one-way and auditable: STAR produces research records and results; STAGE turns a contribution into a paper and its review history; STORY snapshots the relevant artifacts as read-only evidence and synthesizes them at degree scale. Fix an upstream value at its source, then re-import it—never edit the snapshot in place.
 
 ## What STORY provides
 
 - **A complete thesis workspace** for front matter, chapters, appendices, figures, tables, bibliography, institutional records, milestones, and durable open work.
-- **A generic, buildable LaTeX template** for English and Simplified Chinese master's theses and doctoral dissertations, with the reusable class, authoring macros, and bibliography style separated from thesis content.
+- **A generic, buildable LaTeX template** for English and Simplified Chinese bachelor's theses (including undergraduate capstone designs), master's theses, and doctoral dissertations, with the reusable class, authoring macros, and bibliography style separated from thesis content.
 - **A fingerprinted evidence layer** under `mates/`, importing selected artifacts from multiple STAR, STAGE, STORY, or structured generic repositories while preserving source paths, commits, import dates, and SHA-256 fingerprints.
 - **A thesis-level source of truth** under `notes/`: the central argument, research arc, contribution map, publication/reuse map, chapter architecture, notation, style, reading notes, and claim ledger are created on demand by their owning workflows.
-- **Degree-aware standards**: `degree/profile.tex` selects `master` or `doctoral`; level-specific synthesis, examination, defense, and deposit gates remain disabled while that fact is unknown.
+- **Degree-aware standards**: `degree/profile.tex` selects `bachelor` (academic research or engineering/capstone design), `master`, or `doctoral`; level-specific synthesis, examination, and defense expectations stay disabled while that fact is unknown, while Deposit Gates 1–8 and the evidence/attribution bar remain uniform across all three levels.
 - **Institutional facts kept separate from guesses**: official requirements, title-page wording, committee records, templates, limits, approvals, and deadlines enter only from author-confirmed sources under `degree/` and `miles/`.
 - **The full thesis lifecycle through sixteen skills**: adoption, evidence curation, synthesis, outlining, chapter drafting, figures, tables, references, copy editing, audits, mock examination, feedback resolution, defense, deposit, and status reporting.
 - **Deterministic build, checks, and mechanical helpers**: `execs/run.sh` builds out of tree; `lint.sh` checks references, todos, degree-profile consistency, page limits, formatting, and (`--deposit`) all deterministic deposit gates; `fmt.sh` keeps English prose at one sentence per line and verifies anchor-only equivalence (`--check-equiv`); `import.sh` tracks drift (`--diff`), integrity (`--check`), manual registration (`--register`), and claim impact (`--impact`); `.agents/scripts/{rekey,refs}.sh` automate chapter/asset rekeying and citation syncing.
@@ -113,7 +113,12 @@ STORY/
 │   ├── run.sh                     # Thesis build entry point
 │   ├── update.sh                  # Sync upstream workflow files; --adopt installs the skeleton
 │   └── scpts/                     # import.sh, lint.sh, fmt.sh, inputs.sh
-├── docs/                          # Documentation site and workflow guides
+├── docs/                          # Project documentation
+│   ├── index.html                 # Documentation entry point for GitHub Pages (→ htmls/story.html)
+│   ├── exmps/                     # Self-documenting bilingual LaTeX example theses + prebuilt EN/ZH PDFs
+│   ├── htmls/                     # Landing pages: story.html + story_zh.html
+│   ├── mds/story-workflow/        # Conventions + skills guide (upstream-managed)
+│   └── srcs/                      # Documentation images and other static assets
 ├── .story/memory/                 # Project memory; local/ is git-ignored
 ├── .agents/                       # Neutral skills (+ references/ & 7 Perl helpers), /story, /story-auto, 8-core scripts/ + rekey/refs
 ├── .codex/                        # Codex hooks, manifests, and $story / $story-auto plugin
@@ -141,6 +146,7 @@ The abbreviated directory names follow STAR and STAGE:
 | `miles/` | Milestones | One directory per proposal, review, defense, correction round, or deposit attempt |
 | `execs/` | Executions | Build and update entry points; `scpts/` holds utilities |
 | `wkdrs/` | Work directories | Builds and ephemeral reports, never durable project state |
+| `exmps/` | Examples | Self-documenting bilingual LaTeX thesis examples and prebuilt PDFs |
 | `mds/` | Markdowns | Markdown documentation grouped by topic |
 | `srcs/` | Static sources | Documentation images and editable visual sources |
 
@@ -155,14 +161,32 @@ The template separates reusable typesetting from author-owned content and instit
 | Layer | File | Owns |
 | --- | --- | --- |
 | Thesis entry point | `manus/main.tex` or `manus/main-zh.tex` | Front/chapter/back order, thesis-wide macros, bibliography activation |
-| The look | `manus/stys/story.cls` | Book layout, page geometry, title page, headings, localization, hyperlinks, citations |
-| The authoring layer | `manus/stys/story.sty` | `\todo`, reference helpers, guarded table macros (`\tablestyle`, `Light*` tints), and writing macros used by chapters and tables |
+| The look | `manus/stys/story.cls` | Minimalist all-serif editorial book layout, page geometry, monograph cover, running headers, headings, captions, algorithms, localization, hyperlinks, citations |
+| The authoring layer | `manus/stys/story.sty` | `\todo`, monochrome `\cmark`/`\xmark`, bilingual reference helpers, guarded table macros (`\tablestyle`, `x`/`y`/`z`/`P`/`Y`, `Light*` tints), `\graphicspath`, and institutional-swap fallbacks |
 | Bibliography style | `manus/stys/story.bst` | How bibliography entries are typeset |
 | Degree facts | `degree/profile.tex` | Degree level, thesis language, official title-page fields, confirmed page limit |
 
 Project-specific commands such as `\newcommand{\method}{...}` belong in the entry point, not in `story.cls` or `story.sty`. The separation makes an institutional-format adaptation reviewable; an instance owns its entire `manus/` tree, and `execs/update.sh` never replaces it.
 
-The class accepts normal `book` options (including `letterpaper`, `b5paper`, `openright`, and `geometry` `paper=` options) plus `draft|final`, `en|english|zh|chinese`, `cjk`, `fontset=<name>` (default `fandol`), `nobib|biblatex` (skip `natbib`), and `authoryear|numbers`. The default is English final mode on A4 paper with `openany`. The included English entry point uses `\documentclass[oneside]{stys/story}`; the Chinese starter uses `\documentclass[oneside,zh]{stys/story}` and a `% !TeX program = xelatex` directive. `cjk` lets an English thesis typeset Chinese text: under XeLaTeX or LuaLaTeX it loads `ctex` with `scheme=plain` and the configured `fontset`, which leaves English headings and layout as they are; under pdfLaTeX the class stops with an error asking for `% !TeX program = xelatex`; with `zh` it has no effect. The class populates PDF `pdftitle`/`pdfauthor` metadata at `\begin{document}` (honoring explicit `\hypersetup` overrides), formats Chinese `cleveref` cross-references (`第 ... 章`, `第 ... 节`, Chinese conjunctions `和`/`、`/`至`), and respects `\if@openright` in front-matter environments. `manus/stys/story.sty` supplies `\providecommand` fallbacks for `degree/profile.tex` macros and package guards so swapping `story.cls` for an institutional class never breaks `\input{../degree/profile}`, and `manus/stys/story.bst` retains URLs on `@misc` entries lacking `eprint` while rendering deduplicated `eprint` identifiers across `@misc`, `@unpublished`, and `@article`. Both starters leave the empty Appendix A `\input` commented out until real supporting material is added (so a fresh starter does not fail Deposit Gate 7), and `manus/main-zh.tex` includes commented examples for switching `fontset=` or enabling `biblatex` + `biber` + `gb7714-2015` with `nobib`.
+**`story.cls` (v0.7) — options and editorial typography.** The class accepts normal `book` options (`10pt|11pt|12pt`, `oneside|twoside`, `openany|openright`, `letterpaper`, `b5paper`, and `geometry` `paper=` options) plus `draft|final`, `en|english|zh|chinese`, `cjk`, `fontset=<name>` (default `fandol`), `zihao=<value>` passthrough in Chinese mode, `nobib|biblatex` (skip `natbib`), and `authoryear|numbers`. The default is English final mode on A4 paper with `oneside`, `openany`, `margin=2.5cm`, and `bindingoffset=0.6cm`; body typography defaults to `11pt` with `1.25` leading in English and `zihao=-4` (overridable via `zihao=`) with `1.38` leading in Chinese. It pairs a minimalist all-serif editorial stack — `XCharter` + `newtxmath` + `zi4`/`Inconsolatazi4` (falling back automatically to `lmodern`/`cmvtt` when absent) — with `ctexbook`/`ctex` CJK fonts (`fandol` default, overridable via `fontset=`) in `zh` and `en+cjk` modes. Under XeLaTeX or LuaLaTeX, `cjk` loads `ctex` with `scheme=plain` so an English thesis can typeset Chinese text without altering English headings or layout; under pdfLaTeX, `cjk` stops with an error asking for `% !TeX program = xelatex`; with `zh` it has no effect.
+
+**Monograph layout, headers, captions, and algorithms.** Body text, headings, and the cover stay in pure editorial ink; optional `\thesiscolor{black|blue|green}` (default `black`) colors hyperlinks and citations only. `\maketitle` sets a centered minimalist monograph cover with optional `\thesislogo[height]{file}` and `\shorttitle{...}` (used in running headers, falling back to `\title`). Running headers use `fancyhdr` with a single top hairline (`oneside`: short title left and chapter right; `twoside`: chapter on even pages and section on odd pages; clean folio-only `plain` chapter openers with no header rule), paired with minimalist eyebrow chapter openers (`titlesec` in English, native `\ctexset` in Chinese). `caption`/`subcaption` uses a bar label separator (`|`) with top-placed table captions; `algorithm`/`algpseudocode` numbers algorithms by chapter with `<algorithm>.<line>` line labels and bilingual `\algref` (`Algorithm` / `算法`). The class also populates PDF `pdftitle`/`pdfauthor` metadata at `\begin{document}` (honoring explicit `\hypersetup` overrides), formats Chinese `cleveref` cross-references (`第 ... 章`, `第 ... 节`, `算法 ...`, Chinese conjunctions `和`/`、`/`至`), and respects `\if@openright` in front-matter environments.
+
+**`story.sty` (v0.5), `story.bst`, and starters.** `manus/stys/story.sty` provides `\todo{...}`, monochrome `pifont` `\cmark`/`\xmark` (three-line-table safe, with graceful fallback), `\parahead`/`\headbf`, bilingual `\chapref`/`\figref`/`\tabref`/`\eqnref`/`\appref`/`\algref`, guarded table macros (`\tablestyle`, `x`/`y`/`z`/`P`/`Y` column types, `Light*` tints), `\graphicspath{{figs/srcs/}}`, and `\providecommand` fallbacks for `degree/profile.tex` metadata macros plus `\thesiscolor`, `\thesislogo`, and `\shorttitle` — alongside package guards so swapping `story.cls` for an institutional class or compiling a `beamer` defense deck never breaks. `manus/stys/story.bst` retains URLs on `@misc` entries lacking `eprint` while rendering deduplicated `eprint` identifiers across `@misc`, `@unpublished`, and `@article`. The English entry point uses `\documentclass[oneside]{stys/story}` and the Chinese starter uses `\documentclass[oneside,zh]{stys/story}` with `% !TeX program = xelatex`; both include commented examples for font-size/`twoside,openright` options and `\thesiscolor`/`\shorttitle`/`\thesislogo`, leave the empty Appendix A `\input` commented out until real supporting material is added (so a fresh starter does not fail Deposit Gate 7), and `manus/main-zh.tex` includes commented examples for switching `fontset=` or enabling `biblatex` + `biber` + `gb7714-2015` with `nobib`.
+
+**Template examples.** Self-documenting bilingual example theses live in [`docs/exmps/main.tex`](docs/exmps/main.tex) (English, `pdflatex`) and [`docs/exmps/main-zh.tex`](docs/exmps/main-zh.tex) (Simplified Chinese with dual abstracts, `xelatex`), sharing one [`docs/exmps/profile.tex`](docs/exmps/profile.tex) and the same modular layout (`fronts/`, `chaps/`, `backs/`, `figs/`, `tabs/`, `bibs/`, and `stys/` linked to `manus/stys`) to showcase the monograph cover, eyebrow chapter openers, equations, chapter-numbered algorithms, localized vector figures, banded main and open appendix tables, bibliography formatting, and a demonstration `\todo{}` marker. Prebuilt PDFs are checked in for both editions — [English PDF](docs/exmps/story-en.pdf) ([web preview](https://wanghao9610.github.io/STORY/exmps/story-en.pdf)) and [Simplified Chinese PDF](docs/exmps/story-zh.pdf) ([web preview](https://wanghao9610.github.io/STORY/exmps/story-zh.pdf)) — and you can rebuild either locally in default `oneside` or `twoside,openright` layout with `execs/run.sh`:
+
+```bash
+# Default oneside layout (English via pdflatex, Simplified Chinese via xelatex)
+bash execs/run.sh --main docs/exmps/main.tex --outdir wkdrs/builds/exmps_en
+bash execs/run.sh --main docs/exmps/main-zh.tex --outdir wkdrs/builds/exmps_zh
+
+# Double-sided print layout (twoside,openright — without editing main.tex / main-zh.tex)
+bash execs/run.sh --main docs/exmps/main.tex --outdir wkdrs/builds/exmps_en_twoside \
+  -usepretex='\PassOptionsToClass{twoside,openright}{stys/story}'
+bash execs/run.sh --main docs/exmps/main-zh.tex --outdir wkdrs/builds/exmps_zh_twoside \
+  -usepretex='\PassOptionsToClass{twoside,openright}{stys/story}'
+```
 
 ### English and Simplified Chinese
 
@@ -189,11 +213,12 @@ When `degree/requirements.md` requires abstracts in both languages, each abstrac
 Set exactly one author-confirmed degree mode in `degree/profile.tex`:
 
 ```tex
-% degree_level: master
+% degree_level: bachelor
+% or: degree_level: master
 % or: degree_level: doctoral
 ```
 
-The level is deliberately not an `.env` option: it is a durable institutional fact. Missing stays unknown. An invalid value, and wording in the `\degree` field that conflicts with the selected level, fail lint; the title is not checked, so an approved title may use a subject word such as “Doctor” or “Master”. `% dissertation_language` takes `en` or `zh`: lint warns while it is empty and fails on any other value. STORY applies only the selected level's contribution expectations and only those milestones the institution actually requires.
+The level is deliberately not an `.env` option: it is a durable institutional fact. Missing stays unknown. An invalid value, and wording in the `\degree` field that conflicts with the selected level (checked 3-way across bachelor's, master's, and doctoral wording), fail lint; the title is not checked, so an approved title may use a subject word such as “Bachelor”, “Master”, or “Doctor”. `% dissertation_language` takes `en` or `zh`: lint warns while it is empty and fails on any other value. STORY applies only the selected level's contribution expectations — covering both academic research theses and engineering/capstone designs at the bachelor's level (`% thesis_type:` accepts common terms such as `monograph`, `publication-based`, `hybrid`, `research-thesis`, or `capstone-design`) — and only those milestones the institution actually requires. Deposit Gates 1–8 and the evidence, citation, and attribution bar remain uniform across all three levels, while `notes/publications.md` accepts a dated confirmed-absence line when no publication is in scope and `degree/committee.md` keeps only the program-required roles (including advisor-only or advisor + reviewer when applicable).
 
 The bundled class is intentionally generic. Official university templates, title-page wording, margins, front-matter order, page limits, deadlines, submission portals, embargo choices, and approval rules must come from official material confirmed by the author. Record the canonical profile in `degree/profile.tex`, the sourced checklist in `degree/requirements.md`, and milestone-specific rules in `miles/<slug>/milestone.yml`. The title page's submission statement, printed above the degree name, is one of those profile fields: set `\submissionstatement{...}` to the official template's exact wording, or to `\submissionstatement{}` when the template prints none, which drops the line. Until then the title page prints the placeholder `Submission Statement` (`提交说明` in Chinese), which lint reports with the other title-page placeholders; lint also warns when a profile has no `\submissionstatement` line at all. Keep an official template you were given, unchanged, under `miles/<slug>/template/`, which `fmt.sh` never reformats; a class the thesis actually builds with belongs in `manus/stys/`. Do not silently rewrite STORY's generic source tree from memory.
 
@@ -312,7 +337,7 @@ bash execs/scpts/fmt.sh --check
 - **`execs/scpts/lint.sh`** builds by default (`--no-build` reuses the last build; `--outdir` overrides the build dir; `--deposit` runs the full deterministic Deposit Gate preflight). Every run ends with a `Result:` line:
   - **Hard failures:** failed build, undefined or multiply-defined labels/citations, BibTeX/Biber errors, visible `\todo` markers (read as TeX reads lines, skipping verbatim environments and unwired `retired` chapters), unreadable/UTF-16/UTF-32 `.tex` files or broken symlinks under `manus/`, unreadable `degree/profile.tex`, invalid or conflicting degree metadata, invalid `milestone.yml` or ledger status tokens, tampered/missing/unregistered `mates/` entries, and exceeding a confirmed `max_pages` limit (from the active non-supervision `milestone.yml`, else `degree/profile.tex`).
   - **Warnings:** title-page placeholders, unset or mismatched `dissertation_language` under STORY's class, unset `degree_level`, unresolved rows in `degree/requirements.md`, unwired or misordered chapter `\input`s, file names off §5, stale PDF (active input newer than PDF), overfull boxes, missing characters, formatting drift (English), and advisory prose-pattern clusters (checked in UTF-8 even under `LC_ALL=C`; never proof of AI authorship).
-- **Normal warnings on a fresh clone (Day 1):** On a brand-new clone, `bash execs/scpts/lint.sh` exits `0` (`Result: pass with ... warning(s)`). Four warnings are expected until you confirm institutional facts: unset `degree_level`, unset `dissertation_language`, starter title-page placeholders in `degree/profile.tex`, and 16 unresolved rows in `degree/requirements.md`. During drafting, red lint from `\todo{...}` markers is also expected and blocks only deposit, not drafting.
+- **Normal warnings on a fresh clone (Day 1):** On a brand-new clone, `bash execs/scpts/lint.sh` exits `0` (`Result: pass with ... warning(s)`). Four warnings are expected until you confirm institutional facts: unset `degree_level`, unset `dissertation_language`, starter title-page placeholders in `degree/profile.tex`, and 18 unresolved rows in `degree/requirements.md`. During drafting, red lint from `\todo{...}` markers is also expected and blocks only deposit, not drafting.
 - **`execs/scpts/fmt.sh`** uses `.latexindent.yaml` to keep English prose at one sentence per line without changing typeset text: it preserves `verbatim`/`Verbatim`/`lstlisting`/`minted`/`alltt` blocks byte for byte, protects hand-split CJK paragraphs, skips `manus/stys/`, `manus/figs/srcs/`, and `miles/*/template/`, and refuses any rewrite that changes typeset text (exit `2`, leaving the file untouched). Use `fmt.sh --check-equiv <orig> <new>` to verify comment/anchor-only edits (such as `story-chap-drafter trace`), and break Chinese prose one sentence per line by hand.
 
 ### 6. Start the thesis workflow
@@ -394,7 +419,7 @@ Three ledgers keep the thesis defensible:
 - source-commit: 3f2a91c
 - sha256: 8a31...
 - imported: 2026-08-23
-- covers: imported graduate-research evidence
+- covers: imported thesis evidence
 ```
 
 Every quantitative or comparative sentence in `manus/` then has either a nearby source anchor or a claim-ledger evidence link:
@@ -414,7 +439,7 @@ Assertions about cited work follow the same boundary: metadata verification prov
 
 ## Degree milestones
 
-Each applicable proposal, review, annual review, pre-defense, external examination, defense, correction round, deposit, or institution-specific event gets one `miles/<slug>/` directory. STORY never creates a milestone merely because another institution or degree level uses it.
+Each applicable proposal, review, midterm review, annual review, pre-defense, external examination, defense, correction round, deposit, or institution-specific event gets one `miles/<slug>/` directory. STORY never creates a milestone merely because another institution or degree level uses it.
 
 ```text
 miles/<slug>/
@@ -427,7 +452,7 @@ miles/<slug>/
 └── RECORD_<date>.md        # Frozen outcome; required before status: completed
 ```
 
-`milestone.yml` accepts `proposal`, `review`, `annual-review`, `pre-defense`, `external-examination`, `defense`, `correction`, `deposit`, `supervision`, or `other`, with status `planned`, `active`, `blocked`, `completed`, or `cancelled`. `supervision` is the standing `miles/supervision/` record for informal supervisor or coauthor feedback: it is never the active milestone, needs no RECORD, and gates only its own promises. Dates, page limits, official names, and requirements sources remain empty until confirmed.
+`milestone.yml` accepts `proposal`, `review`, `midterm-review`, `annual-review`, `pre-defense`, `external-examination`, `defense`, `correction`, `deposit`, `supervision`, or `other`, with status `planned`, `active`, `blocked`, `completed`, or `cancelled`. `supervision` is the standing `miles/supervision/` record for informal supervisor or coauthor feedback: it is never the active milestone, needs no RECORD, and gates only its own promises. Dates, page limits, official names, and requirements sources remain empty until confirmed.
 
 Received feedback is never edited in place. A response records each point as `accepted`, `completed`, `planned`, `disagreed`, or `needs-author`, and promised changes also become checkboxes under `tasks/`. A deposit is ready only when `story-depo-packer` reports every gate of [§6 of the conventions (Deposit gates)](docs/mds/story-workflow/writing-workflow-conventions.md#deposit-gates) as passing.
 
@@ -583,7 +608,7 @@ The skeleton is meant to carry the thesis's provenance and decisions, not dictat
 ## Requirements
 
 - Git 2.25+, Bash 3.2+, and system core Perl 5 (standard modules only; zero CPAN and zero Python dependencies for the seven deterministic skill helpers: `audit_inputs.pl`, `cite_check.pl`, `check_conservation.pl`, `style_metrics.pl`, `audit_figs.pl`, `fig_render.pl`, `fig_check.pl`)
-- A reasonably complete TeX Live or MacTeX installation with `latexmk`
+- A reasonably complete TeX Live (2022+) or MacTeX installation with `latexmk` (`story.cls` uses `fancyhdr`, `titlesec`, `caption`, `enumitem`, `algorithm`/`algpseudocode`, `cleveref`, and `natbib`; optional `XCharter`, `newtxmath`, `zi4`, `pifont`, `nicematrix`, and `siunitx` degrade gracefully when absent)
 - `latexindent` for manuscript formatting
 - CTeX plus XeLaTeX or LuaLaTeX for the Simplified Chinese template and for a Chinese abstract under the `cjk` option
 - Poppler CLI tools (`pdfinfo`, `pdffonts`, `pdftotext`, `pdftoppm`) for page counts, deposit font/Type 3 checks, `fig_check.pl` PDF/overlap/`strays` verification, and 3× PNG previews (absent Poppler degrades cleanly with explicit notes)
