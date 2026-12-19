@@ -7,7 +7,7 @@ This reference defines the visual craft standards for STORY thesis figures (and 
 **`degree/requirements.md` and `degree/profile.tex` always override every default in this guide.**
 
 - Check `degree/requirements.md` before choosing typefaces, minimum font sizes, color usage, or table shading. If the institution mandates monochrome figures, Chinese Songti/Heiti + Times New Roman figure typography, a larger minimum font floor (for example, Chinese 五号 `10.5pt` or 小五号 `9pt`), or monochrome three-line tables (三线表), follow the confirmed institutional rule without exception.
-- Check `degree/profile.tex` for `% dissertation_language` (`en | zh`) and `% degree_level` (`master | doctoral`). Never invent institutional rules or infer degree level from conversation.
+- Check `degree/profile.tex` for `% dissertation_language` (`en | zh`) and `% degree_level` (`bachelor | master | doctoral`). Never invent institutional rules or infer degree level from conversation.
 - Every plotted number, comparison, example snippet, and quantitative label remains governed by conventions §2 (`mates/` fingerprints, `.map.md` evidence map, `\todo{...}` for missing values). Visual polish never alters, interpolates, or fabricates data.
 
 ## The Visual Craft Contract
@@ -40,7 +40,7 @@ Plan all main-chapter displays as one coherent thesis set (`story-figs-designer 
 
 ### Tier 1 — Flagship Thesis Figures
 
-- **Scope:** Chapter 1 research-arc / thesis roadmap figure, core method/architecture overview figures, and (for `doctoral` dissertations whose confirmed research arc calls for it) a cross-study synthesis diagram unifying multiple studies or publications.
+- **Scope:** Chapter 1 research-arc / thesis roadmap figure, core method or capstone system architecture overview figures, and (for `doctoral` dissertations whose confirmed research arc calls for it) a cross-study synthesis diagram unifying multiple studies or publications.
 - **Standard:** Highest visual craft; presents structure, relationships, and thesis contribution at a glance (it may preview a decisive finding, but must not read as an ordinary results plot).
 - **Authoring:** Prefer `references/html-svg-pipeline.md` (single-file HTML/CSS/SVG → Chrome vector PDF) or clean TikZ. Strong candidates for `story-figs-designer explore` (2–4 parallel visual directions) using author-selected reference figures registered in `mates/manual/` and cataloged in `notes/style.md` `### Visual references`. Learn craft level and layering from references without copying their composition.
 

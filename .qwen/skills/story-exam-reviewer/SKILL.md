@@ -14,7 +14,7 @@ Read `.env` once for `STORY_LANG`, `INVOLVE`, and `STORY_MAIN`; resolve language
 3. Read all core thesis ledgers and degree records before examining: `notes/story.md`, `notes/contributions.md`, `notes/publications.md`, `notes/outline.md`, `notes/claims.md`, `notes/notation.md`, `notes/style.md` (when present), `degree/committee.md`, and `degree/requirements.md`. Model examiners on `Confirmed: yes` rows in `degree/committee.md`, and take the rubric from the milestone's `requirements_source` and any confirmed grading criteria in `degree/requirements.md`; explicitly label any assumed examiner role or generic rubric.
 4. Evaluate whether:
    - the central thesis is clear and sustained;
-   - contributions meet the confirmed degree level's scope, significance, evidence, and attribution standard (§1): doctoral originality and cross-study synthesis, or master's mastery and bounded contribution;
+   - contributions meet the confirmed degree level's scope, significance, evidence, and attribution standard (§1): doctoral originality and cross-study synthesis, master's mastery and bounded contribution, or bachelor's foundational mastery, methodology or capstone/engineering execution, and reproducible evaluation;
    - reused publications form one coherent thesis rather than a bound paper collection (`Inclusion: as-published` chapters are judged by their preface, linking text, and thesis-wide synthesis, §5);
    - methodology is sound, claims match evidence, and the work is reproducible;
    - the thesis commands the literature and positions itself accurately;

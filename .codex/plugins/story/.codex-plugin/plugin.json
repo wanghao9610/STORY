@@ -1,7 +1,7 @@
 {
   "name": "story",
   "version": "0.2.0",
-  "description": "Route master's and doctoral STORY requests to the project's evidence-bound thesis workflow skills.",
+  "description": "Route bachelor's, master's, or doctoral STORY requests to the project's evidence-bound thesis workflow skills.",
   "author": {
     "name": "STORY"
   },

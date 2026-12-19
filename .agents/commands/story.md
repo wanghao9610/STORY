@@ -1,6 +1,6 @@
 # Route a STORY request
 
-Use the roster below to route a master's or doctoral thesis request to exactly one workflow skill. Degree-aware skills read `% degree_level: master|doctoral` from `degree/profile.tex`; the router never guesses it. Read `STORY_LANG` and `INVOLVE` from `.env` once (conventions §7), and whenever the router stops without starting a skill, reply in the language conventions §7 resolves.
+Use the roster below to route a bachelor's, master's, or doctoral thesis request to exactly one workflow skill. Degree-aware skills read `% degree_level: bachelor|master|doctoral` from `degree/profile.tex`; the router never guesses it. Read `STORY_LANG` and `INVOLVE` from `.env` once (conventions §7), and whenever the router stops without starting a skill, reply in the language conventions §7 resolves.
 
 | Skill | | Purpose |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Use the roster below to route a master's or doctoral thesis request to exactly o
 | `story-figs-designer` | | Build one evidence-backed thesis figure |
 | `story-flow-status` | | Report repository status and exactly one next action |
 | `story-outl-planner` | † | Turn the confirmed story into chapter architecture and briefs |
-| `story-proj-adopt` | † | Safely adopt an existing master's or doctoral thesis draft |
+| `story-proj-adopt` | † | Safely adopt an existing bachelor's, master's, or doctoral thesis draft |
 | `story-refs-curator` | | Curate bibliography records and reading notes; placing `\cite` in prose belongs to `story-chap-drafter` |
 | `story-revs-resolver` | † | Turn received feedback into dispositions and tracked promises |
 | `story-syns-coach` | † | Confirm or revise the thesis-wide argument and contribution framing, or record a publication reuse or permission fact |
