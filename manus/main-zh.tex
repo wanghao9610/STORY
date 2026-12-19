@@ -4,8 +4,9 @@
 %% 配置：在 .env 中设置 STORY_MAIN=manus/main-zh.tex。
 %% 构建：bash execs/run.sh
 %% 检查：bash execs/scpts/lint.sh
+%% 可选文档类选项：10pt | 11pt | 12pt（默认 zihao=-4），twoside,openright；
 %% 如默认 Fandol 字体缺少生僻字，可通过 fontset= 切换系统字体（如 mac、windows、ubuntu、none）：
-%% \documentclass[oneside,zh,fontset=mac]{stys/story}
+%% \documentclass[twoside,openright,zh,fontset=mac]{stys/story}
 \documentclass[oneside,zh]{stys/story}
 \usepackage{stys/story}
 
@@ -18,6 +19,11 @@
 %% 学位与标题页元数据仍以 degree/profile.tex 为唯一事实源。
 %% 切换正式论文语言前，须先确认学校要求并同步 dissertation_language。
 \input{../degree/profile}
+
+%% 可选版式覆盖（主题色：black | blue | green）。
+% \thesiscolor{blue}
+% \shorttitle{简短页眉标题}
+% \thesislogo{logo}
 
 %% 全文统一使用的符号命令写在这里，并同步登记到 notes/notation.md。
 % \newcommand{\method}{方法名称\xspace}

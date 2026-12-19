@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Ensure PDF inspection tools are available
         run: |
-          if ! command -v pdfinfo >/dev/null 2>&1 || ! command -v pdftotext >/dev/null 2>&1; then
+          if ! command -v pdfinfo >/dev/null 2>&1 || ! command -v pdftotext >/dev/null 2>&1 || ! command -v pdffonts >/dev/null 2>&1; then
             apt-get update
             apt-get install -y --no-install-recommends poppler-utils
           fi
@@ -71,3 +71,91 @@ jobs:
         run: |
           command -v latexindent >/dev/null || { echo "latexindent missing in build job" >&2; exit 1; }
           bash .github/scripts/tests/test_fmt.sh
+      - name: Build bilingual example theses (oneside and twoside)
+        shell: bash
+        run: |
+          set -euo pipefail
+          en_dir="wkdrs/builds/exmps_en"
+          zh_dir="wkdrs/builds/exmps_zh"
+          en_two_dir="wkdrs/builds/exmps_en_twoside"
+          zh_two_dir="wkdrs/builds/exmps_zh_twoside"
+          rm -rf "${en_dir}" "${zh_dir}" "${en_two_dir}" "${zh_two_dir}"
+
+          bash execs/run.sh --main docs/exmps/main.tex --outdir "${en_dir}"
+          bash execs/run.sh --main docs/exmps/main-zh.tex --outdir "${zh_dir}"
+          bash execs/run.sh --main docs/exmps/main.tex --outdir "${en_two_dir}" \
+            -usepretex='\PassOptionsToClass{twoside,openright}{stys/story}'
+          bash execs/run.sh --main docs/exmps/main-zh.tex --outdir "${zh_two_dir}" \
+            -usepretex='\PassOptionsToClass{twoside,openright}{stys/story}'
+
+          for spec in \
+            "en-oneside:${en_dir}:main" \
+            "zh-oneside:${zh_dir}:main-zh" \
+            "en-twoside:${en_two_dir}:main" \
+            "zh-twoside:${zh_two_dir}:main-zh"; do
+            IFS=':' read -r label dir base <<< "${spec}"
+            pdf="${dir}/${base}.pdf"
+            log="${dir}/${base}.log"
+            blg="${dir}/${base}.blg"
+
+            test -s "${pdf}" || {
+              echo "example (${label}) did not produce a non-empty PDF at ${pdf}" >&2
+              exit 1
+            }
+            test -r "${log}" || {
+              echo "example (${label}) missing build log ${log}" >&2
+              exit 1
+            }
+            if LC_ALL=C grep -a -E '^!|Missing character:|(LaTeX|Package natbib|Package biblatex) Warning: (Citation|Reference) .* undefined|There were undefined|undefined citations|undefined references' "${log}"; then
+              echo "example (${label}) has TeX errors, missing glyphs, or undefined citations/references in ${log}" >&2
+              exit 1
+            fi
+            test -s "${blg}" || {
+              echo "example (${label}) missing or empty bibliography log ${blg}" >&2
+              exit 1
+            }
+            if LC_ALL=C grep -a -Ei 'There (was|were) [0-9]+ error message|^ERROR -|ERRORS: [1-9]|I couldn'\''t open database|I couldn'\''t open style|Repeated entry|I found no \\citation|I found no \\bibdata' "${blg}"; then
+              echo "example (${label}) bibliography log ${blg} reports error(s)" >&2
+              exit 1
+            fi
+            pages="$(LC_ALL=C pdfinfo "${pdf}" | LC_ALL=C awk '/^Pages:/ {print $2}')"
+            test -n "${pages}" && [ "${pages}" -gt 0 ] || {
+              echo "example (${label}) PDF ${pdf} has invalid page count '${pages}'" >&2
+              exit 1
+            }
+            font_out="$(LC_ALL=C pdffonts "${pdf}" 2>&1)" || {
+              printf '%s\n' "${font_out}" >&2
+              echo "example (${label}) pdffonts failed on ${pdf}" >&2
+              exit 1
+            }
+            counts="$(printf '%s\n' "${font_out}" | LC_ALL=C awk '
+              NR <= 2 { next }
+              NF >= 5 {
+                total++
+                emb_idx = 0
+                if (($(NF - 4) == "yes" || $(NF - 4) == "no") && ($(NF - 3) == "yes" || $(NF - 3) == "no") && ($(NF - 2) == "yes" || $(NF - 2) == "no")) {
+                  emb_idx = NF - 4
+                } else if (($(NF - 3) == "yes" || $(NF - 3) == "no") && ($(NF - 2) == "yes" || $(NF - 2) == "no") && ($(NF - 1) == "yes" || $(NF - 1) == "no")) {
+                  emb_idx = NF - 3
+                }
+                if (emb_idx > 0) {
+                  if ($(emb_idx) != "yes") unemb++
+                  if ((emb_idx >= 4 && $(emb_idx - 3) == "Type" && $(emb_idx - 2) == "3") ||
+                      (emb_idx >= 3 && $(emb_idx - 2) == "Type" && $(emb_idx - 1) == "3") ||
+                      (emb_idx >= 3 && $(emb_idx - 2) == "Type3")) {
+                    type3++
+                  }
+                } else {
+                  unemb++
+                }
+              }
+              END { printf "%d %d %d\n", total + 0, unemb + 0, type3 + 0 }
+            ')"
+            read -r total unembedded type3 <<< "${counts:-0 0 0}"
+            if (( total == 0 || unembedded > 0 || type3 > 0 )); then
+              printf '%s\n' "${font_out}" >&2
+              echo "example (${label}) PDF ${pdf} font check failed (total=${total}, unembedded=${unembedded}, type3=${type3})" >&2
+              exit 1
+            fi
+            echo "ok: docs/exmps/${base}.tex (${label}) built cleanly (${pages} pages, ${total} embedded non-Type-3 fonts)"
+          done

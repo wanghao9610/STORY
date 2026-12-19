@@ -3,11 +3,18 @@
 %% STORY thesis entry point.
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
+%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
+%% \documentclass[twoside,openright,11pt]{stys/story}
 \documentclass[oneside]{stys/story}
 \usepackage{stys/story}
 
 %% One source of truth for title-page and degree metadata.
 \input{../degree/profile}
+
+%% Optional editorial overrides (accent color: black | blue | green).
+% \thesiscolor{blue}
+% \shorttitle{Short Running Title}
+% \thesislogo{logo}
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
 % \newcommand{\method}{MethodName\xspace}

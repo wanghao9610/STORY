@@ -11,6 +11,87 @@ trap 'rm -rf "${WORK_DIR}"' EXIT
 cp -R "${ROOT_DIR}/manus" "${ROOT_DIR}/degree" "${ROOT_DIR}/execs" "${WORK_DIR}/"
 cp "${ROOT_DIR}/.latexindent.yaml" "${ROOT_DIR}/latexmkrc" "${WORK_DIR}/"
 cd "${WORK_DIR}"
+
+check_tex_log() {
+    local label="$1" log="$2"
+    if grep -Eq '^!|Missing character:|undefined references|Citation .* undefined' "${log}"; then
+        printf 'FAIL  build: %s has TeX errors, missing glyphs or unresolved references\n' "${label}" >&2
+        grep -En '^!|Missing character:|undefined references|Citation .* undefined' "${log}" | head -40 >&2 || true
+        exit 1
+    fi
+}
+
+check_pdffonts() {
+    local label="$1" pdf="$2"
+    command -v pdffonts >/dev/null 2>&1 || return 0
+    local out counts total unembedded type3
+    if ! out="$(LC_ALL=C pdffonts "${pdf}" 2>&1)"; then
+        printf '%s\n' "${out}" >&2
+        printf 'FAIL  build: pdffonts failed on %s (%s)\n' "${label}" "${pdf}" >&2
+        exit 1
+    fi
+    counts="$(printf '%s\n' "${out}" | LC_ALL=C awk '
+        NR <= 2 { next }
+        NF >= 5 {
+            total++
+            emb_idx = 0
+            if (($(NF - 4) == "yes" || $(NF - 4) == "no") && ($(NF - 3) == "yes" || $(NF - 3) == "no") && ($(NF - 2) == "yes" || $(NF - 2) == "no")) {
+                emb_idx = NF - 4
+            } else if (($(NF - 3) == "yes" || $(NF - 3) == "no") && ($(NF - 2) == "yes" || $(NF - 2) == "no") && ($(NF - 1) == "yes" || $(NF - 1) == "no")) {
+                emb_idx = NF - 3
+            }
+            if (emb_idx > 0) {
+                if ($(emb_idx) != "yes") unemb++
+                if ((emb_idx >= 4 && $(emb_idx - 3) == "Type" && $(emb_idx - 2) == "3") ||
+                    (emb_idx >= 3 && $(emb_idx - 2) == "Type" && $(emb_idx - 1) == "3") ||
+                    (emb_idx >= 3 && $(emb_idx - 2) == "Type3")) {
+                    type3++
+                }
+            } else {
+                unemb++
+            }
+        }
+        END { printf "%d %d %d\n", total + 0, unemb + 0, type3 + 0 }
+    ')"
+    read -r total unembedded type3 <<< "${counts:-0 0 0}"
+    if (( total == 0 )); then
+        printf '%s\n' "${out}" >&2
+        printf 'FAIL  build: %s (%s) reported zero fonts in pdffonts\n' "${label}" "${pdf}" >&2
+        exit 1
+    fi
+    if (( unembedded > 0 )); then
+        printf '%s\n' "${out}" >&2
+        printf 'FAIL  build: %s (%s) has %d non-embedded font(s)\n' "${label}" "${pdf}" "${unembedded}" >&2
+        exit 1
+    fi
+    if (( type3 > 0 )); then
+        printf '%s\n' "${out}" >&2
+        printf 'FAIL  build: %s (%s) has %d Type 3 font(s)\n' "${label}" "${pdf}" "${type3}" >&2
+        exit 1
+    fi
+}
+
+# Write a minimal valid 1-page vector-only PDF (zero fonts, exact xref offsets)
+# accepted cleanly by both pdfTeX and XeTeX/xdvipdfmx.
+write_minimal_pdf() {
+    local dest="$1"
+    local hdr obj1 obj2 obj3 obj4 stream off1 off2 off3 off4 xref_off
+    hdr=$'%PDF-1.4\n'
+    stream=$'0.1 0.1 0.1 rg 0 0 120 40 re f\n'
+    obj1=$'1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+    obj2=$'2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'
+    obj3=$'3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 120 40] /Resources << >> /Contents 4 0 R >>\nendobj\n'
+    obj4="4 0 obj"$'\n'"<< /Length ${#stream} >>"$'\n'"stream"$'\n'"${stream}endstream"$'\n'"endobj"$'\n'
+    off1=${#hdr}
+    off2=$((off1 + ${#obj1}))
+    off3=$((off2 + ${#obj2}))
+    off4=$((off3 + ${#obj3}))
+    xref_off=$((off4 + ${#obj4}))
+    LC_ALL=C printf '%s%s%s%s%sxref\n0 5\n0000000000 65535 f \n%010d 00000 n \n%010d 00000 n \n%010d 00000 n \n%010d 00000 n \ntrailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n%d\n%s\n' \
+        "${hdr}" "${obj1}" "${obj2}" "${obj3}" "${obj4}" \
+        "${off1}" "${off2}" "${off3}" "${off4}" "${xref_off}" '%%EOF' > "${dest}"
+}
+
 for main in main main-zh; do
     if ! env -u STORY_MAIN -u LATEX_ENGINE bash execs/run.sh --main "manus/${main}.tex" > "${main}-build.log" 2>&1; then
         tail -80 "${main}-build.log" >&2
@@ -26,16 +107,14 @@ for main in main main-zh; do
         fi
         [[ -s "wkdrs/builds/${main}.fls" ]] || { printf 'FAIL  build: forced rebuild did not restore the recorder\n' >&2; exit 1; }
     fi
-    if grep -Eq '^!|Missing character:|undefined references|Citation .* undefined' "wkdrs/builds/${main}.log"; then
-        printf 'FAIL  build: %s has TeX errors, missing glyphs or unresolved references\n' "${main}" >&2
-        exit 1
-    fi
+    check_tex_log "${main}" "wkdrs/builds/${main}.log"
     if ! bash execs/scpts/lint.sh --no-build --main "manus/${main}.tex" > "${main}-lint.log" 2>&1; then
         cat "${main}-lint.log" >&2
         exit 1
     fi
+    check_pdffonts "${main}" "wkdrs/builds/${main}.pdf"
     pages="$(pdfinfo "wkdrs/builds/${main}.pdf" | awk '/^Pages:/ {print $2}')"
-    printf 'ok    real build: %s.pdf (%s pages), recorder and lint verified\n' "${main}" "${pages}"
+    printf 'ok    real build: %s.pdf (%s pages), recorder, lint and embedded non-Type-3 fonts verified\n' "${main}" "${pages}"
 done
 
 # Helper for additional real-engine template & external-entry tests.
@@ -49,8 +128,8 @@ run_fixture() {
     fi
 }
 
-# 1. story.cls options: letterpaper + twoside,openright + pdftitle/pdfauthor
-#    metadata + authoryear citations + story.bst (@misc URL & arXiv dedup).
+# 1. story.cls options: letterpaper + 12pt + twoside,openright + pdftitle/pdfauthor
+#    metadata + story.bst (@misc URL & arXiv dedup).
 cat > degree/profile_real.tex <<'TEX'
 % degree_level: doctoral
 % dissertation_language: en
@@ -80,12 +159,17 @@ cat > manus/bibs/bst_test.bib <<'BIB'
 }
 BIB
 cat > manus/letter_bst.tex <<'TEX'
-\documentclass[letterpaper,twoside,openright]{stys/story}
+\documentclass[letterpaper,12pt,twoside,openright]{stys/story}
 \usepackage{stys/story}
 \input{../degree/profile_real}
+\makeatletter
+\ifnum\@ptsize=2\else\errmessage{12pt option did not set \@ptsize=2}\fi
+\makeatother
 \begin{document}
-\frontmatter
+\hypersetup{pageanchor=false}
 \maketitle
+\hypersetup{pageanchor=true}
+\frontmatter
 \mainmatter
 \chapter{One}\label{chap:one}
 See \citet{web2026} and \citep{pre2026} in \chapref{chap:one}.
@@ -94,6 +178,7 @@ See \citet{web2026} and \citep{pre2026} in \chapref{chap:one}.
 \end{document}
 TEX
 run_fixture letter_bst manus/letter_bst.tex
+check_tex_log letter_bst wkdrs/builds/letter_bst.log
 pdfinfo wkdrs/builds/letter_bst.pdf > letter_bst.info
 grep -qF '612 x 792 pts' letter_bst.info || { cat letter_bst.info >&2; printf 'FAIL  build: letterpaper did not produce 612 x 792 pts\n' >&2; exit 1; }
 grep -Eq '^Title:[[:space:]]*Metadata Title Test$' letter_bst.info || { cat letter_bst.info >&2; printf 'FAIL  build: pdftitle metadata missing\n' >&2; exit 1; }
@@ -107,7 +192,91 @@ if grep -qF 'arXiv:arXiv:' wkdrs/builds/letter_bst.bbl || grep -qF 'arXiv:arXiv:
     printf 'FAIL  build: story.bst produced duplicate arXiv:arXiv: prefix\n' >&2
     exit 1
 fi
-printf 'ok    real build: story.cls letterpaper/openright/PDF metadata and story.bst @misc URL & arXiv dedup verified\n'
+check_pdffonts letter_bst wkdrs/builds/letter_bst.pdf
+printf 'ok    real build: story.cls letterpaper/12pt/openright/PDF metadata and story.bst @misc URL & arXiv dedup verified\n'
+
+# 1b. story.cls editorial options: 10pt override, \thesiscolor{blue},
+#     \shorttitle running header, \thesislogo via \graphicspath{{figs/srcs/}},
+#     algorithm + algpseudocode + \algref / \cref, and monochrome \cmark / \xmark.
+mkdir -p manus/figs/srcs
+write_minimal_pdf manus/figs/srcs/test_logo.pdf
+cat > manus/editorial_alg.tex <<'TEX'
+\documentclass[oneside,10pt]{stys/story}
+\usepackage{stys/story}
+\input{../degree/profile_real}
+\thesiscolor{blue}
+\shorttitle{Short Running Title}
+\thesislogo[1.2cm]{test_logo}
+\makeatletter
+\ifnum\@ptsize=0\else\errmessage{10pt option did not set \@ptsize=0}\fi
+\makeatother
+\begin{document}
+\hypersetup{pageanchor=false}
+\maketitle
+\hypersetup{pageanchor=true}
+\frontmatter
+\mainmatter
+\chapter{Methods}\label{chap:methods}
+\begin{algorithm}[htbp]
+\caption{Demo Procedure}\label{alg:demo}
+\begin{algorithmic}[1]
+  \Require Input parameter $x$
+  \Ensure Output value $y$
+  \State Compute $y \gets x + 1$.\label{ln:step}
+  \State \Return $y$
+\end{algorithmic}
+\end{algorithm}
+\par Direct ref: \algref{alg:demo}.
+\par Line ref: \algref{alg:demo}{ln:step}.
+\par Clever ref: \cref{alg:demo}.
+\par Status marks: \cmark{} and \xmark{}.
+\newpage
+Continuation page to exercise the oneside running header.
+\end{document}
+TEX
+run_fixture editorial_alg manus/editorial_alg.tex
+check_tex_log editorial_alg wkdrs/builds/editorial_alg.log
+grep -qF 'figs/srcs/test_logo.pdf' wkdrs/builds/editorial_alg.fls || { cat wkdrs/builds/editorial_alg.fls >&2; printf 'FAIL  build: editorial_alg did not load figs/srcs/test_logo.pdf via \\thesislogo\n' >&2; exit 1; }
+pdftotext wkdrs/builds/editorial_alg.pdf editorial_alg.txt
+for expected in 'Short Running Title' 'Direct ref: Algorithm 1.1.' 'Line ref: Algorithm 1.1.1.' 'Clever ref: Algorithm 1.1.'; do
+    grep -qF "${expected}" editorial_alg.txt || { cat editorial_alg.txt >&2; printf 'FAIL  build: editorial_alg output omitted %s\n' "${expected}" >&2; exit 1; }
+done
+check_pdffonts editorial_alg wkdrs/builds/editorial_alg.pdf
+printf 'ok    real build: story.cls 10pt/\\thesiscolor/\\shorttitle/\\thesislogo/algorithm/\\algref/\\cmark/\\xmark verified\n'
+
+# 1c. story.cls non-overriding oneside default and -usepretex twoside,openright override.
+cat > manus/default_oneside.tex <<'TEX'
+\documentclass{stys/story}
+\usepackage{stys/story}
+\makeatletter
+\if@twoside\errmessage{stys/story should default to oneside}\fi
+\if@openright\errmessage{stys/story should default to openany}\fi
+\makeatother
+\begin{document}
+\chapter{Default Oneside}
+Default layout body.
+\end{document}
+TEX
+run_fixture default_oneside manus/default_oneside.tex
+check_tex_log default_oneside wkdrs/builds/default_oneside.log
+
+cat > manus/pretex_twoside.tex <<'TEX'
+\documentclass{stys/story}
+\usepackage{stys/story}
+\makeatletter
+\if@twoside\else\errmessage{PassOptionsToClass twoside did not activate twoside}\fi
+\if@openright\else\errmessage{PassOptionsToClass openright did not activate openright}\fi
+\makeatother
+\begin{document}
+\chapter{Pretex Twoside}
+Double-sided override body.
+\end{document}
+TEX
+run_fixture pretex_twoside manus/pretex_twoside.tex \
+    --outdir wkdrs/builds/pretex_twoside \
+    -usepretex='\PassOptionsToClass{twoside,openright}{stys/story}'
+check_tex_log pretex_twoside wkdrs/builds/pretex_twoside/pretex_twoside.log
+printf 'ok    real build: story.cls default oneside and -usepretex twoside,openright override verified\n'
 
 # 2. story.cls nobib (verifying natbib is not loaded) and authoryear options.
 cat > manus/nobib_opt.tex <<'TEX'
@@ -152,48 +321,110 @@ TEX
 fi
 printf 'ok    real build: story.cls nobib and authoryear options verified\n'
 
-# 3. story.cls zh + fontset=fandol + Chinese cleveref labels & conjunctions.
+# 2b. story.cls en+cjk bilingual mode under XeLaTeX: English chapter prose plus
+#     English and Chinese storyabstract / \storykeywords with embedded fonts.
+cat > manus/en_cjk.tex <<'TEX'
+% !TeX program = xelatex
+\documentclass[oneside,cjk]{stys/story}
+\usepackage{stys/story}
+\input{../degree/profile_real}
+\shorttitle{Bilingual Short Title}
+\begin{document}
+\hypersetup{pageanchor=false}
+\maketitle
+\hypersetup{pageanchor=true}
+\frontmatter
+\begin{storyabstract}[en]
+English abstract summary for bilingual thesis mode.
+\storykeywords[en]{Bilingual; Monograph}
+\end{storyabstract}
+\begin{storyabstract}[zh]
+这是英文主文论文中的中文摘要测试内容。
+\storykeywords[zh]{双语摘要；学位论文}
+\end{storyabstract}
+\mainmatter
+\chapter{Introduction}\label{chap:en_cjk}
+This chapter is typeset in English while supporting Chinese abstracts in \chapref{chap:en_cjk}.
+\end{document}
+TEX
+run_fixture en_cjk manus/en_cjk.tex
+grep -qF 'engine: xelatex' en_cjk-build.log || { cat en_cjk-build.log >&2; printf 'FAIL  build: en_cjk did not select xelatex from %% !TeX program\n' >&2; exit 1; }
+check_tex_log en_cjk wkdrs/builds/en_cjk.log
+pdftotext wkdrs/builds/en_cjk.pdf en_cjk.txt
+for expected in 'Abstract' 'English abstract summary' 'Keywords:' '摘要' '这是英文主文论文中的中文摘要' '关键词：' '双语摘要' 'Chapter 1'; do
+    grep -qF "${expected}" en_cjk.txt || { cat en_cjk.txt >&2; printf 'FAIL  build: en_cjk output omitted %s\n' "${expected}" >&2; exit 1; }
+done
+check_pdffonts en_cjk wkdrs/builds/en_cjk.pdf
+printf 'ok    real build: story.cls en+cjk XeLaTeX bilingual abstracts and embedded fonts verified\n'
+
+# 3. story.cls zh + fontset=fandol + \thesiscolor/\shorttitle + Chinese cleveref
+#    labels & conjunctions + Chinese algorithm & \algref.
 cat > manus/zh_cref.tex <<'TEX'
 % !TeX program = xelatex
-\documentclass[zh,fontset=fandol]{stys/story}
+\documentclass[oneside,zh,fontset=fandol]{stys/story}
 \usepackage{stys/story}
 \title{中文论文元数据}
 \author{测试作者}
+\thesiscolor{green}
+\shorttitle{中文短标题}
 \begin{document}
 \chapter{绪论}\label{chap:c1}
 \section{背景}\label{sec:s1}
+\begin{algorithm}[htbp]
+\caption{中文算法示例}\label{alg:zh}
+\begin{algorithmic}[1]
+  \Require 参数 $x$
+  \Ensure 结果 $y$
+  \State 计算 $y \gets x + 1$。\label{ln:zh1}
+  \State \Return $y$
+\end{algorithmic}
+\end{algorithm}
 \chapter{方法}\label{chap:c2}
 \chapter{实验}\label{chap:c3}
 参见 \chapref{chap:c1}、\cref{chap:c1,chap:c2} 以及 \crefrange{chap:c1}{chap:c3} 和 \cref{sec:s1}。
+
+算法引用：\algref{alg:zh}；行号引用：\algref{alg:zh}{ln:zh1}；交叉引用：\cref{alg:zh}。
+\newpage
+分页正文用于验证中文页眉短标题。
 \end{document}
 TEX
 run_fixture zh_cref manus/zh_cref.tex
-if grep -Eq '^!|Missing character:' wkdrs/builds/zh_cref.log; then
-    printf 'FAIL  build: zh_cref had TeX errors or missing characters\n' >&2
-    exit 1
-fi
+check_tex_log zh_cref wkdrs/builds/zh_cref.log
 pdftotext wkdrs/builds/zh_cref.pdf zh_cref.txt
-for expected in '第 一 章' '第 一 章和第 二 章' '第 一 章至第 三 章' '第 1.1 节'; do
-    grep -qF "${expected}" zh_cref.txt || { cat zh_cref.txt >&2; printf 'FAIL  build: zh cleveref output omitted %s\n' "${expected}" >&2; exit 1; }
+for expected in '第 一 章' '第 一 章和第 二 章' '第 一 章至第 三 章' '第 1.1 节' '算法 1.1' '算法 1.1.1' '中文短标题'; do
+    grep -qF "${expected}" zh_cref.txt || { cat zh_cref.txt >&2; printf 'FAIL  build: zh output omitted %s\n' "${expected}" >&2; exit 1; }
 done
-printf 'ok    real build: story.cls zh fontset=fandol and Chinese cleveref labels/conjunctions verified\n'
+grep -Eq '算法 1\.1([^.0-9]|$)' zh_cref.txt || { cat zh_cref.txt >&2; printf 'FAIL  build: zh output omitted standalone 算法 1.1 reference\n' >&2; exit 1; }
+check_pdffonts zh_cref wkdrs/builds/zh_cref.pdf
+printf 'ok    real build: story.cls zh fontset=fandol, editorial macros, algorithm/\\algref, cleveref and embedded fonts verified\n'
 
 # 4. Institutional class swap: \documentclass{book} + \usepackage{stys/story}
-#    + \input{../degree/profile} compiles cleanly without story.cls.
+#    + \input{../degree/profile} compiles cleanly with all fallback macros.
 cat > manus/inst_swap.tex <<'TEX'
 \documentclass{book}
 \usepackage{stys/story}
 \input{../degree/profile_real}
+\thesiscolor{blue}
+\shorttitle{Swapped Short}
+\thesislogo{nonexistent_ok}
+\thesislogo[1.2cm]{nonexistent_ok_opt}
 \begin{document}
 \chapter{Swapped Class}\label{chap:swap}
+\section{Fallback Targets}\label{alg:s}
+\begin{enumerate}
+  \item First fallback step.\label{ln:s1}
+\end{enumerate}
 \parahead{Finding}
-Reference via \chapref{chap:swap} compiles cleanly with fallback macros.
+Reference via \chapref{chap:swap}, \algref{alg:s}, and \algref{alg:s}{ln:s1} (\cmark{} / \xmark{}) compiles cleanly with fallback macros.
 \end{document}
 TEX
 run_fixture inst_swap manus/inst_swap.tex
+check_tex_log inst_swap wkdrs/builds/inst_swap.log
 pdftotext wkdrs/builds/inst_swap.pdf inst_swap.txt
 grep -qF 'Chapter 1' inst_swap.txt || { cat inst_swap.txt >&2; printf 'FAIL  build: institutional swap fallback \\chapref did not render Chapter 1\n' >&2; exit 1; }
-printf 'ok    real build: institutional class swap (book + stys/story + degree/profile) verified\n'
+grep -Eq 'Algorithm 1\.1([^.0-9]|$)' inst_swap.txt || { cat inst_swap.txt >&2; printf 'FAIL  build: institutional swap fallback \\algref did not render Algorithm 1.1\n' >&2; exit 1; }
+grep -qF 'Algorithm 1.1.1' inst_swap.txt || { cat inst_swap.txt >&2; printf 'FAIL  build: institutional swap fallback 2-arg \\algref did not render Algorithm 1.1.1\n' >&2; exit 1; }
+printf 'ok    real build: institutional class swap (book + stys/story + degree/profile + all fallbacks) verified\n'
 
 # 5. External defense deck under miles/def/materials/ with % !TeX program = xelatex
 #    overriding .env LATEX_ENGINE=pdflatex and recursive TEXINPUTS finding stys/story.

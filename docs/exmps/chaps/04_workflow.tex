@@ -1,0 +1,34 @@
+\chapter{STORY Authoring Conventions and Deposit Workflow}
+\label{chap:workflow}
+
+Beyond typography, STORY enforces deterministic file naming, provenance, attribution, and deposit checks so a multi-year thesis stays auditable from early synthesis through archival freeze.
+
+\parahead{Owner-keyed file naming}
+Chapters live under \path{chaps/<nn>_<slug>.tex}, appendices live under \path{backs/<letter>_<slug>.tex}, and every figure wrapper, graphic asset or source under \path{figs/srcs/}, and table under \path{tabs/} inherits its owning chapter or appendix key as \texttt{<owner>\_<slug>.\@<ext>} (with \texttt{00} reserved for cover and front-matter assets).
+Front-matter files under \path{fronts/} stay unprefixed, Chinese language twins append \texttt{-zh} before the extension, and every \texttt{\textbackslash label} stores only the slug (\texttt{fig:showcase}, \texttt{tab:layer-matrix}) so reordering chapters with \path{.agents/scripts/rekey.sh} never invalidates cross-references.
+
+\parahead{One sentence per line}
+English prose and captions keep one sentence per line for clean diffs and stable provenance boundaries.
+\texttt{bash}~\path{execs/scpts/fmt.sh} applies \texttt{latexindent} with \path{.latexindent.yaml} while refusing any rewrite that alters typeset output, \texttt{-{}-check} verifies compliance mechanically, and \texttt{-{}-check-equiv} verifies comment- or anchor-only edits; Chinese paragraphs are split one sentence per line by hand and left untouched by \path{fmt.sh}.
+
+\parahead{Read-only evidence, provenance anchors, and the todo gate}
+Imported snapshots from STAR, STAGE, prior STORY theses, or manually registered artifacts live under read-only \path{mates/} with SHA-256 fingerprints tracked in \path{mates/MANIFEST.md} via \path{execs/scpts/import.sh} and \texttt{story-evid-curator}.
+Every quantitative or comparative claim traces to its snapshot via \texttt{\% src: mates/<path>\#<anchor>} or remains explicitly flagged with \texttt{\textbackslash todo\{msg\}}.
+For example, an unverified metric prints visibly in red as \todo{replace with a value traced to mates/}, and \path{execs/scpts/lint.sh} fails on any typeset \texttt{\textbackslash todo\{msg\}} outside comments or verbatim blocks.
+
+\parahead{Publication reuse and author-confirmed institutional records}
+Previously published or coauthored chapters are tracked in \path{notes/publications.md} with authorship roles, overlap notes, and reuse clearance so the thesis synthesizes thesis research rather than pasting papers together.
+Institutional requirements, degree level, thesis language, title-page wording, and committee membership enter only from author-confirmed official records under \path{degree/profile.tex}, \path{degree/requirements.md}, and \path{degree/committee.md}, leaving unconfirmed values blank instead of guessing.
+
+\parahead{Milestones, institutional class swap, and defense decks}
+Each proposal, examination, defense, correction round, or deposit event lives in \path{miles/<slug>/} with an author-confirmed \path{milestone.yml}, immutable \path{feedback/}, response ledgers, and frozen \path{RECORD_<date>.md} outcomes.
+An official university template unpacks untouched into \path{miles/<slug>/template/}; adapting the thesis swaps \path{story.cls} and \path{story.bst} while \path{story.sty} and all chapters remain intact, and the same guarded authoring package allows a \texttt{beamer} defense deck under \path{miles/<slug>/materials/} to reuse figures and macros cleanly.
+
+\parahead{Deposit Gates 1--8}
+Before freezing the archival package, \texttt{story-depo-packer} verifies Deposit Gates~1--8 through \texttt{bash}~\path{execs/scpts/lint.sh}~\texttt{-{}-deposit}:
+\begin{enumerate}
+    \item \headbf{Build, lint, limits, and fonts (Gate~1):} clean build, zero visible \texttt{\textbackslash todo\{msg\}}, finalized \path{notes/} ledgers, confirmed page limits, and 100\% embedded non-Type-3 fonts verified with \texttt{pdffonts} and \path{audit_figs.pl}.
+    \item \headbf{Requirements and committee (Gates~2--3):} every row of \path{degree/requirements.md} checked with source, plus confirmed approvals, milestone metadata, and \path{degree/committee.md} rows.
+    \item \headbf{Tasks, audits, and evidence integrity (Gates~4--5):} zero open checkboxes in blocking \path{tasks/} or unsynced response ledgers, current \texttt{inputs\_sha256} claim and citation audits, and intact SHA-256 fingerprints under \path{mates/}.
+    \item \headbf{Reuse, final mode, and clean tree (Gates~6--8):} cleared \path{notes/publications.md} rows, confirmed four-digit \texttt{\textbackslash copyrightyear}, \texttt{final} build mode without starter placeholders or empty wired front-/back-matter files, and a clean Git worktree naming one exact commit.
+\end{enumerate}

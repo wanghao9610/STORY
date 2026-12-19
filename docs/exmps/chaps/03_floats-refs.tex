@@ -1,0 +1,39 @@
+\chapter{Figures, Tables, and References}
+\label{chap:floats-refs}
+
+\input{figs/03_figure-showcase}
+
+STORY standardizes figure wrappers, Banded and Open table layouts, and compact bibliographies so every float transfers cleanly to an institutional thesis format or defense deck.
+
+\section{Vector Figures and Subfigures}
+\label{sec:figures}
+
+Each figure pairs a LaTeX wrapper under \path{figs/<owner>_<slug>.tex} with compiled vector PDFs and editable sources under \path{figs/srcs/}, resolved automatically via \path{story.sty}'s \texttt{\textbackslash graphicspath}.
+Multi-panel figures store their panels inside a matching subdirectory \path{figs/srcs/<owner>_<slug>/} so asset ownership stays explicit.
+\figref{fig:showcase} arranges two \texttt{subcaption} panels side by side beneath small serif bar-separated captions (\texttt{|}), enabling direct references to \figref{fig:showcase-a} and \figref{fig:showcase-b}.
+
+Under \texttt{story-figs-designer}, HTML/SVG schematics render to vector PDF through \path{fig_render.pl}, while data plots compile as standalone vector PGFPlots or Matplotlib PDFs sized to the measured thesis text width.
+Keeping figure labels at 9\,pt or larger, choosing grayscale-safe luminance and shape redundancies, and verifying every PDF with \path{fig_check.pl} and \texttt{pdffonts} ensures embedded vector fonts with zero Type~3 bitmap glyphs before deposit.
+
+\section{Banded Main-Body Tables and Monochrome Precedence}
+\label{sec:tables}
+
+\input{tabs/03_layer-matrix}
+
+When institutional rules permit subtle color in main chapters, STORY's Banded style pairs horizontal \texttt{booktabs} rules with a tinted header, alternating pale row bands, a highlighted summary row, and monochrome \texttt{pifont} \texttt{\textbackslash cmark}/\texttt{\textbackslash xmark} markers (\tabref{tab:layer-matrix}).
+To eliminate white seams and band overhang, zero \texttt{\textbackslash aboverulesep} and \texttt{\textbackslash belowrulesep} locally, omit \texttt{@\{\}} edge trims, add top (\texttt{\textbackslash rule\{0pt\}\{1.12em\}}) and bottom (\texttt{\textbackslash rule[-0.42em]\{0pt\}\{0pt\}}) struts in plain value cells next to rules, draw \texttt{Light*} tints from \path{story.sty}, and size columns via \texttt{\textbackslash tablestyle}, \texttt{tabularx}, and \texttt{x\{\}}, \texttt{y\{\}}, \texttt{z\{\}}, \texttt{P\{\}}, \texttt{Y} rather than \texttt{\textbackslash resizebox}.
+
+\parahead{Institutional precedence for monochrome three-line tables}
+\path{degree/requirements.md} strictly overrides Banded styling whenever a university mandates monochrome three-line tables (Open \texttt{booktabs} with a top rule, header midrule, bottom rule, zero \texttt{\textbackslash rowcolor} shading, and zero vertical rules).
+In those theses, main-body chapters adopt the exact unshaded Open style demonstrated in \tabref{tab:macro-reference} (\appref{app:macro-reference}) without altering a single number or unit.
+
+\section{Bibliography Style and Citations}
+\label{sec:bibliography}
+
+Citations default to \texttt{natbib} (\texttt{numbers,sort\&compress}) with parenthetical \texttt{\textbackslash citep\{key\}} and textual \texttt{\textbackslash citet\{key\}} calls.
+Foundational typesetting references \citep{knuth1984texbook,lamport1994latex,mittelbach2023companion} underpin scientific writing: \citet{knuth1984texbook} established TeX, \citet{lamport1994latex} introduced LaTeX, and \citet{mittelbach2023companion} cataloged modern package ecosystems.
+\citet{peng2011reproducible} framed computational reproducibility in journal form, while canonical deep-learning papers \citep{he2016deep,vaswani2017attention} illustrate compact proceedings entries.
+
+All published entries in \path{bibs/reference.bib} store real \texttt{doi}, \texttt{url}, \texttt{isbn}, or \texttt{issn} fields for \texttt{story-refs-curator} while \path{story.bst} (from \texttt{plainnat.bst}) omits them in print.
+Two specialized entry types showcase \path{story.bst}'s extensions: the \texttt{@misc} documentation record \citep{latexproject2025} has a \texttt{url} and no \texttt{eprint}, so \path{story.bst} retains its \texttt{URL} locator, whereas the \texttt{@unpublished} preprint \citep{ba2016layer} stores \texttt{archiveprefix=\{arXiv\}}, \texttt{eprint=\{arXiv:1607.06450\}}, and \texttt{primaryclass=\{stat.ML\}}, which \path{story.bst} deduplicates cleanly instead of repeating \texttt{arXiv:}.
+Theses that require an institutional bibliography engine---such as \texttt{biblatex} with \texttt{biber} and \texttt{gb7714-2015}---pass \texttt{nobib} (or \texttt{biblatex}) to \path{story.cls} to skip \texttt{natbib} cleanly.

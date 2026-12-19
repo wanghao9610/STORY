@@ -1,0 +1,8 @@
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{01_template-layers-zh}
+  \caption[STORY 模板分层架构与学校模板适配路径]{\textbf{STORY 模板分层架构与学校模板适配路径。}
+  左侧 \texttt{manus/} 与 \texttt{degree/profile.tex} 将可替换外观文件（\texttt{stys/story.cls} 与 \texttt{stys/story.bst}，虚线暖灰框）与可移植写作宏包（\texttt{stys/story.sty}，陶土色）及正文内容目录彻底解耦。
+  适配官方归档格式或制作答辩幻灯片时，仅将 \texttt{miles/<slug>/template/} 中的学校官方文档类与文献样式或 \texttt{beamer} 置入外观层，原样保留 \texttt{stys/story.sty}（含 \texttt{\textbackslash providecommand} 兜底宏）与全部正文、图表及文献源文件即可完成无缝切换。}
+  \label{fig:template-layers}
+\end{figure}

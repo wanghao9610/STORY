@@ -1538,8 +1538,10 @@ done
 [[ "$(readlink docs/index.html 2>/dev/null)" == htmls/story.html ]] || fail 'docs/index.html link is wrong'
 [[ "$(readlink docs/index_zh.html 2>/dev/null)" == htmls/story_zh.html ]] || fail 'docs/index_zh.html link is wrong'
 [[ "$(readlink docs/htmls/srcs 2>/dev/null)" == ../srcs ]] || fail 'docs/htmls/srcs link is wrong'
-for asset in docs/srcs/story.css docs/srcs/story.js; do
-    [[ -s "${asset}" ]] || fail "missing landing-page asset: ${asset}"
+[[ "$(readlink docs/htmls/exmps 2>/dev/null)" == ../exmps ]] || fail 'docs/htmls/exmps link is wrong'
+[[ "$(readlink docs/exmps/stys 2>/dev/null)" == ../../manus/stys ]] || fail 'docs/exmps/stys link is wrong'
+for asset in docs/srcs/story.css docs/srcs/story.js docs/exmps/main.tex docs/exmps/main-zh.tex docs/exmps/profile.tex docs/exmps/story-example-en.pdf docs/exmps/story-example-zh.pdf; do
+    [[ -s "${asset}" ]] || fail "missing docs asset: ${asset}"
 done
 if command -v node >/dev/null 2>&1; then
     node --check docs/srcs/story.js || fail 'node --check failed on docs/srcs/story.js'
@@ -1548,6 +1550,8 @@ for page in docs/htmls/story.html docs/htmls/story_zh.html; do
     grep -qF '<link rel="stylesheet" href="./srcs/story.css">' "${page}" || fail "${page} does not link ./srcs/story.css"
     grep -qF '<script src="./srcs/story.js"></script>' "${page}" || fail "${page} does not load ./srcs/story.js"
     grep -qF '<noscript><style>.reveal{opacity:1;transform:none}</style></noscript>' "${page}" || fail "${page} missing <noscript> reveal fallback"
+    grep -qF './exmps/story-example-en.pdf' "${page}" || fail "${page} does not link ./exmps/story-example-en.pdf"
+    grep -qF './exmps/story-example-zh.pdf' "${page}" || fail "${page} does not link ./exmps/story-example-zh.pdf"
     if [[ "$(grep -c '<style>' "${page}")" != 1 ]]; then
         fail "${page} has unexpected inline <style> blocks outside <noscript>"
     fi

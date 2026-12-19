@@ -1,0 +1,8 @@
+source: 01_template-layers.html
+output: 01_template-layers.pdf
+source_sha256: b6339444e2b4dfac13a801bdfb992c51f79759488065e776bb800b90c7a62626
+output_sha256: fd0ba2036aaf564aef4b7a9ea9c4ad447990edf9c7ca5d1a6ad459c6c48b9586
+renderer: chrome-headless
+rendered: 2026-12-19
+width_pt: 438.00
+height_pt: 241.92

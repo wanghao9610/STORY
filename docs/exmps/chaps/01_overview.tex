@@ -1,0 +1,54 @@
+\chapter{Template Architecture and Layout}
+\label{chap:overview}
+
+STORY ships a minimalist, all-serif bilingual thesis template whose files separate reusable layout from author-owned prose and institutional facts.
+Four template layers under \path{manus/} pair with one degree profile under \path{degree/} so an official university format can replace appearance without disturbing content:
+
+\begin{itemize}
+    \item \headbf{Entry points (\path{manus/main.tex} and \path{manus/main-zh.tex}).}
+    Set the front-matter, chapter, appendix, and bibliography order, hold thesis-wide notation commands such as \texttt{\textbackslash method}, and activate the bibliography once references exist.
+    \item \headbf{The look (\path{stys/story.cls}).}
+    Sets page geometry, XCharter serif and Inconsolata monospace fonts (paired with \texttt{ctexbook} Fandol fonts in Chinese mode), the monograph cover, running headers, eyebrow chapter openers, captions, floats, chapter-numbered algorithms, bilingual \texttt{cleveref} links, and \texttt{natbib} defaults.
+    \item \headbf{The authoring layer (\path{stys/story.sty}).}
+    Loaded via \texttt{\textbackslash usepackage\{stys/story\}}, provides \texttt{\textbackslash todo}, \texttt{\textbackslash parahead}, \texttt{\textbackslash headbf}, monochrome \texttt{\textbackslash cmark}/\texttt{\textbackslash xmark}, bilingual cross-reference helpers, guarded table macros, \texttt{\textbackslash graphicspath\{\{figs/srcs/\}\}}, and \texttt{\textbackslash providecommand} fallbacks so chapters survive institutional class swaps and \texttt{beamer} defense decks verbatim.
+    \item \headbf{The bibliography style (\path{stys/story.bst}).}
+    Adapts \texttt{plainnat.bst} to sort by author, number citations as \texttt{[1]}, silence \texttt{doi}, \texttt{isbn}, \texttt{issn}, and published-entry \texttt{url} fields while retaining URLs on \texttt{@misc} entries without \texttt{eprint} and deduplicating \texttt{eprint} identifiers.
+    \item \headbf{Degree facts (\path{degree/profile.tex}).}
+    Acts as the single source of truth for degree level, thesis language, confirmed page limits, and bilingual cover fields via \texttt{\textbackslash storylocalized\allowbreak\{English\}\allowbreak\{Chinese\}}, mirrored locally here as \path{profile.tex}.
+\end{itemize}
+
+\input{figs/01_template-layers}
+
+\figref{fig:template-layers} traces how these layers behave during institutional adaptation and defense preparation.
+Unpacking an official university template into \path{miles/<slug>/template/} replaces only \path{story.cls} and \path{story.bst}; \path{story.sty} and every content directory (\path{fronts/}, \path{chaps/}, \path{backs/}, \path{figs/}, \path{tabs/}, and \path{bibs/}) stay untouched, and the same package guards let a \texttt{beamer} defense deck reuse thesis figures and macros without option clashes.
+
+\section{Class Options and Accent Palette}
+\label{sec:options}
+
+\path{story.cls} exposes language, binding, sizing, bibliography, and build-mode options while forwarding unrecognized options to \texttt{book} (English) or \texttt{ctexbook} (Chinese):
+
+\begin{itemize}
+    \item \headbf{Language and CJK (\texttt{en}/\texttt{english}, \texttt{zh}/\texttt{chinese}, \texttt{cjk}, \texttt{fontset=<name>}).}
+    Defaults to English (\texttt{en}); \texttt{zh} loads \texttt{ctexbook} with \texttt{scheme=chinese} and the \texttt{fandol} fontset (overridable via \texttt{fontset=mac}, \texttt{windows}, \texttt{ubuntu}, or \texttt{none}).
+    In English mode under XeLaTeX or LuaLaTeX, \texttt{cjk} loads \texttt{ctex} with \texttt{scheme=plain} so a thesis can typeset a Chinese abstract without altering English headings; under pdfLaTeX it halts with an informative error.
+    \item \headbf{Sidedness and chapter opening (\texttt{oneside}/\texttt{twoside}, \texttt{openany}/\texttt{openright}).}
+    Defaults non-overridingly to \texttt{oneside} and \texttt{openany}.
+    Omitting \texttt{[oneside]} in \path{docs/exmps/main.tex} keeps the default active while letting \texttt{latexmk} produce a double-sided print build via \texttt{-usepretex=\allowbreak'\textbackslash PassOptionsToClass\allowbreak\{twoside,\allowbreak openright\}\allowbreak\{stys/story\}'} without modifying the entry point.
+    \item \headbf{Paper and type size (\texttt{a4paper}/\texttt{letterpaper}/\texttt{b5paper}, \texttt{10pt}--\texttt{12pt}, \texttt{zihao=<val>}).}
+    Defaults to A4 paper (2.5\,cm margins, 0.6\,cm binding offset), \texttt{11pt} with 1.25 leading in English, and \texttt{zihao=-4} with 1.38 leading in Chinese; any \texttt{geometry} \texttt{paper=*} or dimension override disables the default A4 pass.
+    \item \headbf{Bibliography and build mode (\texttt{numbers}/\texttt{authoryear}, \texttt{nobib}/\texttt{biblatex}, \texttt{final}/\texttt{draft}).}
+    Loads \texttt{natbib} with \texttt{numbers,\allowbreak sort\&compress} by default, switches to author--year with \texttt{authoryear}, skips \texttt{natbib} under \texttt{nobib} or \texttt{biblatex} (for instance, with \texttt{biblatex}, \texttt{biber}, and \texttt{gb7714-2015}), and defaults to \texttt{final} mode.
+\end{itemize}
+
+Body text, headings, and the cover stay pure editorial ink.
+Calling \texttt{\textbackslash thesiscolor\{blue\}} (calm slate blue) or \texttt{\textbackslash thesiscolor\{green\}} (deep pine) in the preamble changes only the hyperlink and citation accent from default charcoal \texttt{black}.
+
+\section{Monograph Cover and Front-Matter Environments}
+\label{sec:cover-fronts}
+
+Title-page metadata lives in \path{degree/profile.tex} (\path{profile.tex} in this guide) and renders once at \texttt{\textbackslash maketitle}, wrapped with \texttt{\textbackslash hypersetup\{pageanchor=false\}} and \texttt{\textbackslash hypersetup\{pageanchor=true\}} so the unnumbered cover never collides with front-matter page anchors.
+\texttt{\textbackslash title\{text\}} automatically steps down from 21\,pt to 18.5\,pt when a title exceeds 2.75 baselines, \texttt{\textbackslash shorttitle\{text\}} supplies the \texttt{oneside} running header (falling back to \texttt{\textbackslash title}), and \texttt{\textbackslash thesislogo[height]\{file\}} places an optional cover emblem (1.4\,cm default; 1.0\,cm on this cover via \path{00_story-logo}).
+The remaining fields---\texttt{\textbackslash author}, \texttt{\textbackslash university}, \texttt{\textbackslash department}, \texttt{\textbackslash submissionstatement} (pass empty braces to omit the line), \texttt{\textbackslash degree}, \texttt{\textbackslash advisor}, \texttt{\textbackslash committee} (empty braces omit it), \texttt{\textbackslash graduationdate}, and \texttt{\textbackslash copyrightyear}---all accept \texttt{\textbackslash storylocalized\allowbreak\{English\}\allowbreak\{Chinese\}} so one file drives both editions and populates PDF \texttt{pdftitle} and \texttt{pdfauthor} metadata automatically.
+
+Under \texttt{\textbackslash frontmatter}, STORY provides four bilingual environments that add table-of-contents entries, synchronize running headers, and honor \texttt{openright}: \texttt{storyabstract[en|zh]} paired with \texttt{\textbackslash storykeywords[en|zh]\{list\}}, \texttt{storyacknowledgements}, and \texttt{storydeclaration}.
+The optional language argument defaults to the active class language, letting a single thesis carry abstracts in both languages---as \path{main-zh.tex} demonstrates directly by inputting \path{fronts/abstract-zh} followed by \path{fronts/abstract}, or as \path{main.tex} supports once switched to \texttt{cjk} and XeLaTeX.

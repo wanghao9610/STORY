@@ -1,0 +1,59 @@
+\chapter{STORY 写作规范与归档工作流}
+\label{chap:workflow}
+
+除排版本身外，STORY 的核心价值在于以可审计的目录契约与确定性脚本贯穿学位论文从立题、证据整合、润色评审到最终归档的全生命周期。
+本章归纳在真实学位论文仓库中与本模板配套使用的文件命名、来源溯源、学位管理、学校模板换类以及归档门控规范。
+
+\section{文件命名、行文粒度与只读证据溯源}
+\label{sec:naming-provenance}
+
+\parahead{归属键文件命名（\texttt{<key>\_<slug>}）}
+\path{chaps/}、\path{backs/}、\path{figs/}、\path{figs/srcs/} 与 \path{tabs/} 下的全部源文件均采用 \texttt{<key>\_<slug>.<ext>} 命名：每个文件名仅含一个下划线，其后为短横线连接的小写英文 slug，简体中文对照版在扩展名前附带 \texttt{-zh} 后缀。
+正文章节以两位数字编键（如 \path{01_overview-zh.tex}），附录以小写字母编键（如 \path{a_macro-reference-zh.tex}），图表文件及其成图源文件继承唯一引用它的章节或附录键（前置部分与入口文件资产用 \texttt{00}），而 \path{fronts/} 目录下的前置文件保持无前缀；所有 \texttt{\textbackslash label} 仅包含语义 slug（如 \texttt{chap:overview}），因此调整章节顺序时只需通过 \path{.agents/scripts/rekey.sh} 统一重编文件键而无需修改正文交叉引用。
+
+\parahead{一句一行与排版等价校验}
+无论是英文还是中文手稿，正文段落与图表标题均按“一句一行”断行，使 Git 变更记录精确落在被修改的单个句子上，也便于将来源注释紧贴对应陈述。
+英文手稿可由 \texttt{bash execs/scpts/fmt.sh} 借助 \texttt{.latexindent.yaml} 自动规范断行，同时逐字节保护 \texttt{verbatim} 环境与中文段落，并支持通过 \texttt{-{}-check-equiv} 验证仅补充注释锚点的改动绝不改变排版结果；中文正文则由作者在编辑时手动保持一句一行。
+
+\parahead{多来源只读证据与 \texttt{\textbackslash todo} 门控}
+来自多个 STAR 研究仓库、STAGE 论文仓库、既有 STORY 学位论文或人工登记材料的实验数据，均经由 \path{execs/scpts/import.sh} 单向快照至只读目录 \path{mates/}，并在 \path{mates/MANIFEST.md} 中登记来源路径、commit 哈希、导入日期与 SHA-256 指纹。
+手稿中每一项定量或比较性陈述都必须紧邻一条 \texttt{\% src: mates/<path>\#<anchor>} 溯源锚点（或登记于 \path{notes/claims.md} 论断记录表），绝不允许凭记忆填写或就地篡改快照；若实测数据尚未导入，则必须以 \texttt{\textbackslash todo\{...\}} 显式占位。
+例如，尚未落地的实测指标在成稿中将以醒目红字呈现为 \todo{替换为可追溯至 mates/ 的实测数值}，而 \path{execs/scpts/lint.sh} 会把注释与原样环境之外的任何可见 \texttt{\textbackslash todo} 记为硬错误，从而在起草期提醒补齐证据、在归档期阻断未证实数值流入终稿。
+
+\section{出版物复用、学校事实与里程碑适配}
+\label{sec:degree-milestones}
+
+\parahead{出版物复用与作者归属分离}
+学位论文往往综合多篇已发表或投稿中的合作研究，因此 STORY 将“证据可追溯”与“作者贡献归属”明确分离：\path{notes/contributions.md} 将学位贡献（\texttt{D001} 等）映射至对应论断、证据与章节，而 \path{notes/publications.md} 单独登记完整作者列表、候选人本人贡献边界、复用图表与文字重叠情况及出版商许可状态，避免把合作成果含混表述为个人独立工作。
+
+\parahead{经作者确认的学校事实（\texttt{degree/}）}
+学校规章与学位信息绝不凭记忆推断，而是集中沉淀于 \path{degree/} 目录下的三份受控记录：\path{degree/profile.tex} 维护唯一学位层级、论文语言与标题页元数据，\path{degree/requirements.md} 逐条记录附带官方来源的格式、字数、页数、保密与授权核查表，\path{degree/committee.md} 则保存经作者确认的导师与评阅答辩委员会名单。
+
+\parahead{里程碑、官方换类与答辩文稿（\texttt{miles/}）}
+开题、中期考核、预答辩、外审、正式答辩、修改轮与归档各拥有独立的 \path{miles/<slug>/} 目录，分别保存 \path{milestone.yml}、原样留存不可篡改的 \path{feedback/}、模拟评审 \path{simulations/}、逐点台账与回复信 \path{response/}、答辩材料 \path{materials/}、冻结记录 \path{RECORD_<date>.md}，以及未经格式重排的学校官方模板 \path{template/}。
+进入归档或答辩阶段时，将学校官方文档类与 \texttt{.bst} 置入 \path{manus/stys/} 替换 \path{story.cls} 与 \path{story.bst}，或由 \texttt{story-defn-builder} 基于 \texttt{beamer} 构建答辩演示文稿，均可原样复用 \path{stys/story.sty} 与既有正文内容，确保核心论述与图表资产零返工。
+
+\section{归档门控 1--8 与确定性预检}
+\label{sec:deposit-gates}
+
+终稿仅在 \texttt{story-depo-packer} 通过全部八项归档门控（Deposit Gates 1--8）并经作者显式确认后才可执行打包与冻结。
+其中绝大多数机器可核验条款已集成至 \texttt{bash execs/scpts/lint.sh -{}-deposit}：
+
+\begin{enumerate}
+\item \headbf{门控 1（构建、字库与完备度）：}
+无报错完成构建，零可见 \texttt{\textbackslash todo}、零未定义或重复标签与书目错误，无缺失字符或超页问题，\path{notes/story.md}、\path{contributions.md} 与 \path{outline.md} 均达终稿状态，且 \texttt{pdffonts} 核验全部字体已嵌入且\headbf{零 Type 3 字体}，配合 \texttt{audit\_figs.pl} 与 \texttt{fig\_check.pl} 通过全部图件印前质量检查。
+\item \headbf{门控 2（学校格式要求）：}
+\path{degree/requirements.md} 中每一条目均已核对勾选，明确适用性、官方来源、页数/字数统计口径、官方模板遵循、文件命名、无障碍与延迟公开政策。
+\item \headbf{门控 3（审批、委员会与里程碑事实）：}
+所需审批结论、当前归档里程碑的 \path{milestone.yml} 字段以及 \path{degree/committee.md} 中所有成员行均已标明确认。
+\item \headbf{门控 4（待办清单与评审回复闭环）：}
+除建议性质的 \path{tasks/prose.md} 外，\path{tasks/} 下零未勾选项，且 \path{miles/*/response/ledger.md} 中无未同步的 \texttt{planned} 或 \texttt{needs-author} 条目。
+\item \headbf{门控 5（审计新鲜度与证据完整性）：}
+全文论断与引用审计均通过 \texttt{inputs\_sha256} 确定性摘要核验，正文中无 \texttt{drafted} 或 \texttt{unsourced} 论断，且 \path{mates/} 通过 SHA-256 完整性校验。
+\item \headbf{门控 6（出版物复用清理）：}
+\path{notes/publications.md} 存在，且除明确标为 \texttt{excluded} 之外的全部复用条目状态均为 \texttt{cleared}。
+\item \headbf{门控 7（无模板占位文本与正式版模式）：}
+\path{degree/profile.tex} 填写四位确认年份的 \texttt{\textbackslash copyrightyear} 与全部有效封面字段，所有已接入的前置与后置文件均不含出厂占位语或空正文（禁止空附录），且入口文件以 \texttt{final} 模式构建。
+\item \headbf{门控 8（洁净工作树）：}
+终稿构建前受控目录的 \texttt{git status -{}-porcelain} 为空，确保归档校验清单 \path{RECORD_<date>.md} 与可选本地冻结标签严格绑定至唯一 Git commit。
+\end{enumerate}

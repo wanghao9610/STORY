@@ -1,0 +1,60 @@
+\chapter{模板架构与版式配置}
+\label{chap:overview}
+
+STORY 提供一套面向学位论文的极简全衬线双语 LaTeX 模板，将可复用外观、写作宏包、学位事实与正文内容清晰解耦。
+这种分层结构既能在日常写作阶段维持出版级专著阅读体验，又能在终稿阶段将学校官方格式模板无痛替换进来，而不必改写任何正文章节、图表包装或参考文献库。
+
+\begin{itemize}
+\item \headbf{论文入口（\texttt{main.tex} 与 \texttt{main-zh.tex}）。}
+控制前置部分、正文章节、附录与参考文献的加载顺序，集中声明项目专属符号命令（例如 \texttt{\textbackslash method}），并根据需要切换 \texttt{natbib} 或 \texttt{biblatex} 书目引擎。
+\item \headbf{外观层（\texttt{stys/story.cls}）。}
+负责页面版心、装订偏移、全衬线中英文字体配对、居中专著式封面、单顶细线页眉页脚、眉标式章标题、图表标题、按章编号算法以及中英文 \texttt{cleveref} 本地化格式。
+\item \headbf{文献样式（\texttt{stys/story.bst}）。}
+改编自 \texttt{plainnat.bst}，按作者排序并以 \texttt{[1]} 形式编号，对已正式发表文献自动隐藏冗余的 \texttt{doi}、\texttt{url}、\texttt{isbn} 与 \texttt{issn} 字段，同时为网页/软件条目保留 \texttt{url} 并规范输出去重后的预印本 \texttt{eprint}。
+\item \headbf{写作层（\texttt{stys/story.sty}）。}
+由 \texttt{\textbackslash usepackage\{stys/story\}} 载入，提供 \texttt{\textbackslash todo}、\texttt{\textbackslash parahead}、\texttt{\textbackslash headbf}、纯黑墨色 \texttt{\textbackslash cmark} 与 \texttt{\textbackslash xmark}、受保护表格宏与双语交叉引用命令，并为封面元数据命令准备了 \texttt{\textbackslash providecommand} 兜底定义，确保换用学校官方文档类或 \texttt{beamer} 答辩文稿时零冲突。
+\item \headbf{学位事实源（\texttt{degree/profile.tex}）。}
+以 \texttt{\textbackslash storylocalized\{English\}\{中文\}} 统一保存双语标题页字段，并通过注释行记录经作者确认的学位层级（\texttt{\% degree\_level}）、正式论文语言（\texttt{\% dissertation\_language}）与页数上限（\texttt{\% max\_pages}），避免在多个入口文件间重复维护学校元数据。
+\end{itemize}
+
+\input{figs/01_template-layers-zh}
+
+\figref{fig:template-layers} 概括了上述层级在日常起草、学校官方模板适配以及答辩演示文稿复用之间的边界。
+在真实学位论文仓库中，入口文件以 \texttt{\textbackslash input\{../degree/profile\}} 读取根目录的规范学位档案；本示例文档为了保持自包含，在 \path{docs/exmps/profile.tex} 中保留了同构双语档案，供英文入口 \path{main.tex} 与中文入口 \path{main-zh.tex} 共同加载。
+
+\section{文档类选项与主题色}
+\label{sec:options}
+
+\path{stys/story.cls} 在继承标准 \texttt{book} 与 \texttt{ctexbook} 机制的基础上，提供了覆盖语言、单双面、字号、字体集、纸张与书目引擎的完整选项集：
+
+\begin{itemize}
+\item \headbf{语言与双语支持（\texttt{en}/\texttt{english}、\texttt{zh}/\texttt{chinese}、\texttt{cjk}）。}
+默认为英文模式（\texttt{en}），基于 \texttt{book} 与 \texttt{titlesec} 排版；传入 \texttt{zh} 后底层切换为 \texttt{ctexbook}（\texttt{UTF8,scheme=chinese}）并须由 XeLaTeX 或 LuaLaTeX 编译。
+若英文学位论文仅需附加中文摘要，则可在英文入口指定 \texttt{cjk} 并改用 XeLaTeX，文档类将以 \texttt{scheme=plain} 加载 \texttt{ctex}，在保持全部英文标题与版式不变的前提下正确排印中文；在 \texttt{zh} 模式下默认已具备完整中英文混排能力，无需额外启用 \texttt{cjk}。
+\item \headbf{单双面与章首页对齐（\texttt{oneside}\,$|$\,\texttt{twoside}、\texttt{openany}\,$|$\,\texttt{openright}）。}
+文档类默认采用不覆写显式设置的 \texttt{oneside} 与 \texttt{openany}（配合 A4 纸张、\texttt{2.5\,cm} 页边距与 \texttt{0.6\,cm} 装订偏移）。
+由于本示例入口仅声明 \texttt{\textbackslash documentclass[zh]\{stys/story\}} 而省略 \texttt{oneside}，编译命令可在不修改源文件的前提下通过 \texttt{-usepretex} 传入 \texttt{\textbackslash PassOptionsToClass}（\texttt{twoside,openright}），直接生成面向双面印刷的右开版本，此时偶数页与奇数页页眉将分别显示当前章名与节名，且空白反面页自动抑止页眉页码。
+\item \headbf{字号、字体集与纸张（\texttt{zihao=}、\texttt{10pt}--\texttt{12pt}、\texttt{fontset=}、\texttt{a4paper}\,$|$\,\texttt{letterpaper}\,$|$\,\texttt{b5paper}）。}
+中文模式默认采用小四号字（\texttt{zihao=-4}）与 \texttt{1.38} 倍行距，英文模式默认 \texttt{11pt} 与 \texttt{1.25} 倍行距；西文与等宽字体采用 \texttt{XCharter} 与 \texttt{Inconsolatazi4}，中文默认采用跨平台可复现的 \texttt{fontset=fandol}。
+当正文中出现 Fandol 字体未收录的生僻汉字时，可直接通过 \texttt{fontset=mac}、\texttt{windows}、\texttt{ubuntu} 或 \texttt{none} 切换至本机完整字库，且 \texttt{story.cls} 在加载 \texttt{XCharter} 后主动重置 \texttt{fontspec} 默认属性，保证自定义 \texttt{\textbackslash setCJKmainfont} 正常生效。
+\item \headbf{书目与模式开关（\texttt{nobib}\,$|$\,\texttt{biblatex}、\texttt{authoryear}\,$|$\,\texttt{numbers}、\texttt{draft}\,$|$\,\texttt{final}）。}
+默认启用 \texttt{final} 模式以及 \texttt{natbib} 数字顺序压缩引用（\texttt{numbers,sort\&compress}）；如需改用作者--年份制可传入 \texttt{authoryear}，如需切换 \texttt{biblatex} 与 \texttt{gb7714-2015} 则传入 \texttt{nobib} 或 \texttt{biblatex} 以跳过 \texttt{natbib}。
+\end{itemize}
+
+为保持学术专著的克制质感，正文、各级标题与封面始终使用纯黑出版墨色，仅超链接与文献引用接受导言区 \texttt{\textbackslash thesiscolor\{black|blue|green\}} 调控（默认炭黑 \texttt{black}，可选沉静板岩蓝 \texttt{blue} 或深松绿 \texttt{green}）。
+
+\section{专著封面与双语前置环境}
+\label{sec:cover-frontmatter}
+
+封面元数据命令由 \path{profile.tex} 提供并在 \texttt{\textbackslash maketitle} 处统一排版，其中 \texttt{\textbackslash title} 在超过两行半时自动缩减字号以维持视觉均衡，\texttt{\textbackslash shorttitle} 负责单面模式左侧页眉短标题（缺省时回退到完整题名），\texttt{\textbackslash thesislogo[height]\{file\}} 在封面顶部细线上方居中排印矢量徽标（默认高度 \texttt{1.4\,cm}，本示例设为 \texttt{1.0\,cm}）。
+封面下半区依次呈现 \texttt{\textbackslash submissionstatement}（若学校模板不印提交说明可置空省略）、\texttt{\textbackslash degree}、\texttt{\textbackslash department}、\texttt{\textbackslash university}、\texttt{\textbackslash graduationdate}、\texttt{\textbackslash advisor}、可选的 \texttt{\textbackslash committee} 以及底部的 \texttt{\textbackslash copyrightyear} 版权声明；文档类还会在 \texttt{\textbackslash begin\{document\}} 自动写入 PDF 的 \texttt{pdftitle} 与 \texttt{pdfauthor} 属性，并尊重手动 \texttt{\textbackslash hypersetup} 覆写。
+
+前置部分（\texttt{\textbackslash frontmatter}）使用罗马数字页码，并提供三个内置本地化环境：
+\begin{itemize}
+\item \headbf{双语摘要（\texttt{storyabstract[en|zh]} 与 \texttt{\textbackslash storykeywords[en|zh]}）。}
+可选语言参数默认跟随文档类语言，并据此决定章标题、页眉、目录项与关键词前缀（\texttt{zh} 输出“摘要”与“关键词：”，\texttt{en} 输出“Abstract”与“Keywords:”）。
+本示例在 \path{main-zh.tex} 中连续加载 \path{fronts/abstract-zh.tex} 与 \path{fronts/abstract.tex}，无需任何额外配置即可直接演示中英双语摘要输出。
+\item \headbf{致谢与声明（\texttt{storyacknowledgements} 与 \texttt{storydeclaration}）。}
+自动生成对应语言的无编号前置章并登记至目录，同时在 \texttt{twoside,openright} 下遵守 \texttt{\textbackslash if@openright} 换页规则。
+\end{itemize}
+所有标题页命令在 \texttt{\textbackslash maketitle} 前后成对调用 \texttt{\textbackslash hypersetup} 切换 \texttt{pageanchor=false} 与 \texttt{pageanchor=true}，从而避免封面页码锚点与正文第~1~页重复引发 \texttt{hyperref} 警告。

@@ -1,0 +1,38 @@
+\documentclass[border={0.5pt 1pt 0.5pt 1pt}]{standalone}
+\usepackage[T1]{fontenc}
+\IfFileExists{XCharter.sty}{%
+  \usepackage{XCharter}%
+}{%
+  \usepackage{lmodern}%
+}
+\usepackage{xcolor}
+\usepackage{tikz}
+
+\definecolor{logofg}{HTML}{18181B}
+\definecolor{logomuted}{HTML}{71717A}
+
+\begin{document}
+\begin{tikzpicture}[baseline=-0.5ex]
+  %% Minimalist geometric emblem: architectural open monograph folio + four-point synthesis star
+  %% Back folio chevron (muted depth, cleanly separated from front folio)
+  \draw[logomuted, line width=0.82pt, line join=miter, line cap=butt]
+    (0.035,-0.132) -- (0.28,-0.198) -- (0.525,-0.132);
+  %% Front open folio leaves + center spine (editorial ink)
+  \draw[logofg, line width=0.98pt, line join=miter]
+    (0.02,0.082) -- (0.28,0.018) -- (0.54,0.082)
+    -- (0.54,-0.074) -- (0.28,-0.138) -- (0.02,-0.074) -- cycle;
+  \draw[logofg, line width=0.88pt]
+    (0.28,0.018) -- (0.28,-0.138);
+  %% Four-point architectural star above spine
+  \fill[logomuted]
+    (0.28,0.214) -- (0.300,0.166) -- (0.348,0.146) -- (0.300,0.126)
+    -- (0.28,0.078) -- (0.260,0.126) -- (0.212,0.146) -- (0.260,0.166) -- cycle;
+  %% Wordmark
+  \node[
+    anchor=west,
+    font=\bfseries\fontsize{12.5}{14}\selectfont,
+    text=logofg,
+    inner sep=0pt
+  ] at (0.72, 0.0) {STORY};
+\end{tikzpicture}
+\end{document}

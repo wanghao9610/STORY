@@ -1,17 +1,40 @@
+%% manus/stys/story.sty — STORY's authoring layer, loaded by manus/main.tex and
+%% manus/main-zh.tex as \usepackage{stys/story}.
+%%
+%% This package owns the content macros that survive swapping stys/story.cls
+%% for an institutional thesis class or a defense deck (beamer):
+%%   \todo{...}                         unsourced-value marker checked by lint.sh
+%%   \parahead{...} \headbf{...}        inline serif-bold run-in headings
+%%   \cmark \xmark                      monochrome check/cross symbols
+%%   \chapref \figref \tabref \eqnref   bilingual cross-reference wrappers
+%%   \appref \algref                    appendix and algorithm/line references
+%%   \tablestyle{sep}{stretch}          compact table spacing inside a float
+%%   x{} y{} z{} Y P{}                  fixed-width and tabularx column types
+%%   Light* colors                      guarded subtle row tints
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{stys/story}[2026/12/18 v0.4 STORY authoring layer]
+\ProvidesPackage{stys/story}[2026/12/19 v0.5 STORY authoring layer]
 
-\RequirePackage{xcolor}
-\RequirePackage{amssymb}
+%% Guard content-level packages so swapping stys/story.cls for an institutional
+%% class or beamer never triggers option clashes.
+\@ifpackageloaded{xcolor}{}{\RequirePackage{xcolor}}
+\@ifpackageloaded{graphicx}{}{\RequirePackage{graphicx}}
+\@ifpackageloaded{amsmath}{}{\RequirePackage{amsmath}}
+\@ifpackageloaded{amssymb}{}{\RequirePackage{amssymb}}
+\@ifpackageloaded{mathtools}{}{\RequirePackage{mathtools}}
 \RequirePackage{xspace}
 \@ifpackageloaded{booktabs}{}{\RequirePackage{booktabs}}
 \RequirePackage{tabularx}
 \RequirePackage{array}
 \RequirePackage{multirow}
 \@ifclassloaded{beamer}{}{%
+  \@ifpackageloaded{makecell}{}{\RequirePackage{makecell}}%
+  \@ifpackageloaded{placeins}{}{\RequirePackage{placeins}}%
   \@ifpackageloaded{colortbl}{}{\RequirePackage{colortbl}}%
+  \@ifpackageloaded{enumitem}{}{\RequirePackage{enumitem}}%
 }
-\@ifclassloaded{beamer}{}{\RequirePackage{enumitem}}
+\IfFileExists{pifont.sty}{%
+  \@ifpackageloaded{pifont}{}{\RequirePackage{pifont}}%
+}{}
 
 %% Guard caption/subcaption so swapping stys/story.cls for an institutional
 %% class (or one that already loads caption, subfig, or subfigure) never clashes.
@@ -34,6 +57,9 @@
   }%
 }
 
+\graphicspath{{figs/srcs/}}
+\providecolor{accentcolor}{HTML}{000000}
+
 %% Detect Chinese mode from stys/story.cls first (so en+cjk stays English),
 %% falling back to ctex's active scheme or ctex classes under institutional classes.
 \newif\ifstory@sty@chinese
@@ -55,8 +81,8 @@
   \fi
 }
 
-%% Fallback definitions for degree/profile.tex macros so switching from
-%% stys/story.cls to an institutional class never breaks \input{../degree/profile}.
+%% Fallback definitions for degree/profile.tex and stys/story.cls macros so
+%% switching to an institutional class never breaks the preamble.
 \providecommand{\storylocalized}[2]{%
   \ifstory@sty@chinese#2\else#1\fi}
 \providecommand{\university}[1]{\gdef\story@university{#1}}
@@ -67,16 +93,28 @@
 \providecommand{\committee}[1]{\gdef\story@committee{#1}}
 \providecommand{\graduationdate}[1]{\gdef\story@graduationdate{#1}}
 \providecommand{\copyrightyear}[1]{\gdef\story@copyrightyear{#1}}
+\providecommand{\thesiscolor}[1]{}
+\providecommand{\thesislogo}[2][]{}
+\providecommand{\shorttitle}[1]{}
 
 \providecommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+%% Prose helpers — match manuscript body typeface (serif bold).
 \ifstory@sty@chinese
-  \providecommand{\parahead}[1]{\medskip\noindent\textbf{#1}\quad\ignorespaces}
+  \providecommand{\parahead}[1]{\par\addvspace{0.55\baselineskip}\noindent\textbf{#1}\quad\ignorespaces}
 \else
-  \providecommand{\parahead}[1]{\medskip\noindent\textbf{#1.}\xspace}
+  \providecommand{\parahead}[1]{\par\addvspace{0.55\baselineskip}\noindent\textbf{#1.}\hspace{0.45em}\ignorespaces}
 \fi
-\providecommand{\headbf}[1]{\textbf{#1}\xspace}
-\providecommand{\cmark}{\textcolor{green!50!black}{\ensuremath{\checkmark}}}
-\providecommand{\xmark}{\textcolor{red!70!black}{\ensuremath{\times}}}
+\providecommand{\headbf}[1]{\textbf{#1}}
+
+%% Monochrome ink check/cross symbols for comparison tables.
+\@ifpackageloaded{pifont}{%
+  \providecommand{\cmark}{\ding{51}}%
+  \providecommand{\xmark}{\ding{55}}%
+}{%
+  \providecommand{\cmark}{\ensuremath{\checkmark}}%
+  \providecommand{\xmark}{\ensuremath{\times}}%
+}
 
 %% \chapref..\appref wrap \cref when cleveref is loaded (before or after this
 %% package) and fall back cleanly to \ref under classes that do not load cleveref.
@@ -116,6 +154,32 @@
 \providecommand{\tabref}[1]{\story@tabref{#1}}
 \providecommand{\eqnref}[1]{\story@eqnref{#1}}
 \providecommand{\appref}[1]{\story@appref{#1}}
+
+%% \algref is left to stys/story.cls when active (its line labels include the
+%% algorithm number); this fallback handles institutional classes uniformly.
+\@ifundefined{story@algref@check}{%
+  \newcommand{\story@alg@target}{}%
+  \ifstory@sty@chinese
+    \newcommand{\story@algline@ref}[1]{算法~\ref{\story@alg@target}.\ref{#1}}%
+    \newcommand{\story@algonly@ref}{算法~\ref{\story@alg@target}}%
+  \else
+    \newcommand{\story@algline@ref}[1]{Algorithm~\ref{\story@alg@target}.\ref{#1}}%
+    \newcommand{\story@algonly@ref}{Algorithm~\ref{\story@alg@target}}%
+  \fi
+  \newcommand{\story@algref@check}{%
+    \ifx\story@next\bgroup
+      \expandafter\story@algline@ref
+    \else
+      \expandafter\story@algonly@ref
+    \fi
+  }%
+  \AtBeginDocument{%
+    \DeclareRobustCommand{\algref}[1]{%
+      \def\story@alg@target{#1}%
+      \futurelet\story@next\story@algref@check
+    }%
+  }%
+}{}
 
 %% Optional table helpers (strictly opt-in; degree/requirements.md monochrome
 %% three-line table rules always take precedence when required by an institution).
