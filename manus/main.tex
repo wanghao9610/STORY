@@ -1,55 +1,85 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
-%% Build: bash execs/run.sh
-%% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY 哈尔滨工业大学（HIT）学位论文入口（基于 TeX Live 内置 hithesis 文档类）。
+%% 构建：bash execs/run.sh
+%% 检查：bash execs/scpts/lint.sh
+%%
+%% 必填文档类选项：type=doctor | type=master | type=bachelor。
+%% 默认选项说明：
+%% - newtxmath=false：避开 TeX Live 2020+ 中 hithesis 内置 newtxmath 与 amssymb 的 \Bbbk 冲突；
+%%   若需 Times 风格数学字体，请取消下方 \let\Bbbk\relax 与 \usepackage{newtxmath} 的注释。
+%% - fontset=fandol：跨平台（macOS / Linux）默认开源中文字体，保证 100% 嵌入且无缺字；
+%%   如需本地系统字体或生僻字，可切换为 fontset=mac / fontset=windows / fontset=siyuan。
+%% - newgeometry=two：hithesis 推荐的版芯微调选项；提交图书馆无空白页电子版可加 library=true。
+%%
+%% 硕士学位论文切换示例：
+%% \documentclass[type=master,newtxmath=false,fontset=fandol,newgeometry=two]{hithesis}
+%% 本科毕业设计（论文）切换示例（需先将 hitlogo.eps 与 bthesistitle.eps 放入 manus/stys/，详见 TEMPLATE.md）：
+%% \documentclass[type=bachelor,newtxmath=false,fontset=fandol,newgeometry=two]{hithesis}
+%% 其他常用选项：library=true（电子版无空白页）、openright=true、fulltime=false、subtitle=true。
+\documentclass[type=doctor,newtxmath=false,fontset=fandol,newgeometry=two]{hithesis}
+%% 可选：启用 Times 风格数学字体（需保持上方 newtxmath=false）：
+% \let\Bbbk\relax
+% \usepackage{newtxmath}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+\usepackage{stys/story-hit}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% 学位与标题页元数据以 degree/profile.tex 为唯一事实源；学校扩展字段在文件末尾的 \storyunivsetup 中配置。
+\storyloadprofile{../degree/profile}
 
-%% Thesis-wide notation belongs here and in notes/notation.md.
-% \newcommand{\method}{MethodName\xspace}
+%% 全文统一使用的符号命令写在这里，并同步登记到 notes/notation.md。
+% \newcommand{\method}{方法名称\xspace}
 
 \begin{document}
 
-\hypersetup{pageanchor=false}
-\maketitle
-\hypersetup{pageanchor=true}
 \frontmatter
+%% hithesis 的 \makecover 会在封面后自动排版中英文摘要，因此摘要须在 \makecover 之前加载。
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
+\makecover
+
+%% 物理量名称及符号表（按需启用，对应 hithesis 的 denotation 环境）。
+% \input{fronts/denotation}
+
 \tableofcontents
-%% Uncomment when the thesis contains figures or tables.
+%% 博士学位论文需附英文目录；切换为 type=master 或 type=bachelor 时自动跳过。
+\storytableofengcontents
+
+%% 论文包含图或表且学校规范要求索引时取消相应注释。
 % \listoffigures
 % \listoftables
 
 \mainmatter
-%% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
-%% input each one here in outline order.
+%% 按 notes/outline.md 的顺序加载已确认的章节（manus/chaps/<nn>_<slug>.tex）。
 % \input{chaps/01_introduction}
 
-\appendix
-%% Uncomment once an appendix holds real supporting material; an empty appendix
-%% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
-
 \backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
+%% 若结论单独作为无编号章排版，可使用 hithesis 内置 conclusions 环境：
+% \begin{conclusions}
+% \end{conclusions}
+
+%% manus/bibs/reference.bib 至少包含一条记录且正文已有引用后再取消注释。
+% \bibliographystyle{hithesis}
 % \bibliography{bibs/reference}
+
+%% 附录写入实质补充材料后再取消注释；空附录无法通过归档门控 7（Deposit Gate 7）。
+% \begin{appendix}
+% \input{backs/a_supporting-material-zh}
+% \end{appendix}
+
+%% 攻读学位期间发表的论文及其他成果（硕博按需启用，使用 hithesis 的 publication 环境）。
+% \begin{publication}
+% \end{publication}
+
+%% 哈尔滨工业大学学位论文原创性声明和使用权限（内置命令；归档时可用 \authorization[scan.pdf] 替换签名扫描页）。
+\authorization
+% \authorization[scan.pdf]
+
+%% 致谢写入正文内容后取消注释。
+% \input{fronts/acknowledgements-zh}
+
+%% 个人简历（博士学位论文按需启用，使用 hithesis 的 resume 环境）。
+% \begin{resume}
+% \end{resume}
 
 \end{document}

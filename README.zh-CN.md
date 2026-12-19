@@ -1,3 +1,6 @@
+> **哈尔滨工业大学（`hit`）学位论文模板分支：** 本分支基于 TeX Live 内置的 [`hithesis`](https://github.com/dustincys/hithesis) 文档类为**哈尔滨工业大学**适配 STORY（XeLaTeX 编译，默认博士 `type=doctor`，支持切换 `master` / `bachelor`）。
+> 运行 `bash execs/run.sh` 构建、`bash execs/scpts/lint.sh` 检查；学位切换、`newtxmath=false` / `fontset=` 选项、本科封面图配置及 `degree/profile.tex` 字段映射详见 [`TEMPLATE.md`](TEMPLATE.md)。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

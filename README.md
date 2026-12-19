@@ -1,3 +1,6 @@
+> **HIT (`hit`) Thesis Template Branch:** This branch adapts STORY for **Harbin Institute of Technology (哈尔滨工业大学)** using TeX Live's built-in [`hithesis`](https://github.com/dustincys/hithesis) class (XeLaTeX, `type=doctor` default, `master`/`bachelor` supported).
+> Build with `bash execs/run.sh` and check with `bash execs/scpts/lint.sh`; see [`TEMPLATE.md`](TEMPLATE.md) for degree switching, `newtxmath=false` / `fontset=` options, bachelor cover logo setup, and `degree/profile.tex` field mapping.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

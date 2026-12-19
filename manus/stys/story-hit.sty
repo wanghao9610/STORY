@@ -1,0 +1,350 @@
+%% manus/stys/story-hit.sty — Bridge between STORY's authoring layer and
+%% Harbin Institute of Technology's built-in TeX Live `hithesis` class.
+%%
+%% Loads stys/story cleanly under `hithesis`, preserves Chinese mode for
+%% \chapref/\figref/\tabref/\eqnref/\parahead (since hithesis loads ctexbook
+%% with scheme=plain), and maps degree/profile.tex fields plus \storyunivsetup
+%% into hithesis's native metadata macros without expanding fragile commands.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-hit}[2026/12/19 v0.1 STORY bridge for HIT (hithesis)]
+
+%% 1. Declare Chinese mode BEFORE loading stys/story.
+%%    hithesis.cls loads ctexbook with scheme=plain, so without \story@chinesetrue
+%%    story.sty would select English reference labels and \parahead punctuation.
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\story@chinesetrue
+
+%% 2. Load STORY's authoring layer.
+%%    hithesis.cls already loads [subfigure]{ccaption}, subfigure,
+%%    [below]{placeins}, multirow, tabularx, enumitem, booktabs, graphicx,
+%%    amsmath, amssymb, hyperref, and natbib; stys/story.sty guards each of them
+%%    (including ccaption vs caption) so no option or macro clash occurs.
+\RequirePackage{stys/story}
+
+%% Keep figs/srcs/ first (matched by lint.sh conventions §5 graphicspath check)
+%% and add stys/ so optional bachelor cover assets (hitlogo.eps, bthesistitle.eps)
+%% placed under manus/stys/ resolve under both execs/run.sh and direct xelatex.
+\graphicspath{{figs/srcs/}{stys/}}
+
+%% Initialize abstract hooks so omitting either abstract never raises an
+%% undefined control sequence inside \makecover, and reset keywords before
+%% reparsing so repeated \ckeywords / \ekeywords calls override cleanly.
+\providecommand{\hit@cabstract}{}
+\providecommand{\hit@eabstract}{}
+\pretocmd{\ckeywords}{\gdef\hit@ckeywords{}}{}{}
+\pretocmd{\ekeywords}{\gdef\hit@ekeywords{}}{}{}
+
+%% Support optional explicit overrides of full degree names via \storyunivsetup,
+%% and keep \hit@cdegree/\hit@edegree synced when cxueke/exueke are set directly.
+\define@key{hit}{cdegree}{\gdef\hit@cdegree{#1}}
+\define@key{hit}{edegree}{\gdef\hit@edegree{#1}}
+\pretocmd{\cxueke}{%
+  \ifhit@bachelor\else\gdef\hit@cdegree{\hit@cxueke\hit@cxuewei}\fi
+}{}{}
+\pretocmd{\exueke}{%
+  \ifhit@bachelor\else\gdef\hit@edegree{\hit@exuewei\ of \hit@exueke}\fi
+}{}{}
+
+%% Prevent hyperref PDF-string warnings if \\ appears in bookmarks or metadata,
+%% and disable page anchors on unnumbered cover pages so xdvipdfmx does not warn
+%% about duplicate @page.I..@page.IV anchors when \hit@makeabstract resets Roman
+%% numbering after \begin{titlepage}...\end{titlepage}.
+\@ifpackageloaded{hyperref}{%
+  \pdfstringdefDisableCommands{\def\\{ }}%
+  \AddToHook{env/titlepage/begin}{\hypersetup{pageanchor=false}}%
+  \AddToHook{env/titlepage/after}{\hypersetup{pageanchor=true}}%
+}{}
+
+%% Conditional English Table of Contents: required for HIT doctoral dissertations,
+%% omitted for master's and bachelor's theses per HIT specification.
+\newcommand{\storytableofengcontents}{%
+  \ifhit@doctor
+    \tableofengcontents
+  \fi
+}
+
+\ExplSyntaxOn
+
+\bool_new:N \l__storyhit_in_profile_bool
+\bool_new:N \l__storyhit_matched_bool
+\tl_new:N \l__storyhit_pending_setup_tl
+\tl_new:N \l__storyhit_tmp_tl
+\tl_new:N \l__storyhit_tmpb_tl
+\tl_new:N \l__storyhit_ctitle_tl
+\tl_new:N \l__storyhit_etitle_tl
+\tl_new:N \l__storyhit_ctitleone_tl
+\tl_new:N \l__storyhit_ctitletwo_tl
+\seq_new:N \l__storyhit_split_seq
+
+%% Raw EN/ZH token lists captured from STORY's 10 canonical profile macros.
+\tl_new:N \g__storyhit_title_en_tl
+\tl_new:N \g__storyhit_title_zh_tl
+\tl_new:N \g__storyhit_author_en_tl
+\tl_new:N \g__storyhit_author_zh_tl
+\tl_new:N \g__storyhit_university_en_tl
+\tl_new:N \g__storyhit_university_zh_tl
+\tl_new:N \g__storyhit_department_en_tl
+\tl_new:N \g__storyhit_department_zh_tl
+\tl_new:N \g__storyhit_submission_en_tl
+\tl_new:N \g__storyhit_submission_zh_tl
+\tl_new:N \g__storyhit_degree_en_tl
+\tl_new:N \g__storyhit_degree_zh_tl
+\tl_new:N \g__storyhit_advisor_en_tl
+\tl_new:N \g__storyhit_advisor_zh_tl
+\tl_new:N \g__storyhit_committee_en_tl
+\tl_new:N \g__storyhit_committee_zh_tl
+\tl_new:N \g__storyhit_graddate_en_tl
+\tl_new:N \g__storyhit_graddate_zh_tl
+\tl_new:N \g__storyhit_copyyear_tl
+
+%% Extract raw EN (#4) and ZH (#5) token lists from \storylocalized{EN}{ZH}
+%% without expanding fragile commands. Monolingual plain values populate both.
+\cs_new_protected:Npn \__storyhit_extract_pair:nnnNN #1#2#3#4#5
+  {
+    \tl_gset:Nn #4 {#2}
+    \tl_gset:Nn #5 {#3}
+  }
+\cs_new_protected:Npn \__storyhit_capture_localized:nNN #1#2#3
+  {
+    \tl_set:Nn \l__storyhit_tmp_tl {#1}
+    \tl_trim_spaces:N \l__storyhit_tmp_tl
+    \bool_lazy_and:nnTF
+      { \tl_if_head_eq_meaning_p:VN \l__storyhit_tmp_tl \storylocalized }
+      { \int_compare_p:nNn { \tl_count:N \l__storyhit_tmp_tl } = { 3 } }
+      {
+        \exp_last_unbraced:NV \__storyhit_extract_pair:nnnNN
+          \l__storyhit_tmp_tl #2 #3
+      }
+      {
+        \tl_gset_eq:NN #2 \l__storyhit_tmp_tl
+        \tl_gset_eq:NN #3 \l__storyhit_tmp_tl
+      }
+  }
+
+%% Strip a trailing Chinese degree suffix (博士/硕士/学士) to recover cxueke.
+\cs_new_protected:Npn \__storyhit_try_zh_suffix:Nn #1#2
+  {
+    \bool_if:NF \l__storyhit_matched_bool
+      {
+        \seq_set_split:NnV \l__storyhit_split_seq {#2} #1
+        \int_compare:nNnT { \seq_count:N \l__storyhit_split_seq } = { 2 }
+          {
+            \seq_pop_right:NN \l__storyhit_split_seq \l__storyhit_tmpb_tl
+            \seq_pop_left:NN \l__storyhit_split_seq \l__storyhit_tmp_tl
+            \bool_lazy_and:nnT
+              { \tl_if_empty_p:N \l__storyhit_tmpb_tl }
+              { ! \tl_if_empty_p:N \l__storyhit_tmp_tl }
+              {
+                \bool_set_true:N \l__storyhit_matched_bool
+                \exp_args:NV \cxueke \l__storyhit_tmp_tl
+              }
+          }
+      }
+  }
+
+%% Strip a leading English degree prefix (Doctor of / Master of / Bachelor of)
+%% to recover exueke.
+\cs_new_protected:Npn \__storyhit_try_en_prefix:Nn #1#2
+  {
+    \bool_if:NF \l__storyhit_matched_bool
+      {
+        \seq_set_split:NnV \l__storyhit_split_seq {#2} #1
+        \int_compare:nNnT { \seq_count:N \l__storyhit_split_seq } = { 2 }
+          {
+            \seq_pop_left:NN \l__storyhit_split_seq \l__storyhit_tmpb_tl
+            \seq_pop_right:NN \l__storyhit_split_seq \l__storyhit_tmp_tl
+            \bool_lazy_and:nnT
+              { \tl_if_empty_p:N \l__storyhit_tmpb_tl }
+              { ! \tl_if_empty_p:N \l__storyhit_tmp_tl }
+              {
+                \bool_set_true:N \l__storyhit_matched_bool
+                \exp_args:NV \exueke \l__storyhit_tmp_tl
+              }
+          }
+      }
+  }
+
+%% Forward captured STORY profile token lists to hithesis native macros.
+\cs_new_protected:Npn \__storyhit_forward_profile:
+  {
+    %% Title: preserve \\ on cover, strip \\ for ctitle (declaration/bookmarks),
+    %% split ctitleone/ctitletwo on first \\ for bachelor cover, and replace \\
+    %% with space in etitle (hithesis runs \settowidth in LR mode on \hit@etitle).
+    \tl_if_empty:NF \g__storyhit_title_zh_tl
+      {
+        \exp_args:NV \ctitlecover \g__storyhit_title_zh_tl
+        \tl_set_eq:NN \l__storyhit_ctitle_tl \g__storyhit_title_zh_tl
+        \tl_replace_all:Nnn \l__storyhit_ctitle_tl { \\ } { }
+        \exp_args:NV \ctitle \l__storyhit_ctitle_tl
+        \seq_set_split:NnV \l__storyhit_split_seq { \\ } \g__storyhit_title_zh_tl
+        \int_compare:nNnTF { \seq_count:N \l__storyhit_split_seq } > { 1 }
+          {
+            \seq_pop_left:NN \l__storyhit_split_seq \l__storyhit_ctitleone_tl
+            \tl_clear:N \l__storyhit_ctitletwo_tl
+            \seq_map_inline:Nn \l__storyhit_split_seq
+              { \tl_put_right:Nn \l__storyhit_ctitletwo_tl {##1} }
+          }
+          {
+            \tl_set_eq:NN \l__storyhit_ctitleone_tl \l__storyhit_ctitle_tl
+            \tl_clear:N \l__storyhit_ctitletwo_tl
+          }
+        \exp_args:NV \ctitleone \l__storyhit_ctitleone_tl
+        \exp_args:NV \ctitletwo \l__storyhit_ctitletwo_tl
+      }
+    \tl_if_empty:NF \g__storyhit_title_en_tl
+      {
+        \tl_set_eq:NN \l__storyhit_etitle_tl \g__storyhit_title_en_tl
+        \tl_replace_all:Nnn \l__storyhit_etitle_tl { \\ } { ~ }
+        \exp_args:NV \etitle \l__storyhit_etitle_tl
+      }
+
+    %% Author
+    \tl_if_empty:NF \g__storyhit_author_zh_tl
+      { \exp_args:NV \cauthor \g__storyhit_author_zh_tl }
+    \tl_if_empty:NF \g__storyhit_author_en_tl
+      { \exp_args:NV \eauthor \g__storyhit_author_en_tl }
+
+    %% University (updates hithesis's school name macros when non-empty)
+    \tl_if_empty:NF \g__storyhit_university_zh_tl
+      { \cs_gset:Npx \hit@cschoolname { \exp_not:V \g__storyhit_university_zh_tl } }
+    \tl_if_empty:NF \g__storyhit_university_en_tl
+      { \cs_gset:Npx \hit@eschoolname { \exp_not:V \g__storyhit_university_en_tl } }
+
+    %% Department / Affiliation
+    \tl_if_empty:NF \g__storyhit_department_zh_tl
+      { \exp_args:NV \caffil \g__storyhit_department_zh_tl }
+    \tl_if_empty:NF \g__storyhit_department_en_tl
+      { \exp_args:NV \eaffil \g__storyhit_department_en_tl }
+
+    %% Advisor / Supervisor
+    \tl_if_empty:NF \g__storyhit_advisor_zh_tl
+      { \exp_args:NV \csupervisor \g__storyhit_advisor_zh_tl }
+    \tl_if_empty:NF \g__storyhit_advisor_en_tl
+      { \exp_args:NV \esupervisor \g__storyhit_advisor_en_tl }
+
+    %% Degree -> cxueke / exueke (or exact fallback for placeholder/custom wording)
+    \tl_if_empty:NF \g__storyhit_degree_zh_tl
+      {
+        \bool_set_false:N \l__storyhit_matched_bool
+        \__storyhit_try_zh_suffix:Nn \g__storyhit_degree_zh_tl { 博士 }
+        \__storyhit_try_zh_suffix:Nn \g__storyhit_degree_zh_tl { 硕士 }
+        \__storyhit_try_zh_suffix:Nn \g__storyhit_degree_zh_tl { 学士 }
+        \bool_if:NF \l__storyhit_matched_bool
+          {
+            \exp_args:NV \cxueke \g__storyhit_degree_zh_tl
+            \cs_gset:Npx \hit@cdegree { \exp_not:V \g__storyhit_degree_zh_tl }
+          }
+      }
+    \tl_if_empty:NF \g__storyhit_degree_en_tl
+      {
+        \bool_set_false:N \l__storyhit_matched_bool
+        \__storyhit_try_en_prefix:Nn \g__storyhit_degree_en_tl { Doctor~of~ }
+        \__storyhit_try_en_prefix:Nn \g__storyhit_degree_en_tl { Master~of~ }
+        \__storyhit_try_en_prefix:Nn \g__storyhit_degree_en_tl { Bachelor~of~ }
+        \bool_if:NF \l__storyhit_matched_bool
+          {
+            \exp_args:NV \exueke \g__storyhit_degree_en_tl
+            \cs_gset:Npx \hit@edegree { \exp_not:V \g__storyhit_degree_en_tl }
+          }
+      }
+
+    %% Graduation / Defence date (preserves hithesis default current date if empty)
+    \tl_if_empty:NF \g__storyhit_graddate_zh_tl
+      { \exp_args:NV \cdate \g__storyhit_graddate_zh_tl }
+    \tl_if_empty:NF \g__storyhit_graddate_en_tl
+      { \exp_args:NV \edate \g__storyhit_graddate_en_tl }
+  }
+
+%% HIT-specific key-value setup wrapper (queued during \storyloadprofile so
+%% overrides in degree/profile.tex always win over forwarded STORY fields).
+\NewDocumentCommand{\storyunivsetup}{ +m }
+  {
+    \bool_if:NTF \l__storyhit_in_profile_bool
+      {
+        \tl_if_blank:nF {#1}
+          {
+            \tl_if_empty:NF \l__storyhit_pending_setup_tl
+              { \tl_put_right:Nn \l__storyhit_pending_setup_tl { , } }
+            \tl_put_right:Nn \l__storyhit_pending_setup_tl {#1}
+          }
+      }
+      {
+        \tl_if_blank:nF {#1}
+          { \hitsetup{#1} }
+      }
+  }
+
+%% Load degree/profile.tex safely: temporarily capture STORY's 10 canonical
+%% 1-arg metadata commands, restore their native definitions, forward to
+%% hithesis, and apply any \storyunivsetup overrides declared in the profile.
+\NewDocumentCommand{\storyloadprofile}{ m }
+  {
+    \cs_set_eq:NN \__storyhit_orig_title: \title
+    \cs_set_eq:NN \__storyhit_orig_author: \author
+    \cs_set_eq:NN \__storyhit_orig_university: \university
+    \cs_set_eq:NN \__storyhit_orig_department: \department
+    \cs_set_eq:NN \__storyhit_orig_submissionstatement: \submissionstatement
+    \cs_set_eq:NN \__storyhit_orig_degree: \degree
+    \cs_set_eq:NN \__storyhit_orig_advisor: \advisor
+    \cs_set_eq:NN \__storyhit_orig_committee: \committee
+    \cs_set_eq:NN \__storyhit_orig_graduationdate: \graduationdate
+    \cs_set_eq:NN \__storyhit_orig_copyrightyear: \copyrightyear
+
+    \cs_set_protected:Npn \title ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_title_en_tl \g__storyhit_title_zh_tl }
+    \cs_set_protected:Npn \author ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_author_en_tl \g__storyhit_author_zh_tl }
+    \cs_set_protected:Npn \university ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_university_en_tl \g__storyhit_university_zh_tl }
+    \cs_set_protected:Npn \department ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_department_en_tl \g__storyhit_department_zh_tl }
+    \cs_set_protected:Npn \submissionstatement ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_submission_en_tl \g__storyhit_submission_zh_tl }
+    \cs_set_protected:Npn \degree ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_degree_en_tl \g__storyhit_degree_zh_tl }
+    \cs_set_protected:Npn \advisor ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_advisor_en_tl \g__storyhit_advisor_zh_tl }
+    \cs_set_protected:Npn \committee ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_committee_en_tl \g__storyhit_committee_zh_tl }
+    \cs_set_protected:Npn \graduationdate ##1
+      { \__storyhit_capture_localized:nNN {##1} \g__storyhit_graddate_en_tl \g__storyhit_graddate_zh_tl }
+    \cs_set_protected:Npn \copyrightyear ##1
+      { \tl_gset:Nn \g__storyhit_copyyear_tl {##1} }
+
+    \bool_set_true:N \l__storyhit_in_profile_bool
+    \tl_clear:N \l__storyhit_pending_setup_tl
+    \input{#1}
+    \bool_set_false:N \l__storyhit_in_profile_bool
+
+    \cs_set_eq:NN \title \__storyhit_orig_title:
+    \cs_set_eq:NN \author \__storyhit_orig_author:
+    \cs_set_eq:NN \university \__storyhit_orig_university:
+    \cs_set_eq:NN \department \__storyhit_orig_department:
+    \cs_set_eq:NN \submissionstatement \__storyhit_orig_submissionstatement:
+    \cs_set_eq:NN \degree \__storyhit_orig_degree:
+    \cs_set_eq:NN \advisor \__storyhit_orig_advisor:
+    \cs_set_eq:NN \committee \__storyhit_orig_committee:
+    \cs_set_eq:NN \graduationdate \__storyhit_orig_graduationdate:
+    \cs_set_eq:NN \copyrightyear \__storyhit_orig_copyrightyear:
+
+    \__storyhit_forward_profile:
+    \tl_if_empty:NF \l__storyhit_pending_setup_tl
+      {
+        \exp_args:NV \hitsetup \l__storyhit_pending_setup_tl
+        \tl_clear:N \l__storyhit_pending_setup_tl
+      }
+  }
+
+\ExplSyntaxOff
+
+%% Populate PDF document metadata (Title/Author) for Deposit Gate checks.
+\AtBeginDocument{%
+  \@ifpackageloaded{hyperref}{%
+    \hypersetup{%
+      pdftitle={\ifx\hit@ctitle\@empty\hit@etitle\else\hit@ctitle\fi},%
+      pdfauthor={\ifx\hit@cauthor\@empty\hit@eauthor\else\hit@cauthor\fi},%
+    }%
+  }{}%
+}
+
+\endinput

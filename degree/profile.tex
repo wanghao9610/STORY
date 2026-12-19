@@ -29,7 +29,7 @@
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
-% official_template:
+% official_template: https://github.com/dustincys/hithesis
 
 %% Allowed values: empty | stable https:// URL | repository-relative path.（合法值：留空 | 稳定的 https:// URL | 仓库相对路径。）
 %% Record the primary official source here and additional sources in degree/requirements.md.（此处记录首要正式来源；其他来源写入 degree/requirements.md。）
@@ -55,7 +55,7 @@
 \author{\storylocalized{Author Name}{作者姓名}}
 
 %% Value: \storylocalized{<official English institution>}{<official Chinese institution>}.（值格式：\storylocalized{<学校正式英文名>}{<学校正式中文名>}。）
-\university{\storylocalized{University Name}{学校名称}}
+\university{\storylocalized{Harbin Institute of Technology}{哈尔滨工业大学}}
 
 %% Value: \storylocalized{<official English unit>}{<official Chinese unit>}.（值格式：\storylocalized{<培养单位正式英文名>}{<培养单位正式中文名>}。）
 %% The unit may be a department, school, faculty, or program, as the template requires.（按模板要求填写院、系、学部或培养项目等单位。）
@@ -63,7 +63,7 @@
 
 %% Value: \storylocalized{<official English statement>}{<official Chinese statement>}, printed above the degree name.（值格式：\storylocalized{<正式英文提交说明>}{<正式中文提交说明>}，印在学位名称上方。）
 %% Use the official template's exact statement, or \submissionstatement{} when the template prints none.（使用正式模板中的原文；模板不印此说明时写 \submissionstatement{}。）
-\submissionstatement{\storylocalized{Submission Statement}{提交说明}}
+\submissionstatement{}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
 %% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
@@ -87,3 +87,36 @@
 
 %% Allowed values: \the\year while drafting | a confirmed four-digit year, for example 2027.（合法值：起草时使用 \the\year | 经确认的四位年份，例如 2027。）
 \copyrightyear{\the\year}
+
+%% ==============================================================================
+%% HIT-SPECIFIC FIELDS (forwarded to hithesis via \hitsetup; uncomment as confirmed)
+%% 哈尔滨工业大学扩展字段（通过 \hitsetup 转发至 hithesis；按确认结果取消注释填写）
+%% ==============================================================================
+\storyunivsetup{
+  %% 密级与图书分类号（公开论文常填 公开；分类号按学校及图书馆要求填写）
+  % statesecrets={公开},
+  % natclassifiedindex={TP391},
+  % intclassifiedindex={681.3},
+  %% 学科 / 专业（硕博为学科名，本科为专业名）
+  % csubject={计算机科学与技术},
+  % esubject={Computer Science and Technology},
+  %% 学科门类覆写（默认从上方 \degree 自动提取，如「工学博士」→「工学」、「Doctor of Philosophy」→「Philosophy」）
+  % cxueke={工学},
+  % exueke={Engineering},
+  %% 封面题名断行与副标题覆写（默认继承 \title；本科生第二封面两行题名用 ctitleone / ctitletwo）
+  % ctitlecover={},
+  % ctitleone={},
+  % ctitletwo={},
+  % csubtitle={},
+  % esubtitle={},
+  %% 本科生学号（type=bachelor 封面必填）
+  % cstudentid={},
+  %% 非全日制学生类型（需配合文档类选项 fulltime=false）
+  % cstudenttype={},
+  % estudenttype={},
+  %% 副导师与联合导师（可选）
+  % cassosupervisor={},
+  % eassosupervisor={},
+  % ccosupervisor={},
+  % ecosupervisor={},
+}

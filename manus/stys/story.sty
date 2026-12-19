@@ -37,13 +37,16 @@
 }{}
 
 %% Guard caption/subcaption so swapping stys/story.cls for an institutional
-%% class (or one that already loads caption, subfig, or subfigure) never clashes.
+%% class (or one that already loads caption, ccaption, subfig, or subfigure)
+%% never clashes.
 \@ifpackageloaded{caption}{}{%
-  \@ifclassloaded{beamer}{}{%
-    \@ifclassloaded{IEEEtran}{}{%
-      \@ifclassloaded{revtex4-2}{}{%
-        \@ifclassloaded{revtex4-1}{}{%
-          \RequirePackage{caption}%
+  \@ifpackageloaded{ccaption}{}{%
+    \@ifclassloaded{beamer}{}{%
+      \@ifclassloaded{IEEEtran}{}{%
+        \@ifclassloaded{revtex4-2}{}{%
+          \@ifclassloaded{revtex4-1}{}{%
+            \RequirePackage{caption}%
+          }%
         }%
       }%
     }%
