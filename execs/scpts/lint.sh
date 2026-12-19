@@ -935,16 +935,16 @@ fi
 check_prose_patterns
 
 case "${DEGREE_LEVEL}" in
-    master|doctoral)
+    bachelor|master|doctoral)
         log "Degree level: ${DEGREE_LEVEL}."
         ;;
     "")
         if [[ "${PROFILE_READ}" == true ]]; then
-            deposit_or_warn 'degree_level is unset in degree/profile.tex; confirm master or doctoral before level-specific review.'
+            deposit_or_warn 'degree_level is unset in degree/profile.tex; confirm bachelor, master, or doctoral before level-specific review.'
         fi
         ;;
     *)
-        hard "invalid degree_level '${DEGREE_LEVEL}' in degree/profile.tex; expected master or doctoral."
+        hard "invalid degree_level '${DEGREE_LEVEL}' in degree/profile.tex; expected bachelor, master, or doctoral."
         ;;
 esac
 
@@ -988,12 +988,36 @@ if [[ "${PROFILE_READ}" == true ]]; then
         END { if (capturing && out != "") print out }
     ' degree/profile.tex 2>/dev/null || true)"
 fi
-if [[ "${DEGREE_LEVEL}" == master ]] && \
-   LC_ALL="${PROFILE_LC}" grep -Eqi '(^|[^[:alpha:]])(Doctor(al)?|Ph\.?[[:space:]]*D\.?|D\.?[[:space:]]*Phil\.?|Ed\.?[[:space:]]*D\.?)([^[:alpha:]]|$)|博士' <<< "${DEGREE_FIELD}"; then
-    hard 'master degree_level conflicts with doctoral wording in the degree field.'
-elif [[ "${DEGREE_LEVEL}" == doctoral ]] && \
-   LC_ALL="${PROFILE_LC}" grep -Eqi '(^|[^[:alpha:]])(Master|M\.?[[:space:]]*S\.?c\.?|M\.[[:space:]]*S(\.|[^[:alpha:]]|$)|M\.?[[:space:]]*Eng\.?|M\.[[:space:]]*A\.|M\.?[[:space:]]*Phil\.?)([^[:alpha:]]|$)|硕士' <<< "${DEGREE_FIELD}"; then
-    hard 'doctoral degree_level conflicts with master wording in the degree field.'
+BACHELOR_RE='(^|[^[:alpha:].])(Bachelor|Baccalaureate|B\.?[[:space:]]*S\.?c\.?|B\.[[:space:]]*S(\.|[^[:alpha:]]|$)|B\.?[[:space:]]*Eng\.?|B\.?[[:space:]]*Tech\.?|B\.[[:space:]]*E\.|B\.[[:space:]]*A\.|B\.?[[:space:]]*Phil\.?|B\.[[:space:]]*B\.[[:space:]]*A\.|B\.[[:space:]]*F\.[[:space:]]*A\.|LL\.[[:space:]]*B\.)([^[:alpha:]]|$)|学士|本科'
+MASTER_RE='(^|[^[:alpha:].])(Master|M\.?[[:space:]]*S\.?c\.?|M\.[[:space:]]*S(\.|[^[:alpha:]]|$)|M\.?[[:space:]]*Eng\.?|M\.[[:space:]]*A\.|M\.?[[:space:]]*Phil\.?|M\.[[:space:]]*B\.[[:space:]]*A\.)([^[:alpha:]]|$)|硕士'
+DOCTORAL_RE='(^|[^[:alpha:].])(Doctor(al)?|Ph\.?[[:space:]]*D\.?|D\.?[[:space:]]*Phil\.?|Ed\.?[[:space:]]*D\.?|D\.[[:space:]]*B\.[[:space:]]*A\.)([^[:alpha:]]|$)|博士'
+if [[ -n "${DEGREE_FIELD}" ]]; then
+    case "${DEGREE_LEVEL}" in
+        bachelor)
+            if LC_ALL="${PROFILE_LC}" grep -Eqi -- "${MASTER_RE}" <<< "${DEGREE_FIELD}"; then
+                hard 'bachelor degree_level conflicts with master wording in the degree field.'
+            fi
+            if LC_ALL="${PROFILE_LC}" grep -Eqi -- "${DOCTORAL_RE}" <<< "${DEGREE_FIELD}"; then
+                hard 'bachelor degree_level conflicts with doctoral wording in the degree field.'
+            fi
+            ;;
+        master)
+            if LC_ALL="${PROFILE_LC}" grep -Eqi -- "${BACHELOR_RE}" <<< "${DEGREE_FIELD}"; then
+                hard 'master degree_level conflicts with bachelor wording in the degree field.'
+            fi
+            if LC_ALL="${PROFILE_LC}" grep -Eqi -- "${DOCTORAL_RE}" <<< "${DEGREE_FIELD}"; then
+                hard 'master degree_level conflicts with doctoral wording in the degree field.'
+            fi
+            ;;
+        doctoral)
+            if LC_ALL="${PROFILE_LC}" grep -Eqi -- "${BACHELOR_RE}" <<< "${DEGREE_FIELD}"; then
+                hard 'doctoral degree_level conflicts with bachelor wording in the degree field.'
+            fi
+            if LC_ALL="${PROFILE_LC}" grep -Eqi -- "${MASTER_RE}" <<< "${DEGREE_FIELD}"; then
+                hard 'doctoral degree_level conflicts with master wording in the degree field.'
+            fi
+            ;;
+    esac
 fi
 
 if [[ "${PROFILE_READ}" == true ]]; then
@@ -1203,7 +1227,7 @@ for yml in miles/*/milestone.yml; do
     m_qa_min="$(story_yml_value "${yml}" qa_minutes "${META_LC}")"
 
     case "${m_kind}" in
-        proposal|review|annual-review|pre-defense|external-examination|defense|correction|deposit|supervision|other) ;;
+        proposal|review|midterm-review|annual-review|pre-defense|external-examination|defense|correction|deposit|supervision|other) ;;
         "") deposit_or_warn "${yml}: required field 'kind' is missing." ;;
         *)  deposit_or_warn "${yml}: invalid kind '${m_kind}'." ;;
     esac

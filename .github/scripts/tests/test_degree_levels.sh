@@ -72,17 +72,139 @@ refute_log() {
     fi
 }
 
+write_profile bachelor "A Bachelor's Thesis" 'Bachelor of Science'
+expect_pass bachelor_bsc
+expect_log bachelor_bsc 'Degree level: bachelor.'
+refute_log bachelor_bsc 'conflicts with'
+
+write_profile bachelor "A Bachelor's Thesis" 'B.S.'
+expect_pass bachelor_bs
+refute_log bachelor_bs 'conflicts with'
+
+write_profile bachelor "A Bachelor's Thesis" 'B.Eng.'
+expect_pass bachelor_beng
+refute_log bachelor_beng 'conflicts with'
+
+write_profile bachelor "A Bachelor's Thesis" 'B.A.'
+expect_pass bachelor_ba
+refute_log bachelor_ba 'conflicts with'
+
+write_profile bachelor "A Bachelor's Thesis" '\storylocalized{Bachelor of Engineering}{工学学士}'
+expect_pass bachelor_localized
+refute_log bachelor_localized 'conflicts with'
+
 write_profile master "A Master's Thesis" 'Master of Science'
 expect_pass master
 
 write_profile doctoral 'A Doctoral Dissertation' 'Doctor of Philosophy'
 expect_pass doctoral
 
+# Full 3-way conflict detection (bachelor <-> master <-> doctoral) in EN and ZH.
+write_profile bachelor "A Bachelor's Thesis" 'Master of Science'
+expect_fail bachelor_with_master_en
+expect_log bachelor_with_master_en 'bachelor degree_level conflicts with master wording in the degree field.'
+
+write_profile bachelor "A Bachelor's Thesis" 'M.B.A.'
+expect_fail bachelor_with_mba
+expect_log bachelor_with_mba 'bachelor degree_level conflicts with master wording in the degree field.'
+
+write_profile bachelor '本科毕业论文' '工学硕士'
+expect_fail bachelor_with_master_zh
+expect_log bachelor_with_master_zh 'bachelor degree_level conflicts with master wording in the degree field.'
+
+write_profile bachelor "A Bachelor's Thesis" 'Doctor of Philosophy'
+expect_fail bachelor_with_doctoral_en
+expect_log bachelor_with_doctoral_en 'bachelor degree_level conflicts with doctoral wording in the degree field.'
+
+write_profile bachelor "A Bachelor's Thesis" 'D.B.A.'
+expect_fail bachelor_with_dba
+expect_log bachelor_with_dba 'bachelor degree_level conflicts with doctoral wording in the degree field.'
+
+write_profile bachelor '本科毕业论文' '哲学博士'
+expect_fail bachelor_with_doctoral_zh
+expect_log bachelor_with_doctoral_zh 'bachelor degree_level conflicts with doctoral wording in the degree field.'
+
+write_profile master "A Master's Thesis" 'Bachelor of Science'
+expect_fail master_with_bachelor_en
+expect_log master_with_bachelor_en 'master degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile master "A Master's Thesis" 'B.A.'
+expect_fail master_with_ba
+expect_log master_with_ba 'master degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile master '硕士学位论文' '工学学士'
+expect_fail master_with_bachelor_zh
+expect_log master_with_bachelor_zh 'master degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile master '硕士学位论文' '本科'
+expect_fail master_with_benke_zh
+expect_log master_with_benke_zh 'master degree_level conflicts with bachelor wording in the degree field.'
+
 write_profile master 'A Doctoral Dissertation' 'Doctor of Philosophy'
 expect_fail master_with_doctoral_title
+expect_log master_with_doctoral_title 'master degree_level conflicts with doctoral wording in the degree field.'
+
+write_profile master '硕士学位论文' '工学博士'
+expect_fail master_with_doctoral_zh
+expect_log master_with_doctoral_zh 'master degree_level conflicts with doctoral wording in the degree field.'
+
+write_profile doctoral 'A Doctoral Dissertation' 'Bachelor of Arts'
+expect_fail doctoral_with_bachelor_en
+expect_log doctoral_with_bachelor_en 'doctoral degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile doctoral 'A Doctoral Dissertation' 'B.Eng.'
+expect_fail doctoral_with_beng
+expect_log doctoral_with_beng 'doctoral degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile doctoral '博士学位论文' '理学学士'
+expect_fail doctoral_with_bachelor_zh
+expect_log doctoral_with_bachelor_zh 'doctoral degree_level conflicts with bachelor wording in the degree field.'
+
+write_profile doctoral '博士学位论文' '本科'
+expect_fail doctoral_with_benke_zh
+expect_log doctoral_with_benke_zh 'doctoral degree_level conflicts with bachelor wording in the degree field.'
 
 write_profile doctoral "A Master's Thesis" 'Master of Science'
 expect_fail doctoral_with_master_title
+expect_log doctoral_with_master_title 'doctoral degree_level conflicts with master wording in the degree field.'
+
+write_profile doctoral '博士学位论文' '理学硕士'
+expect_fail doctoral_with_master_zh
+expect_log doctoral_with_master_zh 'doctoral degree_level conflicts with master wording in the degree field.'
+
+# False-positive regressions: M.B.A./D.B.A. must not falsely trigger B.A., and
+# subject words in \title{} must never trigger degree-field conflicts.
+write_profile master "A Master's Thesis" 'M.B.A.'
+expect_pass master_mba_no_conflict
+refute_log master_mba_no_conflict 'conflicts with'
+
+write_profile doctoral 'A Doctoral Dissertation' 'D.B.A.'
+expect_pass doctoral_dba_no_conflict
+refute_log doctoral_dba_no_conflict 'conflicts with'
+
+write_profile master '本科教育质量评估研究' 'Master of Education'
+expect_pass master_with_benke_title
+refute_log master_with_benke_title 'conflicts with'
+
+write_profile master 'Bachelor Retention in STEM Programs' 'Master of Science'
+expect_pass master_with_bachelor_title
+refute_log master_with_bachelor_title 'conflicts with'
+
+write_profile doctoral '本科生科研训练机制研究' 'Doctor of Philosophy'
+expect_pass doctoral_with_benke_title
+refute_log doctoral_with_benke_title 'conflicts with'
+
+write_profile doctoral 'Bachelor Curriculum Reform in Engineering' 'Doctor of Philosophy'
+expect_pass doctoral_with_bachelor_title
+refute_log doctoral_with_bachelor_title 'conflicts with'
+
+write_profile bachelor 'Master Equation Models for Traffic Flow' 'Bachelor of Science'
+expect_pass bachelor_with_master_title
+refute_log bachelor_with_master_title 'conflicts with'
+
+write_profile bachelor 'Doctor Scheduling in Community Hospitals' 'Bachelor of Engineering'
+expect_pass bachelor_with_doctor_title
+refute_log bachelor_with_doctor_title 'conflicts with'
 
 # Only the degree field names the level: a subject word in an approved title, or
 # a commented-out degree line, is not a conflict, while a conflicting degree is.
@@ -113,13 +235,11 @@ refute_log inline_profile_comments 'title-page placeholders'
 
 write_profile undergraduate 'A Thesis' 'Degree'
 expect_fail invalid_level
+expect_log invalid_level "invalid degree_level 'undergraduate' in degree/profile.tex; expected bachelor, master, or doctoral."
 
 write_profile '' 'A Thesis' 'Degree'
 expect_pass unset_level
-grep -q 'degree_level is unset' "${WORK_DIR}/unset_level.log" || {
-    printf 'FAIL  unset degree-level case did not report its warning.\n' >&2
-    exit 1
-}
+expect_log unset_level 'degree_level is unset in degree/profile.tex; confirm bachelor, master, or doctoral before level-specific review.'
 
 # A missing profile must reach the graceful absent-or-empty warning, not die
 # silently in a failing command substitution under set -e.
@@ -992,6 +1112,15 @@ expect_log milestone_schema_warnings "invalid status 'unknown'."
 expect_log milestone_schema_warnings 'a supervision record never completes.'
 rm -rf "${WORK_DIR}/miles"
 
+mkdir -p "${WORK_DIR}/miles/midterm"
+printf 'kind: midterm-review\nstatus: active\nmax_pages: 10\n' > "${WORK_DIR}/miles/midterm/milestone.yml"
+printf 'Output written on main.pdf (8 pages, 100 bytes).\n' > "${WORK_DIR}/wkdrs/builds/main.log"
+expect_pass milestone_midterm_review
+refute_log milestone_midterm_review 'invalid kind'
+expect_log milestone_midterm_review 'Page limit: 8/10 (miles/midterm/milestone.yml).'
+rm -rf "${WORK_DIR}/miles"
+: > "${WORK_DIR}/wkdrs/builds/main.log"
+
 # 5. mates/MANIFEST.md integrity, % src: unregistered evidence, ledger enum checks.
 mkdir -p "${WORK_DIR}/mates/manual" "${WORK_DIR}/notes/refs"
 printf 'alpha,1\n' > "${WORK_DIR}/mates/manual/ok.csv"
@@ -1129,6 +1258,45 @@ run_depo() {
 }
 
 run_depo clean pass
+
+# Bachelor --deposit passes with uniform Gates 1-8 using advisor-only committee
+# and confirmed-absence (no-table) notes/publications.md.
+cp "${DEPO_DIR}/degree/profile.tex" "${WORK_DIR}/depo_doc_profile.tex"
+cp "${DEPO_DIR}/degree/committee.md" "${WORK_DIR}/depo_doc_committee.md"
+cp "${DEPO_DIR}/notes/publications.md" "${WORK_DIR}/depo_doc_publications.md"
+cat > "${DEPO_DIR}/degree/profile.tex" <<'TEX'
+% degree_level: bachelor
+% dissertation_language: en
+\title{A Verified Undergraduate Thesis}
+\submissionstatement{A thesis submitted for the degree of}
+\degree{Bachelor of Science}
+\author{Jane Doe}
+\university{Example University}
+\department{Computer Science}
+\advisor{Prof. Advisor}
+\graduationdate{May 2026}
+\copyrightyear{2026}
+TEX
+cat > "${DEPO_DIR}/degree/committee.md" <<'MD'
+| Role | Name | Confirmed |
+| --- | --- | --- |
+| Advisor | Prof. Advisor | yes |
+MD
+cat > "${DEPO_DIR}/notes/publications.md" <<'MD'
+# Publications
+
+Confirmed absence: no prior publications are in scope for this thesis.
+MD
+write_audit_reports
+run_depo bachelor_clean pass
+expect_log depo_bachelor_clean 'Degree level: bachelor.'
+expect_log depo_bachelor_clean 'Result: pass'
+refute_log depo_bachelor_clean 'conflicts with'
+refute_log depo_bachelor_clean 'FAIL:'
+mv "${WORK_DIR}/depo_doc_profile.tex" "${DEPO_DIR}/degree/profile.tex"
+mv "${WORK_DIR}/depo_doc_committee.md" "${DEPO_DIR}/degree/committee.md"
+mv "${WORK_DIR}/depo_doc_publications.md" "${DEPO_DIR}/notes/publications.md"
+write_audit_reports
 
 # Story status discovery with fake prose-body status: finalized after ---
 printf -- '---\nstatus: discovery\n---\nBody says:\nstatus: finalized\n' > "${DEPO_DIR}/notes/story.md"

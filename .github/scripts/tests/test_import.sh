@@ -123,7 +123,7 @@ grep -qF -- '-dirty' "${WORK_DIR}/thesis/mates/MANIFEST.md" || {
 }
 covers_one="$(LC_ALL=C awk '$0 == "## research/results/图一.md" { f=1; next } /^## / { f=0 } f && /^- covers: / { print; exit }' "${WORK_DIR}/thesis/mates/MANIFEST.md")"
 covers_two="$(LC_ALL=C awk '$0 == "## research/results/图二.md" { f=1; next } /^## / { f=0 } f && /^- covers: / { print; exit }' "${WORK_DIR}/thesis/mates/MANIFEST.md")"
-if [[ "${covers_one}" != '- covers: curated figure one' || "${covers_two}" != '- covers: imported graduate-research evidence' ]]; then
+if [[ "${covers_one}" != '- covers: curated figure one' || "${covers_two}" != '- covers: imported thesis evidence' ]]; then
     printf 'FAIL  import: curated covers leaked or reset (one=%s, two=%s)\n' "${covers_one}" "${covers_two}" >&2
     exit 1
 fi

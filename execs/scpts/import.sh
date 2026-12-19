@@ -564,7 +564,7 @@ if [[ "${MODE}" == 'register' ]]; then
     UPDATES_INDEX="${TEMP_DIR}/updates.tsv"
     : > "${UPDATES_INDEX}"
     TODAY="$(date +%Y-%m-%d)"
-    DEFAULT_COVERS='manual graduate-research evidence'
+    DEFAULT_COVERS='manual thesis evidence'
     ignored=()
     reg_count=0
 
@@ -967,7 +967,7 @@ if [[ "${SOURCE_COMMIT}" != n/a ]] && \
     log "WARN: source repository has uncommitted changes; recording source-commit ${SOURCE_COMMIT}."
 fi
 TODAY="$(date +%Y-%m-%d)"
-GENERIC_COVERS='imported graduate-research evidence'
+GENERIC_COVERS='imported thesis evidence'
 
 UPDATES_INDEX="${TEMP_DIR}/updates.tsv"
 : > "${UPDATES_INDEX}"

@@ -138,9 +138,9 @@ printf 'resolved entry point: %s (build dir: %s)\n' "${scan_main}" "${build_dir}
 heading 'Degree'
 degree_level="$(story_profile_value degree_level degree/profile.tex)"
 case "${degree_level}" in
-    master|doctoral) printf 'degree-level: %s\n' "${degree_level}" ;;
-    "") printf 'degree-level: unknown (set degree_level to master or doctoral in degree/profile.tex)\n' ;;
-    *) printf 'degree-level: invalid (%s; expected master or doctoral)\n' "${degree_level}" ;;
+    bachelor|master|doctoral) printf 'degree-level: %s\n' "${degree_level}" ;;
+    "") printf 'degree-level: unknown (set degree_level to bachelor, master, or doctoral in degree/profile.tex)\n' ;;
+    *) printf 'degree-level: invalid (%s; expected bachelor, master, or doctoral)\n' "${degree_level}" ;;
 esac
 thesis_type="$(story_profile_value thesis_type degree/profile.tex)"
 printf 'thesis-type: %s\n' "${thesis_type:-unknown (unconfirmed)}"

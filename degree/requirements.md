@@ -27,4 +27,6 @@ Record each item from an official, author-confirmed source, and keep the source 
 - [ ] File format, naming, and size requirements confirmed — applicability: — source: — notes:
 - [ ] Submission portal and deadline confirmed — applicability: — source: — notes:
 - [ ] Embargo and licensing choices confirmed — applicability: — source: — notes:
+- [ ] Similarity/plagiarism and AI-use disclosure rules confirmed — applicability: — source: — notes:
+- [ ] Supplementary deliverables and artifacts requirements confirmed — applicability: — source: — notes:
 - [ ] Final required approval recorded — applicability: — source: — notes:

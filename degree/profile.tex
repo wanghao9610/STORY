@@ -18,14 +18,14 @@
 %% 每项均须按作者确认的内容填写。
 %% ==============================================================================
 
-%% Allowed values: master | doctoral. Leave empty until the level is confirmed.（合法值：master | doctoral。学位层级确认前留空。）
+%% Allowed values: bachelor | master | doctoral. Leave empty until the level is confirmed.（合法值：bachelor | master | doctoral。学位层级确认前留空。）
 % degree_level:
 
 %% Allowed values: en | zh. Leave empty until confirmed; keep the selected value consistent with STORY_MAIN.（合法值：en | zh。确认前留空；所选值须与 STORY_MAIN 保持一致。）
 % dissertation_language:
 
 %% Allowed values: any confirmed official term as free text.（合法值：任意经确认的学校正式论文类型名称，使用自由文本。）
-%% Common terms: monograph | publication-based | hybrid. Leave empty if unconfirmed.（常见值：monograph | publication-based | hybrid。尚未确认时留空。）
+%% Common terms: monograph | publication-based | hybrid | research-thesis | capstone-design. Leave empty if unconfirmed.（常见值：monograph | publication-based | hybrid | research-thesis | capstone-design。尚未确认时留空。）
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
@@ -66,7 +66,7 @@
 \submissionstatement{\storylocalized{Submission Statement}{提交说明}}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
-%% Examples include Master of Science and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Master of Science 和 Doctor of Philosophy；必须使用实际授予学位的正式名称。）
+%% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
 %% The degree name must agree with degree_level above.（学位名称必须与上方 degree_level 一致。）
 \degree{\storylocalized{Degree Name}{学位名称}}
 

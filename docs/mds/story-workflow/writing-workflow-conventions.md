@@ -1,6 +1,6 @@
 # STORY thesis-workflow conventions
 
-This is the shared contract for every `story-*` skill. STORY means **Systematic Toolchain for Organizing Research over Years**; one repository holds one master's thesis or doctoral dissertation.
+This is the shared contract for every `story-*` skill. STORY means **Systematic Toolchain for Organizing Research over Years**; one repository holds one bachelor's thesis (or undergraduate capstone design), master's thesis, or doctoral dissertation.
 
 **Adapter boundary.** §1–§10 hold for every harness STORY ships and name none of them. Invocation spelling, hook events, registration, and trust live in §11 and the harness manifests, which implement these rules without changing scope, authority, or artifact ownership.
 
@@ -10,17 +10,17 @@ Skills load only the sections their manifest names rather than reading the entir
 
 | Section | Lines | Covers |
 | --- | --- | --- |
-| `§1` | `L41–88` | Sources of truth, `Degree-level contract` (`L58`), `Lazy creation` (`L71`), `degree/` confirmation writes, single-language rule |
-| `§2` | `L89–97` | Evidence contract, `mates/` immutability, `% src:` anchors, `\todo{...}`, `$RESEARCH_HOME` portable paths, `pinned` sources |
-| `§3` | `L98–187` | Record IDs and status enums, `provisional: true`, `blocked` vs `\todo`, `Who sets each status` (`L158`) |
-| `§4` | `L188–191` | Publication reuse, authorship, attribution, permission/policy clearing |
-| `§5` | `L192–227` | Chapter contract, `Manuscript file names` (`L200`, `<owner>_<slug>`, `.map.md`); `Human-writing contract` (`L214`, prose skills only) |
-| `§6` | `L228–308` | Milestone schema (`milestone.yml` + defense keys), `Milestone lifecycle` (`L259`), `Feedback and promises` (`L270`), `Deposit gates` (`L294`) |
-| `§7` | `L309–348` | Arguments, authorization, `INVOLVE`, language/profile, `STORY_MAIN`, shared controls, provenance, `Ownership` (`rekey.sh`, `refs.sh`), git auto-commit & outward transfer |
-| `§8` | `L349–387` | Verification (`run.sh`, `lint.sh`, `fmt.sh`, 7 `.pl` helpers, `wkdrs/figs_studio/`), `Completion handoff` (`L360`), `Goal runs` (`L368`), `Delegation and collaborative multi-agent sessions` (`L376`) |
-| `§9` | `L388–410` | Skill roster and explicit-only (`†`) boundary |
-| `§10` | `L411–426` | Project memory store (`.story/memory/`), frontmatter, 180-day `env` aging, retirement |
-| `§11` | `L427–504` | Harness adapters: `Invocation and tags` (`L431`), `Hooks and model provenance` (`L454`), `Multi-agent adapters` (`L495`) |
+| `§1` | `L41–89` | Sources of truth, `Degree-level contract` (`L58`), `Lazy creation` (`L72`), `degree/` confirmation writes, single-language rule |
+| `§2` | `L90–98` | Evidence contract, `mates/` immutability, `% src:` anchors, `\todo{...}`, `$RESEARCH_HOME` portable paths, `pinned` sources |
+| `§3` | `L99–188` | Record IDs and status enums, `provisional: true`, `blocked` vs `\todo`, `Who sets each status` (`L159`) |
+| `§4` | `L189–192` | Publication reuse, authorship, attribution, permission/policy clearing |
+| `§5` | `L193–228` | Chapter contract, `Manuscript file names` (`L201`, `<owner>_<slug>`, `.map.md`); `Human-writing contract` (`L215`, prose skills only) |
+| `§6` | `L229–309` | Milestone schema (`milestone.yml` + defense keys), `Milestone lifecycle` (`L260`), `Feedback and promises` (`L271`), `Deposit gates` (`L295`) |
+| `§7` | `L310–349` | Arguments, authorization, `INVOLVE`, language/profile, `STORY_MAIN`, shared controls, provenance, `Ownership` (`rekey.sh`, `refs.sh`), git auto-commit & outward transfer |
+| `§8` | `L350–388` | Verification (`run.sh`, `lint.sh`, `fmt.sh`, 7 `.pl` helpers, `wkdrs/figs_studio/`), `Completion handoff` (`L361`), `Goal runs` (`L369`), `Delegation and collaborative multi-agent sessions` (`L377`) |
+| `§9` | `L389–411` | Skill roster and explicit-only (`†`) boundary |
+| `§10` | `L412–427` | Project memory store (`.story/memory/`), frontmatter, 180-day `env` aging, retirement |
+| `§11` | `L428–505` | Harness adapters: `Invocation and tags` (`L432`), `Hooks and model provenance` (`L455`), `Multi-agent adapters` (`L496`) |
 
 | Group | Skills | Sections to load |
 | --- | --- | --- |
@@ -57,15 +57,16 @@ Chat history and `.story/memory/` never override these files.
 
 ### Degree-level contract
 
-`degree/profile.tex` records the author-confirmed `% degree_level: master|doctoral`; no other value is valid. A missing or invalid entry is `unknown`: read-only workflows report it, and a workflow that would make a level-specific judgment stops and asks the author to confirm and record it. Never infer the level from the title, degree name, chapter count, publications, or conversation.
+`degree/profile.tex` records the author-confirmed `% degree_level: bachelor|master|doctoral`; no other value is valid. A missing or invalid entry is `unknown`: read-only workflows report it, and a workflow that would make a level-specific judgment stops and asks the author to confirm and record it. Never infer the level from the title, degree name, chapter count, publications, or conversation.
 
 `degree/` has no owning skill, and no skill invents a fact, ticks a requirement row, confirms a committee row, or fills a profile field on its own judgment. The author fills `degree/`, or the generic router (`story`) or an upstream skill (such as `story-proj-adopt`, `story-syns-coach`, or `story-outl-planner`) may write confirmed values into `degree/profile.tex`, `degree/committee.md`, or `degree/requirements.md` — together with the source `degree/requirements.md` requires — only when the author explicitly states the fact and source in that run and confirms recording it (a confirmation point at every involve level, §7).
 
-*Thesis* is the generic workflow term; say *master's thesis*, *doctoral dissertation*, or the institution's official wording when the level or title matters. `degree/requirements.md` always overrides generic expectations.
+*Thesis* is the generic workflow term; say *bachelor's thesis* (or undergraduate capstone design), *master's thesis*, *doctoral dissertation*, or the institution's official wording when the level or title matters. `degree/requirements.md` always overrides generic expectations.
 
 - `doctoral`: test for the original, significant, thesis-level contribution the confirmed doctoral rules require, including cross-study synthesis where the research arc calls for it.
 - `master`: frame a bounded contribution fit to the confirmed master's rules — an original result, application, replication, validation, design, or evidence-based synthesis. Do not require publications, multiple studies, field-level originality, or a separate synthesis chapter unless the program or the confirmed research design does.
-- Both levels keep the same evidence, citation, attribution, reproducibility, and no-invention standards: the level changes the expected scope and examination rubric, never the provenance bar.
+- `bachelor`: frame a scoped undergraduate thesis or capstone/engineering design fit to the confirmed bachelor's rules — an independent investigation, replication or analysis, or system design, implementation, and reproducible evaluation. Do not require original research breakthroughs, publications, multiple studies, or a separate synthesis chapter unless confirmed program rules (such as an honors thesis) require them; recording a confirmed absence in `notes/publications.md` is low-friction when no publications are in scope, and `degree/committee.md` stays program-scoped (for example, advisor-only or advisor + reviewer).
+- All three levels keep the same evidence, citation, attribution, reproducibility, and no-invention standards: the level changes the expected scope and examination rubric, never the provenance bar.
 - Create and gate only milestones the confirmed program requires; appearing in the generic roster does not make a milestone universal. The standing `supervision` record (§6) is the one exception and gates only its own promises.
 
 ### Lazy creation of writing metadata
@@ -193,7 +194,7 @@ Before adapting substantial text, figures, tables, or structure from a paper, ad
 
 Chapter files are `manus/chaps/<nn>_<slug>.tex`, with a two-digit key `01`–`99`; the key, `notes/outline.md`, and the `\input` order of the active entry point (§7) must agree. A thesis whose chapters already use one-digit keys and number nine or fewer may keep them, but every key in a directory has one width.
 
-A chapter brief is the chapter's row in `notes/outline.md` plus its `### <nn>_<slug>` block, named by the chapter file's basename, under `## Chapter briefs`, stating purpose, research questions, contribution and claim IDs, required evidence, planned figures and tables, dependencies, exit condition, and inclusion. Inclusion is `adapt` unless the confirmed `thesis_type` and the published-work row of `degree/requirements.md` require a paper to appear as published: an `as-published` chapter keeps the confirmed published or accepted text, adding only a confirmed preface (co-authorship statement, place in the arc) and linking text, and thesis-level synthesis lives in the introduction, linking sections, and conclusion. Otherwise reused published work is rewritten into the thesis arc: concatenating paper introductions and conclusions is not synthesis. Do not impose a publication-based architecture or a separate synthesis chapter on a master's thesis without a confirmed reason.
+A chapter brief is the chapter's row in `notes/outline.md` plus its `### <nn>_<slug>` block, named by the chapter file's basename, under `## Chapter briefs`, stating purpose, research questions, contribution and claim IDs, required evidence, planned figures and tables, dependencies, exit condition, and inclusion. Inclusion is `adapt` unless the confirmed `thesis_type` and the published-work row of `degree/requirements.md` require a paper to appear as published: an `as-published` chapter keeps the confirmed published or accepted text, adding only a confirmed preface (co-authorship statement, place in the arc) and linking text, and thesis-level synthesis lives in the introduction, linking sections, and conclusion. Otherwise reused published work is rewritten into the thesis arc: concatenating paper introductions and conclusions is not synthesis. Do not impose a publication-based architecture or a separate synthesis chapter on a bachelor's or master's thesis without a confirmed reason; a confirmed capstone/engineering design thesis may organize around requirements, architecture/design, implementation, and evaluation.
 
 Front matter lives in `manus/fronts/`, appendices and other back matter in `manus/backs/`. A front- or back-matter target is a file the active entry point inputs, and a whole-thesis pass skips starter files it does not input. When `degree/requirements.md` requires abstracts in more than one language, each is manuscript content in its required language, and together they are one target kept consistent in the same change. The STORY class supports this: each `storyabstract` environment and `\storykeywords` names its language (`[en]` or `[zh]`, defaulting to the class language), and an English entry point typesets a Chinese abstract only with the `cjk` class option under XeLaTeX or LuaLaTeX. Project-specific LaTeX commands belong in the active entry point, not the reusable class or package.
 
@@ -244,7 +245,7 @@ confirmed_on: ""
 
 Milestone slugs match `^[a-z0-9][a-z0-9._-]*$`. Fill the fields as follows:
 
-- `kind`: `proposal | review | annual-review | pre-defense | external-examination | defense | correction | deposit | supervision | other` (required). `supervision` is the standing record below; use `other` only when no canonical kind fits.
+- `kind`: `proposal | review | midterm-review | annual-review | pre-defense | external-examination | defense | correction | deposit | supervision | other` (required). `supervision` is the standing record below; use `other` only when no canonical kind fits.
 - `official_name`: empty or the institution's confirmed name as free text (required when `kind: other`).
 - `status`: `planned | active | blocked | completed | cancelled` (required). `blocked` names its gate in `blocked_by`, `completed` requires a matching `RECORD_<date>.md` (`supervision` never completes), and `cancelled` requires a confirmed reason.
 - `due`: empty or a confirmed `YYYY-MM-DD` date.

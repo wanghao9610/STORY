@@ -31,4 +31,6 @@
 - File format, naming, and size requirements confirmed（文件格式、命名和大小要求已确认）
 - Submission portal and deadline confirmed（提交门户和截止日期已确认）
 - Embargo and licensing choices confirmed（延迟公开和许可选择已确认）
+- Similarity/plagiarism and AI-use disclosure rules confirmed（查重、学术诚信与 AI 使用披露规范已确认）
+- Supplementary deliverables and artifacts requirements confirmed（配套交付物与附件材料要求已确认，如任务书、外文翻译、代码或系统验收材料）
 - Final required approval recorded（最终必需批准已有记录）
