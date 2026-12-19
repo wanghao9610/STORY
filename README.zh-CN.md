@@ -1,3 +1,8 @@
+> **华中科技大学模板分支（`hust`）**：基于 TeX Live 内置 `hustthesis` v2 适配**华中科技大学（HUST）**研究生学位论文（默认 `type=doctor` 博士，支持 `type=master` 硕士；上游 `hustthesis` v2 不含本科模板）。
+> 论文入口：`manus/main.tex`（XeLaTeX，默认 BibTeX + `gbt7714-numerical`，可一键切换原生 `biblatex` + `biber`）。
+> 元数据以 `degree/profile.tex` 为唯一事实源（底部 `\storyunivsetup{...}` 由 `manus/stys/story-hust.sty` 转发至 `\hustsetup`）。
+> 完整类选项、字体集、参考文献切换及字段映射说明见 **[TEMPLATE.md](TEMPLATE.md)**。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

@@ -1,0 +1,477 @@
+%% manus/stys/story-hust.sty — STORY <-> hustthesis v2 adapter layer.
+%%
+%% Bridges STORY's canonical degree/profile.tex metadata macros and authoring
+%% helpers (stys/story.sty) to TeX Live's built-in hustthesis v2 class without
+%% vendoring or modifying upstream hustthesis.cls (LPPL 1.3c).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-hust}[2026/12/19 v1.0 STORY adapter for hustthesis v2]
+
+%% Guard package clashes and explicitly enable Chinese mode before loading
+%% STORY's authoring layer (matching hustthesis's scheme=chinese).
+\@ifpackageloaded{unicode-math}{%
+  \@namedef{ver@amssymb.sty}{9999/01/01}%
+}{}
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\story@chinesetrue
+\RequirePackage{stys/story}
+
+%% Bibliography backend integration:
+%% - Default BibTeX path (when main.tex skips biblatex pre-class): load gbt7714
+%%   with HUST's unnumbered TOC-included \chapter** heading.
+%% - Native hustthesis biblatex+biber path (when biblatex is loaded): skip
+%%   gbt7714 and suppress empty Day-1 .bcf/biber triggers when no
+%%   \addbibresource has been declared yet.
+\@ifundefined{printbibliography}{%
+  \@ifpackageloaded{gbt7714}{}{\RequirePackage{gbt7714}}%
+  \renewcommand{\bibsection}{\chapter**{\bibname}}%
+}{%
+  \AddToHook{begindocument/before}{%
+    \ifx\blx@bibfiles\@empty
+      \let\blx@ctrlwrite\relax
+      \let\blx@bblinput\relax
+      \let\blx@check@rerun\relax
+      \let\blx@warn@auxlist\relax
+      \let\blx@rerun@biber\relax
+      \let\blx@rerun@latex\relax
+      \let\blx@bbl@mdfivesum@new\@empty
+      \def\blx@enddocument{}%
+    \fi
+  }%
+}
+
+%% Load hyperref cleanly (hustthesis v2 does not load it by default) and strip
+%% layout breaks from PDF metadata strings.
+\@ifpackageloaded{hyperref}{}{%
+  \RequirePackage[hidelinks,bookmarksnumbered=true,bookmarksopen=true,unicode=true]{hyperref}%
+}
+\pdfstringdefDisableCommands{%
+  \def\\{ }%
+  \def\quad{ }%
+  \def\qquad{ }%
+  \def~{ }%
+  \def\hspace#1{ }%
+}
+
+\ExplSyntaxOn
+
+%% Guard upstream hustthesis.cls bug where fontset=fandol/mac leaves
+%% \l__hust_name_stzhongsfile_tl empty, causing \fontspec_font_if_exist:nTF {}
+%% at end of preamble to invoke mktextfm and emit missfont.log.
+\tl_if_empty:NT \l__hust_name_stzhongsfile_tl
+  {
+    \cs_gset_eq:NN \__hust_stzhongs: \rmfamily
+    \cs_gset_eq:NN \__hust_loadfont_stzhongs: \prg_do_nothing:
+  }
+
+%% Fix missing U+25A1 glyph in upstream hustthesis-d.def / hustthesis-m.def
+%% (\c__hust_auth_decl_secr_clist uses literal □, which fails under fontset=fandol
+%% and fontset=mac because TeX Gyre Termes lacks U+25A1). Replace literal □ with
+%% hustthesis's own vector checkbox \c__hust_emptybox_tl (\usym{2610}).
+\DeclareInstance { hust / component } { decl/authsecr } { plain }
+  {
+    content =
+      {
+        \mode_leave_vertical:
+        \hbox_overlap_right:n { 本论文属于 }
+        \skip_vertical:n { -1.2 cm }
+        \skip_horizontal:n { 6 em }
+        保\hspace{1em}密\c__hust_emptybox_tl ，在\underline{\hspace{3em}}年解密后适用本授权书。
+        \tex_par:D
+        \skip_horizontal:n { 6 em }
+        不保密\c__hust_emptybox_tl 。
+        \tex_par:D
+        （请在以上方框内打“√”）
+      },
+    align = justify,
+    bottom-lines = 1,
+  }
+
+%% Storage for STORY degree/profile.tex raw (unexpanded) bilingual fields.
+\tl_new:N \g__story_hust_title_en_tl
+\tl_new:N \g__story_hust_title_zh_tl
+\tl_new:N \g__story_hust_author_en_tl
+\tl_new:N \g__story_hust_author_zh_tl
+\tl_new:N \g__story_hust_university_en_tl
+\tl_new:N \g__story_hust_university_zh_tl
+\tl_new:N \g__story_hust_department_en_tl
+\tl_new:N \g__story_hust_department_zh_tl
+\tl_new:N \g__story_hust_submission_en_tl
+\tl_new:N \g__story_hust_submission_zh_tl
+\tl_new:N \g__story_hust_degree_en_tl
+\tl_new:N \g__story_hust_degree_zh_tl
+\tl_new:N \g__story_hust_advisor_en_tl
+\tl_new:N \g__story_hust_advisor_zh_tl
+\tl_new:N \g__story_hust_committee_en_tl
+\tl_new:N \g__story_hust_committee_zh_tl
+\tl_new:N \g__story_hust_graddate_en_tl
+\tl_new:N \g__story_hust_graddate_zh_tl
+\tl_new:N \g__story_hust_copyrightyear_tl
+
+%% Storage for HUST-specific fields from \storyunivsetup{...}.
+\tl_new:N \g__story_hust_u_degree_tl
+\tl_new:N \g__story_hust_u_degree_en_tl
+\tl_new:N \g__story_hust_u_major_tl
+\tl_new:N \g__story_hust_u_major_en_tl
+\tl_new:N \g__story_hust_u_supervisor_tl
+\tl_new:N \g__story_hust_u_supervisor_en_tl
+\tl_new:N \g__story_hust_u_sup_title_tl
+\tl_new:N \g__story_hust_u_sup_title_en_tl
+\tl_new:N \g__story_hust_u_student_id_tl
+\tl_new:N \g__story_hust_u_school_id_tl
+\tl_new:N \g__story_hust_u_clc_tl
+\tl_new:N \g__story_hust_u_udc_tl
+\tl_new:N \g__story_hust_u_secret_tl
+\tl_new:N \g__story_hust_u_date_tl
+\tl_new:N \g__story_hust_u_committee_tl
+\tl_new:N \g__story_hust_u_keywords_tl
+\tl_new:N \g__story_hust_u_keywords_en_tl
+
+\tl_new:N \l__story_hust_tmpa_tl
+\tl_new:N \l__story_hust_tmpb_tl
+\tl_new:N \l__story_hust_eff_title_zh_tl
+\tl_new:N \l__story_hust_eff_title_en_tl
+\tl_new:N \l__story_hust_eff_author_zh_tl
+\tl_new:N \l__story_hust_eff_author_en_tl
+\tl_new:N \l__story_hust_eff_major_zh_tl
+\tl_new:N \l__story_hust_eff_major_en_tl
+\tl_new:N \l__story_hust_eff_sup_zh_tl
+\tl_new:N \l__story_hust_eff_sup_en_tl
+\tl_new:N \l__story_hust_eff_degree_en_tl
+\tl_new:N \l__story_hust_eff_date_iso_tl
+\bool_new:N \l__story_hust_loading_profile_bool
+
+%% Extract raw EN and ZH token lists from \storylocalized{EN}{ZH} (or plain
+%% text) WITHOUT expanding fragile commands (\\, \&, \LaTeX, \quad, etc.).
+\cs_new_protected:Npn \__story_hust_unpack_localized:NNnnn #1#2#3#4#5
+  {
+    \tl_gset:Nn #1 {#4}
+    \tl_gset:Nn #2 {#5}
+  }
+\cs_new_protected:Npn \__story_hust_split_bilingual:NNn #1#2#3
+  {
+    \tl_set:Nn \l__story_hust_tmpa_tl {#3}
+    \tl_trim_spaces:N \l__story_hust_tmpa_tl
+    \tl_if_empty:NTF \l__story_hust_tmpa_tl
+      {
+        \tl_gclear:N #1
+        \tl_gclear:N #2
+      }
+      {
+        \exp_args:NV \tl_if_head_eq_meaning:nNTF \l__story_hust_tmpa_tl \storylocalized
+          {
+            \int_compare:nNnTF { \tl_count:N \l__story_hust_tmpa_tl } = { 3 }
+              {
+                \exp_after:wN \__story_hust_unpack_localized:NNnnn
+                  \exp_after:wN #1 \exp_after:wN #2 \l__story_hust_tmpa_tl
+              }
+              {
+                \tl_gset_eq:NN #1 \l__story_hust_tmpa_tl
+                \tl_gset_eq:NN #2 \l__story_hust_tmpa_tl
+              }
+          }
+          {
+            \tl_gset_eq:NN #1 \l__story_hust_tmpa_tl
+            \tl_gset_eq:NN #2 \l__story_hust_tmpa_tl
+          }
+      }
+  }
+
+%% Strip leading "Doctor of " / "Master of " from STORY's English \degree
+%% field so hustthesis's English cover ("The Degree of Doctor of <degree*>")
+%% does not duplicate the degree prefix when degree* is not set explicitly.
+\cs_new_protected:Npn \__story_hust_strip_degree_prefix:N #1
+  {
+    \tl_if_in:NnT #1 { Doctor~of~ }
+      { \tl_remove_once:Nn #1 { Doctor~of~ } }
+    \tl_if_in:NnT #1 { Master~of~ }
+      { \tl_remove_once:Nn #1 { Master~of~ } }
+    \tl_if_in:NnT #1 { Bachelor~of~ }
+      { \tl_remove_once:Nn #1 { Bachelor~of~ } }
+    \tl_trim_spaces:N #1
+  }
+
+%% Check whether a token list is strictly YYYY-M(M)-D(D) for hustthesis info/date.
+\cs_new_protected:Npn \__story_hust_if_iso_date:NTF #1#2#3
+  {
+    \tl_set_eq:NN \l__story_hust_tmpa_tl #1
+    \tl_trim_spaces:N \l__story_hust_tmpa_tl
+    \exp_args:NnV \regex_match:nnTF { \A [0-9]{4} - [0-9]{1,2} - [0-9]{1,2} \Z }
+      \l__story_hust_tmpa_tl
+      {#2} {#3}
+  }
+
+%% Key-value interface for \storyunivsetup{...}.
+\keys_define:nn { story / hust }
+  {
+    degree .choices:nn =
+      { academic, professional }
+      { \tl_gset_eq:NN \g__story_hust_u_degree_tl \l_keys_choice_tl },
+    degree-type .choices:nn =
+      { academic, professional }
+      { \tl_gset_eq:NN \g__story_hust_u_degree_tl \l_keys_choice_tl },
+    degree* .tl_gset:N = \g__story_hust_u_degree_en_tl,
+    degree-en .tl_gset:N = \g__story_hust_u_degree_en_tl,
+    major .tl_gset:N = \g__story_hust_u_major_tl,
+    major* .tl_gset:N = \g__story_hust_u_major_en_tl,
+    major-en .tl_gset:N = \g__story_hust_u_major_en_tl,
+    supervisor .tl_gset:N = \g__story_hust_u_supervisor_tl,
+    supervisor* .tl_gset:N = \g__story_hust_u_supervisor_en_tl,
+    supervisor-en .tl_gset:N = \g__story_hust_u_supervisor_en_tl,
+    supervisor-title .tl_gset:N = \g__story_hust_u_sup_title_tl,
+    supervisor-title* .tl_gset:N = \g__story_hust_u_sup_title_en_tl,
+    supervisor-title-en .tl_gset:N = \g__story_hust_u_sup_title_en_tl,
+    student-id .tl_gset:N = \g__story_hust_u_student_id_tl,
+    school-id .tl_gset:N = \g__story_hust_u_school_id_tl,
+    clc .tl_gset:N = \g__story_hust_u_clc_tl,
+    udc .tl_gset:N = \g__story_hust_u_udc_tl,
+    secret .tl_gset:N = \g__story_hust_u_secret_tl,
+    secret-level .tl_gset:N = \g__story_hust_u_secret_tl,
+    date .tl_gset:N = \g__story_hust_u_date_tl,
+    committee .tl_gset:N = \g__story_hust_u_committee_tl,
+    keywords .tl_gset:N = \g__story_hust_u_keywords_tl,
+    keywords* .tl_gset:N = \g__story_hust_u_keywords_en_tl,
+    keywords-en .tl_gset:N = \g__story_hust_u_keywords_en_tl,
+    info .meta:nn = { story / hust } {#1},
+  }
+
+%% Merge STORY fields + \storyunivsetup fields and forward to \hustsetup
+%% via \expanded{\noexpand\hustsetup{...}} without expanding fragile tokens.
+\cs_new_protected:Npn \__story_hust_apply_setup:
+  {
+    %% Title & author
+    \tl_set_eq:NN \l__story_hust_eff_title_zh_tl \g__story_hust_title_zh_tl
+    \tl_set_eq:NN \l__story_hust_eff_title_en_tl \g__story_hust_title_en_tl
+    \tl_set_eq:NN \l__story_hust_eff_author_zh_tl \g__story_hust_author_zh_tl
+    \tl_set_eq:NN \l__story_hust_eff_author_en_tl \g__story_hust_author_en_tl
+
+    %% Major (falls back to STORY \department when major/major* is unset)
+    \tl_if_empty:NTF \g__story_hust_u_major_tl
+      { \tl_set_eq:NN \l__story_hust_eff_major_zh_tl \g__story_hust_department_zh_tl }
+      { \tl_set_eq:NN \l__story_hust_eff_major_zh_tl \g__story_hust_u_major_tl }
+    \tl_if_empty:NTF \g__story_hust_u_major_en_tl
+      { \tl_set_eq:NN \l__story_hust_eff_major_en_tl \g__story_hust_department_en_tl }
+      { \tl_set_eq:NN \l__story_hust_eff_major_en_tl \g__story_hust_u_major_en_tl }
+
+    %% Supervisor (explicit override, else \advisor + optional supervisor-title)
+    \tl_if_empty:NTF \g__story_hust_u_supervisor_tl
+      {
+        \tl_set_eq:NN \l__story_hust_eff_sup_zh_tl \g__story_hust_advisor_zh_tl
+        \bool_lazy_and:nnT
+          { ! \tl_if_empty_p:N \l__story_hust_eff_sup_zh_tl }
+          { ! \tl_if_empty_p:N \g__story_hust_u_sup_title_tl }
+          {
+            \tl_put_right:Nn \l__story_hust_eff_sup_zh_tl { \quad }
+            \tl_put_right:NV \l__story_hust_eff_sup_zh_tl \g__story_hust_u_sup_title_tl
+          }
+      }
+      { \tl_set_eq:NN \l__story_hust_eff_sup_zh_tl \g__story_hust_u_supervisor_tl }
+    \tl_if_empty:NTF \g__story_hust_u_supervisor_en_tl
+      {
+        \tl_set_eq:NN \l__story_hust_eff_sup_en_tl \g__story_hust_advisor_en_tl
+        \bool_lazy_and:nnT
+          { ! \tl_if_empty_p:N \l__story_hust_eff_sup_en_tl }
+          { ! \tl_if_empty_p:N \g__story_hust_u_sup_title_en_tl }
+          {
+            \tl_put_left:Nn \l__story_hust_eff_sup_en_tl { ~ }
+            \tl_put_left:NV \l__story_hust_eff_sup_en_tl \g__story_hust_u_sup_title_en_tl
+          }
+      }
+      { \tl_set_eq:NN \l__story_hust_eff_sup_en_tl \g__story_hust_u_supervisor_en_tl }
+
+    %% English discipline for English cover ("The Degree of Doctor of <degree*>")
+    %% Note: upstream hustthesis-{d,m}.def ends its prefix without a trailing space,
+    %% so prepend a space when degree* is non-empty.
+    \tl_if_empty:NTF \g__story_hust_u_degree_en_tl
+      {
+        \tl_set_eq:NN \l__story_hust_eff_degree_en_tl \g__story_hust_degree_en_tl
+        \__story_hust_strip_degree_prefix:N \l__story_hust_eff_degree_en_tl
+      }
+      {
+        \tl_set_eq:NN \l__story_hust_eff_degree_en_tl \g__story_hust_u_degree_en_tl
+        \tl_trim_spaces:N \l__story_hust_eff_degree_en_tl
+      }
+    \tl_if_empty:NF \l__story_hust_eff_degree_en_tl
+      { \tl_put_left:Nn \l__story_hust_eff_degree_en_tl { ~ } }
+
+    %% Core forwarding via \expanded{\noexpand\hustsetup{...}}
+    \expanded
+      {
+        \noexpand\hustsetup
+          {
+            info =
+              {
+                title       = { \exp_not:V \l__story_hust_eff_title_zh_tl },
+                title*      = { \exp_not:V \l__story_hust_eff_title_en_tl },
+                author      = { \exp_not:V \l__story_hust_eff_author_zh_tl },
+                author*     = { \exp_not:V \l__story_hust_eff_author_en_tl },
+                major       = { \exp_not:V \l__story_hust_eff_major_zh_tl },
+                major*      = { \exp_not:V \l__story_hust_eff_major_en_tl },
+                supervisor  = { \exp_not:V \l__story_hust_eff_sup_zh_tl },
+                supervisor* = { \exp_not:V \l__story_hust_eff_sup_en_tl },
+                degree*     = { \exp_not:V \l__story_hust_eff_degree_en_tl },
+                clc         = { \exp_not:V \g__story_hust_u_clc_tl },
+                student-id  = { \exp_not:V \g__story_hust_u_student_id_tl },
+                secret      = { \exp_not:V \g__story_hust_u_secret_tl },
+              }
+          }
+      }
+
+    %% Optional degree category (academic | professional; default academic)
+    \tl_if_empty:NF \g__story_hust_u_degree_tl
+      {
+        \expanded
+          {
+            \noexpand\hustsetup
+              { info = { degree = { \exp_not:V \g__story_hust_u_degree_tl } } }
+          }
+      }
+
+    %% Optional school-id override (keeps hustthesis default 10487 when empty)
+    \tl_if_empty:NF \g__story_hust_u_school_id_tl
+      {
+        \expanded
+          {
+            \noexpand\hustsetup
+              { info = { school-id = { \exp_not:V \g__story_hust_u_school_id_tl } } }
+          }
+      }
+
+    %% Optional committee table (>=3 rows of "姓名 & 职称 & 单位"; keeps 7 blank rows when empty)
+    \tl_if_empty:NF \g__story_hust_u_committee_tl
+      {
+        \expanded
+          {
+            \noexpand\hustsetup
+              { info = { committee = { \exp_not:V \g__story_hust_u_committee_tl } } }
+          }
+      }
+
+    %% Date handling: hustthesis info/date strictly requires YYYY-MM-DD.
+    %% Support ISO YYYY-MM-DD (via \hustsetup{info/date=...}) as well as
+    %% free-form bilingual \graduationdate{\storylocalized{EN}{ZH}} safely.
+    \tl_clear:N \l__story_hust_eff_date_iso_tl
+    \tl_if_empty:NTF \g__story_hust_u_date_tl
+      {
+        \__story_hust_if_iso_date:NTF \g__story_hust_graddate_zh_tl
+          { \tl_set_eq:NN \l__story_hust_eff_date_iso_tl \g__story_hust_graddate_zh_tl }
+          {
+            \__story_hust_if_iso_date:NTF \g__story_hust_graddate_en_tl
+              { \tl_set_eq:NN \l__story_hust_eff_date_iso_tl \g__story_hust_graddate_en_tl }
+              {
+                \tl_if_empty:NF \g__story_hust_graddate_zh_tl
+                  { \tl_gset_eq:NN \g__hust_info_date_tl \g__story_hust_graddate_zh_tl }
+                \tl_if_empty:NF \g__story_hust_graddate_en_tl
+                  { \tl_gset_eq:NN \g__hust_info_date_en_tl \g__story_hust_graddate_en_tl }
+              }
+          }
+      }
+      {
+        \__story_hust_if_iso_date:NTF \g__story_hust_u_date_tl
+          { \tl_set_eq:NN \l__story_hust_eff_date_iso_tl \g__story_hust_u_date_tl }
+          {
+            \tl_gset_eq:NN \g__hust_info_date_tl \g__story_hust_u_date_tl
+            \tl_if_empty:NF \g__story_hust_graddate_en_tl
+              { \tl_gset_eq:NN \g__hust_info_date_en_tl \g__story_hust_graddate_en_tl }
+          }
+      }
+    \tl_if_empty:NF \l__story_hust_eff_date_iso_tl
+      {
+        \tl_trim_spaces:N \l__story_hust_eff_date_iso_tl
+        \expanded
+          {
+            \noexpand\hustsetup
+              { info = { date = { \exp_not:V \l__story_hust_eff_date_iso_tl } } }
+          }
+      }
+  }
+
+%% Public command for HUST-specific metadata inside degree/profile.tex or preamble.
+\NewDocumentCommand \storyunivsetup { m }
+  {
+    \keys_set:nn { story / hust } {#1}
+    \bool_if:NF \l__story_hust_loading_profile_bool
+      { \__story_hust_apply_setup: }
+  }
+
+%% Public command to load degree/profile.tex, capture STORY's 1-arg fields
+%% without expanding fragile tokens, restore native macros, and forward to
+%% \hustsetup.
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    \bool_set_true:N \l__story_hust_loading_profile_bool
+    %% Save existing macro meanings
+    \cs_set_eq:NN \__story_hust_saved_title: \title
+    \cs_set_eq:NN \__story_hust_saved_author: \author
+    \cs_set_eq:NN \__story_hust_saved_university: \university
+    \cs_set_eq:NN \__story_hust_saved_department: \department
+    \cs_set_eq:NN \__story_hust_saved_submissionstatement: \submissionstatement
+    \cs_set_eq:NN \__story_hust_saved_degree: \degree
+    \cs_set_eq:NN \__story_hust_saved_advisor: \advisor
+    \cs_set_eq:NN \__story_hust_saved_committee: \committee
+    \cs_set_eq:NN \__story_hust_saved_graduationdate: \graduationdate
+    \cs_set_eq:NN \__story_hust_saved_copyrightyear: \copyrightyear
+
+    %% Temporarily capture STORY profile fields
+    \RenewDocumentCommand \title { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_title_en_tl \g__story_hust_title_zh_tl {##1} }
+    \RenewDocumentCommand \author { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_author_en_tl \g__story_hust_author_zh_tl {##1} }
+    \RenewDocumentCommand \university { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_university_en_tl \g__story_hust_university_zh_tl {##1} }
+    \RenewDocumentCommand \department { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_department_en_tl \g__story_hust_department_zh_tl {##1} }
+    \RenewDocumentCommand \submissionstatement { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_submission_en_tl \g__story_hust_submission_zh_tl {##1} }
+    \RenewDocumentCommand \degree { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_degree_en_tl \g__story_hust_degree_zh_tl {##1} }
+    \RenewDocumentCommand \advisor { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_advisor_en_tl \g__story_hust_advisor_zh_tl {##1} }
+    \RenewDocumentCommand \committee { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_committee_en_tl \g__story_hust_committee_zh_tl {##1} }
+    \RenewDocumentCommand \graduationdate { m }
+      { \__story_hust_split_bilingual:NNn \g__story_hust_graddate_en_tl \g__story_hust_graddate_zh_tl {##1} }
+    \RenewDocumentCommand \copyrightyear { m }
+      { \tl_gset:Nn \g__story_hust_copyrightyear_tl {##1} }
+
+    %% Load profile file
+    \input{#1}
+
+    %% Restore native commands
+    \cs_set_eq:NN \title \__story_hust_saved_title:
+    \cs_set_eq:NN \author \__story_hust_saved_author:
+    \cs_set_eq:NN \university \__story_hust_saved_university:
+    \cs_set_eq:NN \department \__story_hust_saved_department:
+    \cs_set_eq:NN \submissionstatement \__story_hust_saved_submissionstatement:
+    \cs_set_eq:NN \degree \__story_hust_saved_degree:
+    \cs_set_eq:NN \advisor \__story_hust_saved_advisor:
+    \cs_set_eq:NN \committee \__story_hust_saved_committee:
+    \cs_set_eq:NN \graduationdate \__story_hust_saved_graduationdate:
+    \cs_set_eq:NN \copyrightyear \__story_hust_saved_copyrightyear:
+
+    \bool_set_false:N \l__story_hust_loading_profile_bool
+    \__story_hust_apply_setup:
+  }
+
+%% Populate PDF metadata at \begin{document} for Deposit Gate pdfinfo checks.
+\AtBeginDocument
+  {
+    \tl_if_empty:NTF \g__hust_info_title_tl
+      { \tl_set_eq:NN \l__story_hust_tmpa_tl \g__hust_info_title_en_tl }
+      { \tl_set_eq:NN \l__story_hust_tmpa_tl \g__hust_info_title_tl }
+    \tl_if_empty:NTF \g__hust_info_author_tl
+      { \tl_set_eq:NN \l__story_hust_tmpb_tl \g__hust_info_author_en_tl }
+      { \tl_set_eq:NN \l__story_hust_tmpb_tl \g__hust_info_author_tl }
+    \expanded
+      {
+        \noexpand\hypersetup
+          {
+            pdftitle    = { \exp_not:V \l__story_hust_tmpa_tl },
+            pdfauthor   = { \exp_not:V \l__story_hust_tmpb_tl },
+            pdfkeywords = { \exp_not:V \g__story_hust_u_keywords_tl },
+          }
+      }
+  }
+
+\ExplSyntaxOff
+
+\endinput

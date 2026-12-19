@@ -1,3 +1,8 @@
+> **HUST Template Branch (`hust`)**: Adapted for **Huazhong University of Science and Technology (华中科技大学)** using TeX Live's built-in `hustthesis` v2 (`type=doctor` default, `type=master` supported; undergraduate is not included in upstream `hustthesis` v2).
+> Entry point: `manus/main.tex` (XeLaTeX, BibTeX + `gbt7714-numerical` default with optional native `biblatex` + `biber`).
+> Canonical metadata stays in `degree/profile.tex` (with HUST-specific `\storyunivsetup{...}` bridged by `manus/stys/story-hust.sty`).
+> See **[TEMPLATE.md](TEMPLATE.md)** for full class options, fontset, bibliography, and field-mapping details.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

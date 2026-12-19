@@ -18,7 +18,7 @@
 %% 每项均须按作者确认的内容填写。
 %% ==============================================================================
 
-%% Allowed values: bachelor | master | doctoral. Leave empty until the level is confirmed.（合法值：bachelor | master | doctoral。学位层级确认前留空。）
+%% Allowed values: bachelor | master | doctoral. Leave empty until the level is confirmed.（合法值：bachelor | master | doctoral。学位层级确认前留空；注意 hustthesis v2 仅支持 master 与 doctoral。）
 % degree_level:
 
 %% Allowed values: en | zh. Leave empty until confirmed; keep the selected value consistent with STORY_MAIN.（合法值：en | zh。确认前留空；所选值须与 STORY_MAIN 保持一致。）
@@ -29,7 +29,7 @@
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
-% official_template:
+% official_template: https://github.com/hust-latex/hustthesis
 
 %% Allowed values: empty | stable https:// URL | repository-relative path.（合法值：留空 | 稳定的 https:// URL | 仓库相对路径。）
 %% Record the primary official source here and additional sources in degree/requirements.md.（此处记录首要正式来源；其他来源写入 degree/requirements.md。）
@@ -55,35 +55,57 @@
 \author{\storylocalized{Author Name}{作者姓名}}
 
 %% Value: \storylocalized{<official English institution>}{<official Chinese institution>}.（值格式：\storylocalized{<学校正式英文名>}{<学校正式中文名>}。）
-\university{\storylocalized{University Name}{学校名称}}
+\university{\storylocalized{Huazhong University of Science and Technology}{华中科技大学}}
 
 %% Value: \storylocalized{<official English unit>}{<official Chinese unit>}.（值格式：\storylocalized{<培养单位正式英文名>}{<培养单位正式中文名>}。）
 %% The unit may be a department, school, faculty, or program, as the template requires.（按模板要求填写院、系、学部或培养项目等单位。）
 \department{\storylocalized{Department or Program}{院系或培养单位}}
 
 %% Value: \storylocalized{<official English statement>}{<official Chinese statement>}, printed above the degree name.（值格式：\storylocalized{<正式英文提交说明>}{<正式中文提交说明>}，印在学位名称上方。）
-%% Use the official template's exact statement, or \submissionstatement{} when the template prints none.（使用正式模板中的原文；模板不印此说明时写 \submissionstatement{}。）
-\submissionstatement{\storylocalized{Submission Statement}{提交说明}}
+%% hustthesis v2 prints HUST's official submission statement natively on the English cover, so keep this empty.（hustthesis v2 在英文封面原生排版华中科技大学官方提交说明，此处留空即可。）
+\submissionstatement{}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
-%% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
+%% Examples include Master of Science, Master of Engineering, Doctor of Philosophy, and Doctor of Engineering; use the exact awarded degree name.（示例包括 Master of Science、Master of Engineering、Doctor of Philosophy、Doctor of Engineering，或中文的工学硕士、理学硕士、工学博士；必须使用实际授予学位的正式名称。）
 %% The degree name must agree with degree_level above.（学位名称必须与上方 degree_level 一致。）
 \degree{\storylocalized{Degree Name}{学位名称}}
 
 %% Value: \storylocalized{<advisor's required English form>}{<required Chinese form>}.（值格式：\storylocalized{<导师姓名的规定英文形式>}{<规定中文形式>}。）
-%% Include titles or credentials only when the official template requires them.（只有正式模板要求时才加入职称或学衔。）
+%% Include titles or credentials only when the official template requires them.（只有正式模板要求时才加入职称或学衔；也可在下方 \storyunivsetup 的 supervisor-title / supervisor-title* 中单独填写。）
 %% Use only names and roles from rows marked Confirmed: yes in degree/committee.md.（只使用 degree/committee.md 中标为 Confirmed: yes 的行中的姓名与角色。）
 \advisor{\storylocalized{Advisor Name}{导师姓名}}
 
-%% Allowed values: \committee{} to omit it, or the localized form shown below.（合法值：用 \committee{} 省略，或使用下方双语格式。）
-%% \committee{\storylocalized{<English names and roles>}{<Chinese names and roles>}}.（\committee{\storylocalized{<英文姓名和角色>}{<中文姓名和角色>}}。）
-%% If used, follow the institution's required order, separators, names, and roles.（使用时须遵守学校规定的顺序、分隔符、姓名和角色写法。）
+%% Allowed values: \committee{} to omit it, or the localized form shown below.（合法值：用 \committee{} 省略；HUST 博士答辩委员会表格请在下方 \storyunivsetup 的 committee 键中按“姓名 & 职称 & 单位”格式填写。）
 %% Use only names and roles from rows marked Confirmed: yes in degree/committee.md.（只使用 degree/committee.md 中标为 Confirmed: yes 的行中的姓名与角色。）
 \committee{}
 
 %% Value: \storylocalized{<required English date>}{<required Chinese date>}.（值格式：\storylocalized{<规定英文日期>}{<规定中文日期>}。）
-%% Free-text examples: May 2027 | 2027年5月. Use the required event and precision.（自由文本示例：May 2027 | 2027年5月。日期含义和精度须符合学校要求。）
+%% Free-text examples: May 2027 | 2027年5月, or ISO date 2027-05-20 (auto-formatted by hustthesis).（支持自由文本如 May 2027 | 2027年5月，或 ISO 格式 2027-05-20，后者由 hustthesis 自动格式化中英文答辩日期。）
 \graduationdate{\storylocalized{Graduation Date}{完成日期}}
 
 %% Allowed values: \the\year while drafting | a confirmed four-digit year, for example 2027.（合法值：起草时使用 \the\year | 经确认的四位年份，例如 2027。）
 \copyrightyear{\the\year}
+
+%% ==============================================================================
+%% HUST-SPECIFIC FIELDS (forwarded to \hustsetup by manus/stys/story-hust.sty)
+%% 华中科技大学专属字段（由 manus/stys/story-hust.sty 转发至 \hustsetup）
+%% ==============================================================================
+%% Leave unconfirmed fields empty. See TEMPLATE.md for full key mapping.
+%% 未确认的字段保持为空；完整字段映射见 TEMPLATE.md。
+\storyunivsetup{
+  degree            = {academic}, % 学术型: academic | 专业型: professional
+  degree*           = {},         % 英文学科门类（留空时自动从 \degree 英文项提取，如 Engineering / Philosophy / Science）
+  major             = {},         % 学科专业中文（留空时回退至 \department 中文项）
+  major*            = {},         % 学科专业英文（留空时回退至 \department 英文项）
+  supervisor-title  = {},         % 导师中文职称（如 教授；非空时自动与 \advisor 拼接为“姓名\quad 职称”）
+  supervisor-title* = {},         % 导师英文职称（如 Prof.；非空时自动与 \advisor 拼接为“Prof.~Name”）
+  student-id        = {},         % 学号（如 D202500001 / M202500001）
+  school-id         = {},         % 学校代码（留空使用 hustthesis 内置默认值 10487）
+  clc               = {},         % 中图分类号（如 TP391）
+  udc               = {},         % UDC 分类号（仅记录元数据；hustthesis v2 封面不印此项）
+  secret            = {},         % 密级（留空不印；别名 secret-level 同样受支持）
+  date              = {},         % 可选 YYYY-MM-DD 格式答辩日期（覆盖 \graduationdate 并自动生成中英文日期）
+  committee         = {},         % 博士答辩委员会（至少 3 项，每项“姓名 & 职称 & 单位”，逗号分隔；留空保留 7 行空白表）
+  keywords          = {},         % 可选 PDF 元数据中文关键词（摘要正文关键词写在 manus/fronts/abstract-zh.tex）
+  keywords*         = {},         % 可选英文关键词记录（摘要正文关键词写在 manus/fronts/abstract.tex）
+}

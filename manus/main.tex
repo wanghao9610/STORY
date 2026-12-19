@@ -1,55 +1,71 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
-%% Build: bash execs/run.sh
-%% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY 华中科技大学（HUST）研究生学位论文入口（基于 TeX Live 内置 hustthesis v2）。
+%% 构建：bash execs/run.sh
+%% 检查：bash execs/scpts/lint.sh
+%%
+%% 默认参考文献后端为 BibTeX + gbt7714（gbt7714-numerical），无需运行 biber，
+%% 在所有平台（含 macOS）均可稳定编译，且 Day 1 空引用零报错。
+%% 如需改用 hustthesis 原生 biblatex + biber（style=hustthesis）：
+%%   1. 注释掉下方 \makeatletter...\makeatother 一行；
+%%   2. 取消下方 \addbibresource{bibs/reference.bib} 与文末 \printbibliography 的注释
+%%      （并保持 \bibliographystyle / \bibliography 处于注释状态）。
+\makeatletter\@namedef{ver@biblatex.sty}{9999/01/01}\@namedef{opt@biblatex.sty}{style=hustthesis}\makeatother
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% 文档类选项（详见 TEMPLATE.md；上游 hustthesis v2 仅支持博士与硕士，不含本科）：
+%%   type=doctor（默认，博士） | type=master（硕士）
+%%   fontset=fandol | mac | macoffice | win（省略时按操作系统自动检测）
+%%   anonymous=true（盲审模式） | draft=true（草稿模式）
+\documentclass[type=doctor]{hustthesis}
+% \documentclass[type=master]{hustthesis}
+% \documentclass[type=doctor,fontset=fandol]{hustthesis}
+% \documentclass[type=doctor,fontset=mac]{hustthesis}
+% \documentclass[type=doctor,fontset=win]{hustthesis}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% 加载 STORY 写作宏层与 HUST 适配桥接。
+\usepackage{stys/story-hust}
 
-%% Thesis-wide notation belongs here and in notes/notation.md.
-% \newcommand{\method}{MethodName\xspace}
+%% 学位与标题页元数据以 degree/profile.tex 为唯一事实源。
+\storyloadprofile{../degree/profile}
+
+%% 如切换至 hustthesis 原生 biblatex + biber（style=hustthesis），请取消下一行注释：
+% \addbibresource{bibs/reference.bib}
+
+%% 全文统一使用的符号命令写在这里，并同步登记到 notes/notation.md。
+% \newcommand{\method}{方法名称\xspace}
 
 \begin{document}
 
+%% 封面与声明页：\maketitle 依次生成中文封面、答辩委员会页（仅博士）、英文封面、
+%% 独创性声明与学位论文版权使用授权书。
 \hypersetup{pageanchor=false}
 \maketitle
 \hypersetup{pageanchor=true}
+
 \frontmatter
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
-%% Uncomment when the thesis contains figures or tables.
+%% 论文包含图或表后再取消相应注释。
 % \listoffigures
 % \listoftables
 
 \mainmatter
-%% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
-%% input each one here in outline order.
+%% 按 notes/outline.md 的顺序加载已确认的章节。
 % \input{chaps/01_introduction}
 
-\appendix
-%% Uncomment once an appendix holds real supporting material; an empty appendix
-%% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
-
 \backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
+%% 作者完成致谢撰写后取消下一行注释。
+% \input{fronts/acknowledgements-zh}
+
+%% manus/bibs/reference.bib 至少包含一条记录且正文已有引用后再取消以下两行注释：
+% \bibliographystyle{gbt7714-numerical}
 % \bibliography{bibs/reference}
+%% 若启用上方 hustthesis 原生 biblatex + biber，则取消下一行注释（保持上方两行注释）：
+% \printbibliography
+
+\appendix
+%% 附录写入实质补充材料后再取消注释；空附录无法通过归档门控 7（Deposit Gate 7）。
+% \input{backs/a_supporting-material-zh}
 
 \end{document}
