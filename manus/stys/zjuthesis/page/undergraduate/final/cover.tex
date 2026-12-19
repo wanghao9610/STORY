@@ -22,29 +22,18 @@
     }
 \end{center}
 
-\vskip 20pt
+\vskip 16pt plus 4pt minus 8pt
 
 \begin{center}
     \includegraphics[width=0.17\paperwidth]{logo/zju.pdf}
 \end{center}
 
-\vskip 20pt
+\vskip 16pt plus 4pt minus 8pt
 
-% Define multi line title
-\ifthenelse{\equal{\TitleLines}{1}}
-{
-    % TitleLines == 1
-    \newcommand{\CoverTitle}{
-        题目      &  \uline{\hfill \Title{} \hfill} \\
-        ~ & ~\\
-    }
-}
-{
-    % TitleLines == 2
-    \newcommand{\CoverTitle}{
-        题目      &  \uline{\hfill \TitleLineOne{} \hfill} \\
-        ~        & \uline{\hfill \TitleLineTwo{} \hfill} \\
-    }
+% [STORY-ZJU MIT adaptation] Auto-wrap long Chinese titles, majors, and
+% departments inside \linewidth via \storyzjuulines without margin overflow.
+\newcommand{\CoverTitle}{%
+    题目 & \storyzjuulines[2]{\fangsong \storyzjutitlezhbody} \\[6pt]
 }
 
 \ifthenelse{\equal{\BlindReview}{true}}
@@ -52,16 +41,15 @@
     % in blind review
     \begin{center}
         \bfseries \zihao{3}
-        \begin{tabularx}{.7\textwidth}{>{\fangsong}l >{\fangsong}X<{\centering}}
+        \renewcommand{\tabularxcolumn}[1]{p{#1}}
+        \begin{tabularx}{.7\textwidth}{>{\fangsong}l >{\fangsong}X}
             \fangsong
             \CoverTitle
-            
-            姓名与学号 & \uline{\hfill} \\
-            指导教师   &  \uline{\hfill} \\
-            年级与专业  &  \uline{\hfill} \\
-            所在学院   &  \uline{\hfill} \\
-            ~ & ~\\
-            递交日期 & \uline{\hfill} \\
+            姓名与学号 & \storyzjuulines[1]{} \\
+            指导教师   & \storyzjuulines[1]{} \\
+            年级与专业  & \storyzjuulines[1]{} \\
+            所在学院   & \storyzjuulines[1]{} \\[8pt]
+            递交日期   & \storyzjuulines[1]{} \\
         \end{tabularx}
     \end{center}
 }
@@ -69,30 +57,14 @@
     % not in blind review
     \begin{center}
         \bfseries \zihao{3}
-        \begin{tabularx}{.7\textwidth}{>{\fangsong}l >{\fangsong}X<{\centering}}
+        \renewcommand{\tabularxcolumn}[1]{p{#1}}
+        \begin{tabularx}{.7\textwidth}{>{\fangsong}l >{\fangsong}X}
             \CoverTitle
-            
-            姓名与学号 & \uline{\hfill \StudentName~\StudentID \hfill} \\
-            指导教师   &  \uline{\hfill \AdvisorName \hfill} \\
-            \ifthenelse{\equal{\MajorLines}{1}}
-            {%   MajorLines == 1
-            年级与专业    &  \uline{\hfill \mbox{\Grade}级\Major \hfill} \\
-            }
-            {%   MajorLines == 2
-            年级与专业    &  \uline{\hfill \mbox{\Grade}级\MajorLineOne \hfill} \\
-                        &  \uline{\hfill \MajorLineTwo \hfill} \\
-            }
-            \ifthenelse{\equal{\DepartmentLines}{1}}
-            {%   DepartmentLines == 1
-            所在学院    &  \uline{\hfill \Department \hfill} \\
-                        ~ & ~\\
-            }
-            {%   DepartmentLines == 2
-            所在学院    &  \uline{\hfill \DepartmentLineOne \hfill} \\
-                        &  \uline{\hfill \DepartmentLineTwo \hfill} \\
-                        ~ & ~\\
-            }
-            递交日期 & \uline{\hfill \SubmitDate \hfill} \\
+            姓名与学号 & \storyzjuulines[1]{\StudentName~\StudentID} \\
+            指导教师   & \storyzjuulines[1]{\AdvisorName} \\
+            年级与专业 & \storyzjuulines[1]{\mbox{\Grade}级\storyzjumajorbody} \\
+            所在学院   & \storyzjuulines[1]{\storyzjudeptbody} \\[8pt]
+            递交日期   & \storyzjuulines[1]{\SubmitDate} \\
         \end{tabularx}
     \end{center}
 }

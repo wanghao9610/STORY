@@ -34,144 +34,57 @@
     \TitleTypeNameCover
 \end{center}
 
-\ifthenelse{\equal{\DepartmentLines}{1}}
-{
-    %   DepartmentLines == 1
-    \vskip 20pt
-}
-{
-    %   DepartmentLines == 2
-    \vskip 10pt
-}
+% [STORY-ZJU MIT adaptation] Use flexible skips and auto-wrapping \storyzjuulines
+% so realistic 20+ char Chinese and 45+ char English titles wrap cleanly inside
+% \linewidth without clipping, phantom blank rows, or spilling onto page 2.
+\vskip 14pt plus 6pt minus 8pt
 
 \begin{center}
     \includegraphics[width=0.15\paperwidth]{logo/zju.pdf}
 \end{center}
 
-\ifthenelse{\equal{\DepartmentLines}{1}}
-{
-    %   DepartmentLines == 1
-    \vskip 20pt
-}
-{
-    %   DepartmentLines == 2
-    \vskip 10pt
-}
-
-% Define multi line title
-
-\ifnumcomp{\TitleLines+\TitleEngLines}{=}{5}{
-    \renewcommand{\arraystretch}{0.8}
-}{
-    \ifnumcomp{\TitleLines+\TitleEngLines}{=}{6}{
-        \renewcommand{\arraystretch}{0.65}
-    }
-}
+\vskip 14pt plus 6pt minus 8pt
 
 \begin{center}
     \bfseries \zihao{-2}
-    \begin{tabularx}{.8\textwidth}{>{\fangsong}l X<{\centering}}
-        % If titles are too long for one row, please manually hardcode them in
-        % multiple lines, as the english title example here.
-        \ifthenelse{\equal{\TitleLines}{1}}
-        {
-            % TitleLines == 1
-            中文论文题目：&  \uline{\hfill \fangsong \Title{} \hfill} \\
-            ~ & \uline{\hfill} \\
-        }
-        {
-            \ifthenelse{\equal{\TitleLines}{2}}
-            {
-                % TitleLines == 2
-                中文论文题目：&  \uline{\hfill \fangsong \TitleLineOne{} \hfill} \\
-                ~            & \uline{\hfill \fangsong \TitleLineTwo{} \hfill} \\
-            }
-            {
-                % TitleLines == 3
-                中文论文题目：&  \uline{\hfill \fangsong \TitleLineOne{} \hfill} \\
-                ~            & \uline{\hfill \fangsong \TitleLineTwo{} \hfill} \\
-                ~            & \uline{\hfill \fangsong \TitleLineThree{} \hfill} \\
-            }
-        }
-
-        \ifthenelse{\equal{\TitleEngLines}{1}}
-        {
-            % TitleEngLines == 1
-            英文论文题目：& \zihao{3} \uline{\hfill \TitleEng{} \hfill} \\
-            ~ & \uline{\hfill} \\
-        }
-        {
-            \ifthenelse{\equal{\TitleEngLines}{2}}
-            {
-                % TitleEngLines == 2
-                英文论文题目：& \zihao{3} \uline{\hfill \TitleEngLineOne{} \hfill} \\
-                ~            & \zihao{3} \uline{\hfill \TitleEngLineTwo{} \hfill} \\
-            }
-            {
-                % TitleEngLines == 3
-                英文论文题目：& \zihao{3} \uline{\hfill \TitleEngLineOne{} \hfill} \\
-                ~            & \zihao{3} \uline{\hfill \TitleEngLineTwo{} \hfill} \\
-                ~            & \zihao{3} \uline{\hfill \TitleEngLineThree{} \hfill} \\
-            }
-        }
+    \renewcommand{\tabularxcolumn}[1]{p{#1}}
+    \begin{tabularx}{.8\textwidth}{>{\fangsong}l X}
+        中文论文题目：& \storyzjuulines[2]{\fangsong \storyzjutitlezhbody} \\[6pt]
+        英文论文题目：& {\zihao{3}\storyzjuulines[2]{\storyzjutitleenbody}} \\
     \end{tabularx}
 \end{center}
 
-\renewcommand{\arraystretch}{1}
-
-\ifthenelse{\equal{\DepartmentLines}{1}}
-{
-    %   DepartmentLines == 1
-    \vskip 20pt
-}
-{
-    %   DepartmentLines == 2
-    \vskip 10pt
-}
+\vskip 14pt plus 6pt minus 8pt
 
 \begin{center}
     \zihao{4}
-    \begin{tabularx}{.6\textwidth}{>{\fangsong}l >{\fangsong}X<{\centering}}
+    \renewcommand{\tabularxcolumn}[1]{p{#1}}
+    \begin{tabularx}{.6\textwidth}{>{\fangsong}l >{\fangsong}X}
         \ifthenelse{\equal{\BlindReview}{true}}%
         {%
-            申请人姓名： & \uline{\hfill} \\
-            指导教师：   & \uline{\hfill} \\
-            合作导师：   &  \uline{\hfill} \\
+            申请人姓名： & \storyzjuulines[1]{} \\
+            指导教师：   & \storyzjuulines[1]{} \\
+            合作导师：   & \storyzjuulines[1]{} \\
         }
         {%
-            申请人姓名： & \uline{\hfill \StudentName \hfill} \\
-            指导教师：   & \uline{\hfill \AdvisorName \hfill} \\
-            合作导师：   &  \uline{\hfill \ColaboratorName \hfill} \\
+            申请人姓名： & \storyzjuulines[1]{\StudentName} \\
+            指导教师：   & \storyzjuulines[1]{\AdvisorName} \\
+            合作导师：   & \storyzjuulines[1]{\ColaboratorName} \\
         }
         \ifthenelse{\equal{\Type}{design}}
         {%
-            专业学位类别：  &  \uline{\hfill \Major \hfill} \\
-            专业学位领域：  &  \uline{\hfill \Topic \hfill} \\
+            专业学位类别：  & \storyzjuulines[1]{\storyzjumajorbody} \\
+            专业学位领域：  & \storyzjuulines[1]{\Topic} \\
         }
         {%
-            学科(专业)：  &  \uline{\hfill \Major \hfill} \\
-            研究方向：  &  \uline{\hfill \Topic \hfill} \\
+            学科(专业)：  & \storyzjuulines[1]{\storyzjumajorbody} \\
+            研究方向：  & \storyzjuulines[1]{\Topic} \\
         }
-        \ifthenelse{\equal{\DepartmentLines}{1}}
-        {%   DepartmentLines == 1
-        所在学院：   &  \uline{\hfill \Department \hfill} \\
-        }
-        {%   DepartmentLines == 2
-        所在学院：   &  \uline{\hfill \DepartmentLineOne \hfill} \\
-                    &  \uline{\hfill \DepartmentLineTwo \hfill} \\
-        }
+        所在学院：   & \storyzjuulines[1]{\storyzjudeptbody} \\
     \end{tabularx}
 \end{center}
 
-\ifthenelse{\equal{\DepartmentLines}{1}}
-{
-    %   DepartmentLines == 1
-    \vskip 15pt
-}
-{
-    %   DepartmentLines == 2
-    \vskip 10pt
-}
+\vskip 12pt plus 4pt minus 8pt
 
 \begin{center}
     \zihao{-3} \bfseries

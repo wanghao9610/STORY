@@ -1,41 +1,17 @@
 \cleardoublepage
 
 {
-\ifnumcomp{\TitleEngLines}{=}{3}{
-    \renewcommand{\arraystretch}{0.65}
-}
-
+% [STORY-ZJU MIT adaptation] Auto-wrap long English titles inside \linewidth via \storyzjuulines.
 \begin{center}
     % Chinese zihao{3} == English 16pt
     \bfseries \zihao{3}
-    \begin{tabularx}{.8\textwidth}{X<{\centering}}
-        \ifthenelse{\equal{\TitleEngLines}{1}}
-        {
-            % TitleEngLines == 1
-            \uline{\hfill \TitleEng{} \hfill} \\
-            \uline{\hfill} \\
-        }
-        {
-            \ifthenelse{\equal{\TitleEngLines}{2}}
-            {
-                % TitleEngLines == 2
-                \uline{\hfill \TitleEngLineOne{} \hfill} \\
-                \uline{\hfill \TitleEngLineTwo{} \hfill} \\
-            }
-            {
-                % TitleEngLines == 3
-                \uline{\hfill \TitleEngLineOne{} \hfill} \\
-                \uline{\hfill \TitleEngLineTwo{} \hfill} \\
-                \uline{\hfill \TitleEngLineThree{} \hfill} \\
-            
-            }
-        }
+    \renewcommand{\tabularxcolumn}[1]{p{#1}}
+    \begin{tabularx}{.8\textwidth}{X}
+        \storyzjuulines[2]{\storyzjutitleenbody} \\
     \end{tabularx}
 \end{center}
 
-\renewcommand{\arraystretch}{1}
-
-\vskip 6pt
+\vskip 6pt plus 2pt minus 4pt
 
 \begin{center}
     \includegraphics[width=0.15\paperwidth]{logo/zju.pdf}

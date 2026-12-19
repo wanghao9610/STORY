@@ -184,11 +184,17 @@
     \inputpage{final}{promise}%
   }%
   \newcommand{\storyzjutoc}{%
+    \hypersetup{pageanchor=false}%
     \inputpage{final}{toc}%
+    \cleardoublepage
+    \hypersetup{pageanchor=true}%
   }%
   \newcommand{\storyzjubodymatter}{%
     \bodystyle
+    \hypersetup{pageanchor=false}%
     \inputpage{final}{cover-part}%
+    \cleardoublepage
+    \hypersetup{pageanchor=true}%
     \resetpagecounter{}%
   }%
 }{%
@@ -211,6 +217,124 @@
 }
 \newcommand{\storyzjupostmatter}{%
   \poststyle
+}
+
+%% ---------------------------------------------------------------------------
+%% 4b. Auto-wrapping underlined cover slots (\storyzjuulines)
+%% ---------------------------------------------------------------------------
+%% Typesets centered text inside the current \linewidth (e.g., a tabularx p/X
+%% column), automatically wrapping long Chinese or English titles AND honoring
+%% explicit `\\` breaks, drawing a uniform full-width underline on every row
+%% (padded to at least <min-lines> rows). Never overflows \linewidth, never
+%% inserts phantom blank lines, and top-aligns row 1 with its label via \vtop.
+\newbox\story@zju@ulbox
+\newbox\story@zju@ulline
+\newcount\story@zju@ulcount
+\newdimen\story@zju@ulwd
+
+\newcommand{\story@zju@ul@emitline}[1]{%
+  \hbox to \story@zju@ulwd{%
+    \vrule height 0.72\baselineskip depth 0.28\baselineskip width 0pt\relax
+    \rlap{\rule[-0.20\baselineskip]{\story@zju@ulwd}{0.5pt}}%
+    \hss #1\hss
+  }%
+}
+
+\newcommand{\story@zju@ul@strip}{%
+  \ifnum\lastnodetype=11\relax
+    \unskip
+    \expandafter\story@zju@ul@strip
+  \else
+    \ifnum\lastnodetype=12\relax
+      \unkern
+      \expandafter\expandafter\expandafter\story@zju@ul@strip
+    \else
+      \ifnum\lastnodetype=13\relax
+        \unpenalty
+        \expandafter\expandafter\expandafter\expandafter\expandafter\expandafter\expandafter\story@zju@ul@strip
+      \fi
+    \fi
+  \fi
+}
+
+\newcommand{\story@zju@ul@unpack}{%
+  \story@zju@ul@strip
+  \setbox\story@zju@ulline=\lastbox
+  \ifvoid\story@zju@ulline
+  \else
+    \begingroup
+      \setbox0=\box\story@zju@ulline
+      \story@zju@ul@unpack
+      \setbox2=\hbox{\unhbox0\unskip\unskip}%
+      \ifdim\wd2>0pt\relax
+        \global\advance\story@zju@ulcount\@ne
+        \ifdim\wd2>\story@zju@ulwd
+          \story@zju@ul@emitline{\resizebox{\story@zju@ulwd}{!}{\box2}}%
+        \else
+          \story@zju@ul@emitline{\box2}%
+        \fi
+      \fi
+    \endgroup
+  \fi
+}
+
+\NewDocumentCommand{\storyzjuulines}{O{1} +m}{%
+  \begingroup
+    \story@zju@ulwd=\linewidth
+    \setbox\story@zju@ulbox=\vbox{%
+      \hsize=\dimexpr\story@zju@ulwd - 4pt\relax
+      \linewidth=\hsize
+      \parindent=0pt
+      \leftskip=0pt plus 1fil
+      \rightskip=0pt plus 1fil
+      \parfillskip=0pt
+      \emergencystretch=2em
+      \hbadness=10000
+      \let\\\par
+      \noindent #2\par
+    }%
+    \global\story@zju@ulcount=0\relax
+    \vtop{%
+      \hsize=\story@zju@ulwd
+      \baselineskip=\dimexpr\f@size pt * 145 / 100\relax
+      \lineskip=0pt
+      \lineskiplimit=-1000pt
+      \unvbox\story@zju@ulbox
+      \story@zju@ul@unpack
+      \loop\ifnum\story@zju@ulcount<#1\relax
+        \global\advance\story@zju@ulcount\@ne
+        \story@zju@ul@emitline{}%
+      \repeat
+    }%
+  \endgroup
+}
+
+%% Assemble full title / department / major bodies (honoring both single-macro
+%% values and explicit \titletwolines / \titlethreelines / \departmenttwolines
+%% / \majortwolines overrides).
+\newcommand{\storyzjutitlezhbody}{%
+  \ifthenelse{\equal{\TitleLines}{1}}{\Title}{%
+    \ifthenelse{\equal{\TitleLines}{2}}{\TitleLineOne\\\TitleLineTwo}{%
+      \TitleLineOne\\\TitleLineTwo\\\TitleLineThree
+    }%
+  }%
+}
+\newcommand{\storyzjutitleenbody}{%
+  \ifthenelse{\equal{\TitleEngLines}{1}}{\TitleEng}{%
+    \ifthenelse{\equal{\TitleEngLines}{2}}{\TitleEngLineOne\\\TitleEngLineTwo}{%
+      \TitleEngLineOne\\\TitleEngLineTwo\\\TitleEngLineThree
+    }%
+  }%
+}
+\newcommand{\storyzjudeptbody}{%
+  \ifthenelse{\equal{\DepartmentLines}{1}}{\Department}{%
+    \DepartmentLineOne\\\DepartmentLineTwo
+  }%
+}
+\newcommand{\storyzjumajorbody}{%
+  \ifthenelse{\equal{\MajorLines}{1}}{\Major}{%
+    \MajorLineOne\\\MajorLineTwo
+  }%
 }
 
 %% Patch \appendix so standard `\appendix \input{backs/a_supporting-material-zh}`

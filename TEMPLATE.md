@@ -13,11 +13,12 @@ This branch adapts [STORY](https://github.com/wanghao9610/STORY) to **Zhejiang U
   - `figure/logo/{zju,zjuchar}.pdf` (official ZJU calligraphy and emblem)
   - `page/graduate/**`, `page/graduate-eng/**`, `page/undergraduate/final/{cover,cover-part,previous,promise,toc}.tex`
   - Zero upstream example bodies/docs; every vendored file is under 110 KB.
-- **Minimal MIT adaptations in `manus/stys/zjuthesis/config/`** (each marked `% [STORY-ZJU MIT adaptation]`):
+- **Minimal MIT adaptations in `manus/stys/zjuthesis/`** (each marked `% [STORY-ZJU MIT adaptation]`):
   1. `config/packages.tex` — gates `biblatex` behind `\def\storyzjubibbackend{biblatex}` (defaulting to `bibtex` + `gbt7714` in `story-zju.sty`, stubbing `\bibfont`, `\bibitemsep`, `\bibnamesep`, `\bibinitsep`, and `\defbibheading`).
   2. `config/path.tex` — registers upstream `body/ref.bib` only when `biblatex` is active and the file exists (STORY stores references in `manus/bibs/reference.bib`).
   3. `config/format/general/fonts.tex` — sets cross-platform TeX Live bundled fonts (**Fandol** CJK + **TeX Gyre Termes**) by default instead of OS-specific `PingFang.ttc` / `STSong` / `SimSun` / `Times New Roman`, and declares `\setmainfont` before `\setCJKmainfont` to eliminate `TU/ptm/m/n` font warnings from `mathptmx`.
   4. `config/format/general/language.tex` — fixes the upstream English-mode typo `\def\listoffigures{Code}` to `\def\lstlistlistingname{Code}` so `\listoffigures` renders properly when `Language=english`.
+  5. `page/graduate/{cover-chn,title-chn,title-eng}.tex` & `page/undergraduate/final/cover.tex` — replace non-wrapping `\uline{\hfill ... \hfill}` title/department/major slots with `story-zju.sty`'s `\storyzjuulines` and flexible vertical glue so realistic 20+ char Chinese titles and 45+ char English lines auto-wrap cleanly inside `\linewidth` with zero clipping, zero phantom blank lines, and strict single-page cover fit.
 
 ## Engine, Build, and Lint
 
