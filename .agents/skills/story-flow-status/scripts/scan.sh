@@ -151,7 +151,12 @@ case "${dissertation_language}" in
     *) printf 'dissertation-language: invalid (%s; expected en or zh)\n' "${dissertation_language}" ;;
 esac
 if [[ -f degree/requirements.md ]]; then
-    printf 'unresolved requirement rows: %s\n' "$(LC_ALL=C grep -cE '^[[:space:]]*- \[ \]' degree/requirements.md 2>/dev/null || printf '0')"
+    if [[ ! -r degree/requirements.md ]]; then
+        printf 'unresolved requirement rows: unknown (degree/requirements.md cannot be read)\n'
+    else
+        req_open="$(LC_ALL=C awk '/^[[:space:]]*- \[ \]/ { n++ } END { print n + 0 }' degree/requirements.md)"
+        printf 'unresolved requirement rows: %s\n' "${req_open}"
+    fi
 else
     printf 'degree/requirements.md: (absent)\n'
 fi
@@ -378,7 +383,13 @@ if [[ -d tasks ]]; then
     while IFS= read -r tfile; do
         [[ -n "${tfile}" ]] || continue
         if [[ "${tfile}" == tasks/prose.md ]]; then
-            advisory_count="$(LC_ALL=C grep -cE '^[[:space:]]*- \[ \]' "${tfile}" 2>/dev/null || printf '0')"
+            if [[ -r "${tfile}" ]]; then
+                advisory_count="$(LC_ALL=C awk '/^[[:space:]]*- \[ \]/ { n++ } END { print n + 0 }' "${tfile}")"
+            else
+                advisory_count='unknown (unreadable)'
+            fi
+        elif [[ ! -r "${tfile}" ]]; then
+            blocking_tasks="${blocking_tasks}${tfile}: (unreadable)"$'\n'
         else
             hits="$(LC_ALL=C grep -nE '^[[:space:]]*- \[ \]' "${tfile}" 2>/dev/null | LC_ALL=C sed "s#^#${tfile}:#" || true)"
             [[ -z "${hits}" ]] || blocking_tasks="${blocking_tasks}${hits}"$'\n'
@@ -398,7 +409,7 @@ if (( blocking_count > 0 )); then
     fi
 fi
 printf 'advisory open tasks (tasks/prose.md): %s\n' "${advisory_count}"
-if [[ "${VERBOSE}" == true && "${advisory_count}" -gt 0 ]]; then
+if [[ "${VERBOSE}" == true && "${advisory_count}" =~ ^[0-9]+$ && "${advisory_count}" -gt 0 ]]; then
     LC_ALL=C grep -nE '^[[:space:]]*- \[ \]' tasks/prose.md 2>/dev/null | LC_ALL=C sed 's#^#tasks/prose.md:#' || true
 fi
 
