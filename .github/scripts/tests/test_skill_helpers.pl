@@ -1256,6 +1256,35 @@ sub figs_test_detects_orphans_missing_map_tamper_unplanned_and_key_drift {
     }
 }
 
+sub figs_test_thesislogo_exemption {
+    my $fx = new_fx();
+    seed_clean_story_figs_2digit($fx);
+
+    # Institutional emblem wired via \thesislogo in manus/main.tex or degree/profile.tex
+    # has no outline row and no editable source, and must NOT be flagged as orphan/unplanned.
+    fx_write_bytes($fx, 'manus/figs/srcs/00_school-logo.pdf', '%PDF-1.4 logo');
+    fx_write_bytes($fx, 'manus/figs/srcs/00_dept-emblem.png', make_minimal_png(64, 64));
+    fx_write($fx, 'manus/main.tex',
+        "\\thesislogo[1.4cm]{00_school-logo}\n\\input{fronts/abstract}\n\\input{chaps/03_method}\n\\input{chaps/04_experiments}\n\\input{backs/a_proofs}\n");
+    fx_write($fx, 'degree/profile.tex',
+        "% degree_level: doctoral\n\\thesislogo{figs/srcs/00_dept-emblem.png}\n");
+
+    my $ok = fx_run_pl($fx, $AUDIT_FIGS, []);
+    assert_num_eq($ok->{rc}, 0, $ok->{stdout} . $ok->{stderr});
+    assert_in('0 finding(s)', $ok->{stdout});
+
+    # A graphic referenced only in a commented % \thesislogo{...} is NOT exempt.
+    fx_write_bytes($fx, 'manus/figs/srcs/00_commented-logo.pdf', '%PDF-1.4 commented');
+    fx_write($fx, 'degree/profile.tex',
+        "% degree_level: doctoral\n\\thesislogo{figs/srcs/00_dept-emblem.png}\n% \\thesislogo{00_commented-logo}\n");
+
+    my $bad = fx_run_pl($fx, $AUDIT_FIGS, []);
+    assert_num_eq($bad->{rc}, 2, $bad->{stdout} . $bad->{stderr});
+    assert_in('[orphan-graphic]',    $bad->{stdout});
+    assert_in('[unplanned-graphic]', $bad->{stdout});
+    assert_in('00_commented-logo',   $bad->{stdout});
+}
+
 sub figs_test_inactive_rows_and_fifo_escaping_symlink_fail_fast {
     my $fx = new_fx();
     seed_clean_story_figs_2digit($fx);
@@ -1960,6 +1989,7 @@ my @SUITES = (
         ['test_clean_2digit_appendix_and_root_option', \&figs_test_clean_2digit_appendix_and_root_option],
         ['test_clean_1digit_chapters_and_width_mismatch', \&figs_test_clean_1digit_chapters_and_width_mismatch],
         ['test_detects_orphans_missing_map_tamper_unplanned_and_key_drift', \&figs_test_detects_orphans_missing_map_tamper_unplanned_and_key_drift],
+        ['test_thesislogo_exemption', \&figs_test_thesislogo_exemption],
         ['test_inactive_rows_and_fifo_escaping_symlink_fail_fast', \&figs_test_inactive_rows_and_fifo_escaping_symlink_fail_fast],
     ]],
     ['FigCheckTests', [
