@@ -1,3 +1,8 @@
+> **University of Chinese Academy of Sciences (`ucas`) Branch — 中国科学院大学学位论文模板适配**
+> Adapted from STORY for UCAS using vendored [`ucasthesis`](https://github.com/mohuangrui/ucasthesis) (`aec46ba`, XeLaTeX, default `degree-mode=Doctor`, cross-platform `fontset=fandol` + XITS, BibTeX `gbt7714-numerical`).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree-mode (`Doctor|Master|Bachelor|Postdoctor`), font/bibliography switches, `degree/profile.tex` fields, licensing, and `execs/update.sh` notes.
+> Build: `bash execs/run.sh` · Lint: `bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

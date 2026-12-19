@@ -1,3 +1,8 @@
+> **中国科学院大学（`ucas`）分支 — University of Chinese Academy of Sciences Thesis Template**
+> 本分支基于内置的 [`ucasthesis`](https://github.com/mohuangrui/ucasthesis)（`aec46ba`）将 STORY 适配至中国科学院大学学位论文规范（XeLaTeX，默认 `degree-mode=Doctor`，跨平台 `fontset=fandol` + XITS，默认 BibTeX `gbt7714-numerical`）。
+> 学位层级切换（`Doctor|Master|Bachelor|Postdoctor`）、字体与参考文献配置、`degree/profile.tex` 字段映射、许可证及 `execs/update.sh` 说明请见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 构建：`bash execs/run.sh` · 检查：`bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

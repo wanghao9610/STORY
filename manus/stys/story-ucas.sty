@@ -1,0 +1,646 @@
+%% manus/stys/story-ucas.sty — STORY adapter for University of Chinese Academy
+%% of Sciences (ucasthesis + artratex).
+%%
+%% Bridges STORY's canonical degree/profile.tex metadata macros and authoring
+%% layer (manus/stys/story.sty) to the vendored ucasthesis document class and
+%% artratex style package (manus/stys/ucasthesis/) without modifying any
+%% upstream file.
+%%
+%% Key responsibilities:
+%%   1. Load artratex BEFORE stys/story (with bibtex, numbers, color, math,
+%%      xlink by default; all artratex options can be passed to story-ucas) so
+%%      caption, placeins, xcolor, amssymb, mathtools, unicode-math, and
+%%      hyperref load in clean order with zero option clashes.
+%%   2. Defer artratex's \bibliographystyle{...} until \bibliography{...} is
+%%      actually called, so Day-1 builds without citations never trigger a
+%%      failing bibtex pass, and guard artratex's hardcoded Biblio/ref.bib
+%%      under biber mode when that file does not exist.
+%%   3. Set \ifstory@chinese cleanly from ucasthesis's scheme=plain flag before
+%%      loading stys/story, then keep both figs/srcs/ and stys/ucasthesis/Img/
+%%      in \graphicspath so STORY figures and \schoollogo{ucas_logo} resolve.
+%%   4. Provide \storyloadprofile{<path>} and \storyunivsetup{<kv>}: extract
+%%      raw EN/ZH token lists from \storylocalized{EN}{ZH} without expanding
+%%      fragile commands (\\, \&, \LaTeX, ...), restore UCAS native commands,
+%%      and forward metadata to UCAS lowercase (ZH) and UPPERCASE (EN) fields,
+%%      defaulting \DEGREE to Doctor via degree-mode so Day-1 placeholders
+%%      never break ucasthesis's \AtEndPreamble degree check.
+\NeedsTeXFormat{LaTeX2e}[2020/10/01]
+\ProvidesPackage{stys/story-ucas}[2026/12/19 v0.1 STORY adapter for UCAS (ucasthesis)]
+
+%% ---------------------------------------------------------------------------
+%% Package options forwarded to artratex (when artratex is not pre-loaded)
+%% ---------------------------------------------------------------------------
+\def\story@ucas@bibopt{bibtex}
+\def\story@ucas@citeopt{numbers}
+\newif\ifstory@ucas@xlink
+\story@ucas@xlinktrue
+\def\story@ucas@extraopts{}
+
+\DeclareOption{bibtex}{\def\story@ucas@bibopt{bibtex}}
+\DeclareOption{biber}{\def\story@ucas@bibopt{biber}}
+\DeclareOption{numbers}{\def\story@ucas@citeopt{numbers}}
+\DeclareOption{super}{\def\story@ucas@citeopt{super}}
+\DeclareOption{authoryear}{\def\story@ucas@citeopt{authoryear}}
+\DeclareOption{alpha}{\def\story@ucas@citeopt{alpha}}
+\DeclareOption{xlink}{\story@ucas@xlinktrue}
+\DeclareOption{colorlinks}{\story@ucas@xlinkfalse}
+\DeclareOption{color}{}
+\DeclareOption{math}{}
+\DeclareOption*{%
+  \expandafter\def\expandafter\story@ucas@extraopts\expandafter{%
+    \story@ucas@extraopts,\CurrentOption}%
+}
+\ProcessOptions\relax
+
+%% ---------------------------------------------------------------------------
+%% Load artratex BEFORE stys/story with Day-1 bibliography guards
+%% ---------------------------------------------------------------------------
+\newif\ifstory@ucas@bibstyle@emitted
+\story@ucas@bibstyle@emittedfalse
+\def\story@ucas@bibstyle{}
+
+\newcommand{\story@ucas@guard@addbibresource}{%
+  \let\story@ucas@orig@addbibresource\addbibresource
+  \renewcommand{\addbibresource}[2][]{%
+    \IfFileExists{##2}{\story@ucas@orig@addbibresource[##1]{##2}}{}%
+  }%
+}
+
+\newif\ifstory@ucas@artx@preloaded
+\story@ucas@artx@preloadedfalse
+\@ifpackageloaded{artratex}{\story@ucas@artx@preloadedtrue}{}
+\@ifpackageloaded{Style/artratex}{\story@ucas@artx@preloadedtrue}{}
+
+\ifstory@ucas@artx@preloaded\else
+  %% Capture artratex's \bibliographystyle without writing \bibstyle to .aux
+  %% prematurely (prevents latexmk from invoking bibtex on Day 1 before any
+  %% \bibliography{...} or \cite{...} exists).
+  \let\story@ucas@orig@bibliographystyle\bibliographystyle
+  \renewcommand{\bibliographystyle}[1]{\gdef\story@ucas@bibstyle{#1}}
+
+  %% Under biber mode, skip artratex's hardcoded \addbibresource{Biblio/ref.bib}
+  %% when that sample file does not exist.
+  \AddToHook{package/biblatex/after}[story-ucas]{\story@ucas@guard@addbibresource}
+
+  \edef\story@ucas@artxopts{%
+    \story@ucas@bibopt,\story@ucas@citeopt,color,math%
+    \ifstory@ucas@xlink,xlink\fi
+    \story@ucas@extraopts
+  }
+  \expandafter\PassOptionsToPackage\expandafter{\story@ucas@artxopts}{artratex}
+  \RequirePackage{artratex}
+
+  \RemoveFromHook{package/biblatex/after}[story-ucas]
+  \@ifpackageloaded{biblatex}{%
+    \ifdefined\story@ucas@orig@addbibresource
+      \let\addbibresource\story@ucas@orig@addbibresource
+    \fi
+  }{}
+
+  %% Restore \bibliographystyle and emit the captured style lazily when
+  %% \bibliography{...} is called (unless the author called \bibliographystyle).
+  \renewcommand{\bibliographystyle}[1]{%
+    \global\story@ucas@bibstyle@emittedtrue
+    \story@ucas@orig@bibliographystyle{#1}%
+  }
+  \ifdefined\ifartx@bibtex
+    \ifartx@bibtex
+      \let\story@ucas@orig@bibliography\bibliography
+      \renewcommand{\bibliography}[1]{%
+        \ifstory@ucas@bibstyle@emitted\else
+          \ifx\story@ucas@bibstyle\@empty\else
+            \global\story@ucas@bibstyle@emittedtrue
+            \begingroup
+              \edef\x{\endgroup
+                \noexpand\story@ucas@orig@bibliographystyle{\story@ucas@bibstyle}}%
+            \x
+          \fi
+        \fi
+        \story@ucas@orig@bibliography{#1}%
+      }
+    \fi
+  \fi
+\fi
+
+%% ---------------------------------------------------------------------------
+%% Set \ifstory@chinese cleanly before loading STORY's authoring layer
+%% ---------------------------------------------------------------------------
+\@ifundefined{ifstory@chinese}{%
+  \newif\ifstory@chinese
+}{}
+\ifdefined\ifucas@plain
+  \ifucas@plain
+    \story@chinesefalse
+  \else
+    \story@chinesetrue
+  \fi
+\else
+  \story@chinesetrue
+\fi
+
+%% Load STORY's shared authoring macros (\todo, \parahead, \cmark/\xmark,
+%% \chapref..\algref, \tablestyle, x/y/z/Y/P column types, Light* tints).
+%% Because artratex already loaded xcolor[table], graphicx, amsmath, amssymb,
+%% mathtools, caption, subcaption, and placeins, story.sty skips them cleanly.
+\RequirePackage{stys/story}
+
+%% Keep both STORY's figure sources and UCAS's vendored emblem directory on
+%% \graphicspath (story.sty overwrites artratex's \graphicspath{{Img/}}).
+\graphicspath{{figs/srcs/}{stys/ucasthesis/Img/}}
+
+%% Sensible UCAS defaults so Day-1 builds always satisfy ucasthesis.cls's
+%% \AtEndPreamble \DEGREE check and find the official UCAS emblem.
+\ifdefined\schoollogo
+  \schoollogo[scale=0.095]{ucas_logo}
+\fi
+\ifdefined\DEGREE
+  \DEGREE{Doctor}
+\fi
+
+%% Avoid spurious hyperref PDF-string warnings for \quad/\qquad in UCAS
+%% chapter bookmarks (e.g. 摘\quad 要, 目\quad 录) and titles.
+\AddToHook{package/hyperref/after}{%
+  \pdfstringdefDisableCommands{%
+    \def\quad{ }%
+    \def\qquad{ }%
+  }%
+}
+
+\ExplSyntaxOn
+
+%% ---------------------------------------------------------------------------
+%% Non-expanding \storylocalized{EN}{ZH} splitter
+%% ---------------------------------------------------------------------------
+%% Extracts EN (#2) and ZH (#3) token lists from arbitrary argument #1 without
+%% expanding fragile commands (\\, \&, \LaTeX, \the\year, math, ...).
+\tl_new:N   \l__story_ucas_scan_tl
+\bool_new:N \l__story_ucas_has_loc_bool
+
+\cs_new_protected:Npn \__story_ucas_extract_loc:nNN #1#2#3
+  {
+    \tl_clear:N #2
+    \tl_clear:N #3
+    \bool_set_false:N \l__story_ucas_has_loc_bool
+    \tl_set:Nn \l__story_ucas_scan_tl {#1}
+    \tl_trim_spaces:N \l__story_ucas_scan_tl
+    \exp_after:wN \__story_ucas_scan_loop:w
+      \l__story_ucas_scan_tl \q_mark \storylocalized \q_stop #2#3
+    \tl_trim_spaces:N #2
+    \tl_trim_spaces:N #3
+  }
+
+\cs_new_protected:Npn \__story_ucas_scan_loop:w #1 \storylocalized #2 \q_stop #3#4
+  {
+    \tl_if_in:nnTF {#1} { \q_mark }
+      { \__story_ucas_strip_mark:w #1 \q_stop #3#4 }
+      {
+        \bool_set_true:N \l__story_ucas_has_loc_bool
+        \tl_put_right:Nn #3 {#1}
+        \tl_put_right:Nn #4 {#1}
+        \__story_ucas_take_pair:nnw #2 \q_stop #3#4
+      }
+  }
+
+\cs_new_protected:Npn \__story_ucas_strip_mark:w #1 \q_mark #2 \q_stop #3#4
+  {
+    \tl_put_right:Nn #3 {#1}
+    \tl_put_right:Nn #4 {#1}
+  }
+
+\cs_new_protected:Npn \__story_ucas_take_pair:nnw #1#2#3 \q_stop #4#5
+  {
+    \tl_put_right:Nn #4 {#1}
+    \tl_put_right:Nn #5 {#2}
+    \__story_ucas_scan_loop:w #3 \q_stop #4#5
+  }
+
+%% ---------------------------------------------------------------------------
+%% Captured STORY profile fields and UCAS state
+%% ---------------------------------------------------------------------------
+\clist_map_inline:nn
+  {
+    title, shorttitle, author, university, department, submissionstatement,
+    degree, advisor, committee, graduationdate, copyrightyear
+  }
+  {
+    \tl_new:c { l__story_ucas_ #1 _en_tl }
+    \tl_new:c { l__story_ucas_ #1 _zh_tl }
+  }
+\bool_new:N \l__story_ucas_in_profile_bool
+\bool_new:N \l__story_ucas_logo_dirty_bool
+\tl_new:N   \l__story_ucas_univsetup_buf_tl
+\tl_new:N   \l__story_ucas_tmp_tl
+\tl_new:N   \l__story_ucas_tmp_mark_tl
+\tl_new:N   \l__story_ucas_tmp_en_tl
+\tl_new:N   \l__story_ucas_tmp_zh_tl
+\tl_new:N   \l__story_ucas_schoollogo_tl
+\tl_new:N   \l__story_ucas_schoollogo_opts_tl
+\tl_new:N   \l__story_ucas_keywords_zh_tl
+\tl_new:N   \l__story_ucas_keywords_en_tl
+\tl_new:N   \l__story_ucas_thesistype_en_tl
+
+\tl_set:Nn \l__story_ucas_schoollogo_tl      { ucas_logo }
+\tl_set:Nn \l__story_ucas_schoollogo_opts_tl { scale=0.095 }
+
+\cs_generate_variant:Nn \__story_ucas_extract_loc:nNN { ncc }
+
+\cs_new_protected:Npn \__story_ucas_capture_field:nn #1#2
+  {
+    \__story_ucas_extract_loc:ncc {#2}
+      { l__story_ucas_ #1 _en_tl }
+      { l__story_ucas_ #1 _zh_tl }
+  }
+
+%% Non-expanding forwarding helpers to UCAS native commands.
+\cs_new_protected:Npn \__story_ucas_call_one:NN #1#2
+  {
+    \expanded { \exp_not:N #1 { \exp_not:V #2 } }
+  }
+
+\cs_new_protected:Npn \__story_ucas_call_opt_one:NNN #1#2#3
+  {
+    \expanded { \exp_not:N #1 [ { \exp_not:V #2 } ] { \exp_not:V #3 } }
+  }
+
+\cs_new_protected:Npn \__story_ucas_set_title_zh:NN #1#2
+  {
+    \tl_set_eq:NN \l__story_ucas_tmp_mark_tl #1
+    \tl_if_empty:NT \l__story_ucas_tmp_mark_tl
+      {
+        \tl_set_eq:NN \l__story_ucas_tmp_mark_tl #2
+        \tl_replace_all:Nnn \l__story_ucas_tmp_mark_tl { \\ } { }
+      }
+    \__story_ucas_call_opt_one:NNN \title \l__story_ucas_tmp_mark_tl #2
+  }
+
+\cs_new_protected:Npn \__story_ucas_set_title_en:NN #1#2
+  {
+    \tl_set_eq:NN \l__story_ucas_tmp_mark_tl #1
+    \tl_if_empty:NT \l__story_ucas_tmp_mark_tl
+      {
+        \tl_set_eq:NN \l__story_ucas_tmp_mark_tl #2
+        \tl_replace_all:Nnn \l__story_ucas_tmp_mark_tl { \\ } { ~ }
+      }
+    \__story_ucas_call_opt_one:NNN \TITLE \l__story_ucas_tmp_mark_tl #2
+  }
+
+\cs_new_protected:Npn \__story_ucas_set_degree_mode:n #1
+  {
+    \tl_set:Nn \l__story_ucas_tmp_tl {#1}
+    \tl_trim_spaces:N \l__story_ucas_tmp_tl
+    \tl_if_empty:NTF \l__story_ucas_tmp_tl
+      { \DEGREE { Doctor } }
+      {
+        \str_case_e:nnF { \str_lowercase:f { \tl_to_str:N \l__story_ucas_tmp_tl } }
+          {
+            { doctor     } { \DEGREE { Doctor     } }
+            { doctoral   } { \DEGREE { Doctor     } }
+            { phd        } { \DEGREE { Doctor     } }
+            { master     } { \DEGREE { Master     } }
+            { bachelor   } { \DEGREE { Bachelor   } }
+            { postdoctor } { \DEGREE { Postdoctor } }
+            { postdoc    } { \DEGREE { Postdoctor } }
+          }
+          { \__story_ucas_call_one:NN \DEGREE \l__story_ucas_tmp_tl }
+      }
+  }
+
+\cs_new_protected:Npn \__story_ucas_override_one:Nn #1#2
+  {
+    \tl_set:Nn \l__story_ucas_tmp_tl {#2}
+    \tl_trim_spaces:N \l__story_ucas_tmp_tl
+    \tl_if_empty:NF \l__story_ucas_tmp_tl
+      { \__story_ucas_call_one:NN #1 \l__story_ucas_tmp_tl }
+  }
+
+\cs_new_protected:Npn \__story_ucas_set_one:Nn #1#2
+  {
+    \tl_set:Nn \l__story_ucas_tmp_tl {#2}
+    \tl_trim_spaces:N \l__story_ucas_tmp_tl
+    \__story_ucas_call_one:NN #1 \l__story_ucas_tmp_tl
+  }
+
+\cs_new_protected:Npn \__story_ucas_apply_logo:
+  {
+    \bool_if:NT \l__story_ucas_logo_dirty_bool
+      {
+        \bool_set_false:N \l__story_ucas_logo_dirty_bool
+        \expanded
+          {
+            \noexpand\schoollogo
+              [ \exp_not:V \l__story_ucas_schoollogo_opts_tl ]
+              { \exp_not:V \l__story_ucas_schoollogo_tl }
+          }
+      }
+  }
+
+%% ---------------------------------------------------------------------------
+%% Public keyword accessors (UCAS's \keywords / \KEYWORDS typeset body text
+%% inside fronts/abstract*.tex rather than storing preamble metadata)
+%% ---------------------------------------------------------------------------
+\NewDocumentCommand \storyucaskeywords { }
+  { \tl_use:N \l__story_ucas_keywords_zh_tl }
+
+\NewDocumentCommand \storyucaskeywordsen { }
+  { \tl_use:N \l__story_ucas_keywords_en_tl }
+
+\NewDocumentCommand \storyprintkeywords { }
+  {
+    \tl_if_empty:NF \l__story_ucas_keywords_zh_tl
+      { \__story_ucas_call_one:NN \keywords \l__story_ucas_keywords_zh_tl }
+  }
+
+\NewDocumentCommand \storyprintKEYWORDS { }
+  {
+    \tl_if_empty:NF \l__story_ucas_keywords_en_tl
+      { \__story_ucas_call_one:NN \KEYWORDS \l__story_ucas_keywords_en_tl }
+  }
+
+%% ---------------------------------------------------------------------------
+%% \storyunivsetup{...} key-value interface
+%% ---------------------------------------------------------------------------
+\keys_define:nn { story / ucas }
+  {
+    %% UCAS cover-switching degree mode: Doctor (default) | Master | Bachelor | Postdoctor.
+    degree-mode .code:n = { \__story_ucas_set_degree_mode:n {#1} },
+    DEGREE      .code:n = { \__story_ucas_set_degree_mode:n {#1} },
+
+    %% Degree category (ZH: 工学/理学/..., EN: Engineering/Natural Science/Philosophy/...).
+    degreetype  .code:n = { \__story_ucas_set_one:Nn \degreetype {#1} },
+    degreetype* .code:n = { \__story_ucas_set_one:Nn \DEGREETYPE {#1} },
+    DEGREETYPE  .code:n = { \__story_ucas_set_one:Nn \DEGREETYPE {#1} },
+
+    %% Major / discipline (ZH: 学科专业/专业, EN: Major).
+    major       .code:n = { \__story_ucas_set_one:Nn \major {#1} },
+    major*      .code:n = { \__story_ucas_set_one:Nn \MAJOR {#1} },
+    MAJOR       .code:n = { \__story_ucas_set_one:Nn \MAJOR {#1} },
+
+    %% Confidentiality level (密级; leave empty for public theses).
+    confidential .code:n = { \__story_ucas_set_one:Nn \confidential {#1} },
+
+    %% School logo image (default ucas_logo with scale=0.095; clear schoollogo-opts for text).
+    schoollogo .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_schoollogo_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_schoollogo_tl
+        \bool_set_true:N \l__story_ucas_logo_dirty_bool
+      },
+    schoollogo-opts .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_schoollogo_opts_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_schoollogo_opts_tl
+        \bool_set_true:N \l__story_ucas_logo_dirty_bool
+      },
+
+    %% Keywords stored for fronts/abstract-zh.tex (\storyucaskeywords) and
+    %% fronts/abstract.tex (\storyucaskeywordsen), plus PDF pdfkeywords metadata.
+    keywords    .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_keywords_zh_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_keywords_zh_tl
+      },
+    keywords-zh .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_keywords_zh_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_keywords_zh_tl
+      },
+    keywords*   .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_keywords_en_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_keywords_en_tl
+      },
+    keywords-en .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_keywords_en_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_keywords_en_tl
+      },
+    KEYWORDS    .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_keywords_en_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_keywords_en_tl
+      },
+
+    %% Optional overrides for standard STORY fields (empty values keep forwarded text).
+    title .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_tmp_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_tmp_tl
+        \tl_if_empty:NF \l__story_ucas_tmp_tl
+          { \__story_ucas_set_title_zh:NN \l__story_ucas_shorttitle_zh_tl \l__story_ucas_tmp_tl }
+      },
+    title* .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_tmp_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_tmp_tl
+        \tl_if_empty:NF \l__story_ucas_tmp_tl
+          { \__story_ucas_set_title_en:NN \l__story_ucas_shorttitle_en_tl \l__story_ucas_tmp_tl }
+      },
+    TITLE .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_tmp_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_tmp_tl
+        \tl_if_empty:NF \l__story_ucas_tmp_tl
+          { \__story_ucas_set_title_en:NN \l__story_ucas_shorttitle_en_tl \l__story_ucas_tmp_tl }
+      },
+    titlemark .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_tmp_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_tmp_tl
+        \tl_if_empty:NF \l__story_ucas_tmp_tl
+          { \tl_set:cx { ucas@value@ch@titlemark } { \exp_not:V \l__story_ucas_tmp_tl } }
+      },
+    titlemark* .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_tmp_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_tmp_tl
+        \tl_if_empty:NF \l__story_ucas_tmp_tl
+          { \tl_set:cx { ucas@value@en@titlemark } { \exp_not:V \l__story_ucas_tmp_tl } }
+      },
+    author     .code:n = { \__story_ucas_override_one:Nn \author {#1} },
+    author*    .code:n = { \__story_ucas_override_one:Nn \AUTHOR {#1} },
+    AUTHOR     .code:n = { \__story_ucas_override_one:Nn \AUTHOR {#1} },
+    advisor    .code:n = { \__story_ucas_override_one:Nn \advisor {#1} },
+    advisor*   .code:n = { \__story_ucas_override_one:Nn \ADVISOR {#1} },
+    ADVISOR    .code:n = { \__story_ucas_override_one:Nn \ADVISOR {#1} },
+    degree     .code:n = { \__story_ucas_override_one:Nn \degree {#1} },
+    institute  .code:n = { \__story_ucas_override_one:Nn \institute {#1} },
+    institute* .code:n = { \__story_ucas_override_one:Nn \INSTITUTE {#1} },
+    INSTITUTE  .code:n = { \__story_ucas_override_one:Nn \INSTITUTE {#1} },
+    school     .code:n = { \__story_ucas_override_one:Nn \school {#1} },
+    school*    .code:n = { \__story_ucas_override_one:Nn \SCHOOL {#1} },
+    SCHOOL     .code:n = { \__story_ucas_override_one:Nn \SCHOOL {#1} },
+    date       .code:n = { \__story_ucas_override_one:Nn \date {#1} },
+    date*      .code:n = { \__story_ucas_override_one:Nn \DATE {#1} },
+    DATE       .code:n = { \__story_ucas_override_one:Nn \DATE {#1} },
+    thesistype* .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_thesistype_en_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_thesistype_en_tl
+      },
+    THESISTYPE .code:n =
+      {
+        \tl_set:Nn \l__story_ucas_thesistype_en_tl {#1}
+        \tl_trim_spaces:N \l__story_ucas_thesistype_en_tl
+      },
+
+    %% Postdoctor report fields (used when degree-mode = Postdoctor).
+    classid       .code:n = { \__story_ucas_set_one:Nn \classid {#1} },
+    udc           .code:n = { \__story_ucas_set_one:Nn \udc {#1} },
+    orderid       .code:n = { \__story_ucas_set_one:Nn \orderid {#1} },
+    subject       .code:n = { \__story_ucas_set_one:Nn \subject {#1} },
+    organization  .code:n = { \__story_ucas_set_one:Nn \orginization {#1} },
+    orginization  .code:n = { \__story_ucas_set_one:Nn \orginization {#1} },
+    completedate  .code:n = { \__story_ucas_set_one:Nn \completedate {#1} },
+    submitdate    .code:n = { \__story_ucas_set_one:Nn \submitdate {#1} },
+    studydatefrom .code:n = { \__story_ucas_set_one:Nn \studydatefrom {#1} },
+    studydateto   .code:n = { \__story_ucas_set_one:Nn \studydateto {#1} },
+  }
+
+\NewDocumentCommand \storyunivsetup { m }
+  {
+    \bool_if:NTF \l__story_ucas_in_profile_bool
+      {
+        \tl_if_empty:NF \l__story_ucas_univsetup_buf_tl
+          { \tl_put_right:Nn \l__story_ucas_univsetup_buf_tl { , } }
+        \tl_put_right:Nn \l__story_ucas_univsetup_buf_tl {#1}
+      }
+      {
+        \keys_set:nn { story / ucas } {#1}
+        \__story_ucas_apply_logo:
+      }
+  }
+
+%% Apply post-preamble overrides (thesistype*, PDF keywords) after ucasthesis
+%% and artratex finish their \AtEndPreamble hooks.
+\AtBeginDocument
+  {
+    \tl_if_empty:NF \l__story_ucas_thesistype_en_tl
+      { \__story_ucas_call_one:NN \THESISTYPE \l__story_ucas_thesistype_en_tl }
+    \@ifpackageloaded{hyperref}
+      {
+        \legacy_if:nTF { story@chinese }
+          {
+            \tl_if_empty:NF \l__story_ucas_keywords_zh_tl
+              { \expanded { \noexpand\hypersetup { pdfkeywords = { \exp_not:V \l__story_ucas_keywords_zh_tl } } } }
+          }
+          {
+            \tl_if_empty:NF \l__story_ucas_keywords_en_tl
+              { \expanded { \noexpand\hypersetup { pdfkeywords = { \exp_not:V \l__story_ucas_keywords_en_tl } } } }
+          }
+      }
+      { }
+  }
+
+%% ---------------------------------------------------------------------------
+%% \storyloadprofile{../degree/profile}
+%% ---------------------------------------------------------------------------
+\cs_new_protected:Npn \__story_ucas_save_cmd:n #1
+  {
+    \cs_if_exist:cTF {#1}
+      { \cs_set_eq:cc { __story_ucas_saved_ #1 } {#1} }
+      { \cs_undefine:c { __story_ucas_saved_ #1 } }
+  }
+
+\cs_new_protected:Npn \__story_ucas_restore_cmd:n #1
+  {
+    \cs_if_exist:cTF { __story_ucas_saved_ #1 }
+      { \cs_set_eq:cc {#1} { __story_ucas_saved_ #1 } }
+      { \cs_undefine:c {#1} }
+  }
+
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    %% Reset capture buffers and save native macro meanings.
+    \clist_map_inline:nn
+      {
+        title, shorttitle, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      {
+        \tl_clear:c { l__story_ucas_ ##1 _en_tl }
+        \tl_clear:c { l__story_ucas_ ##1 _zh_tl }
+        \__story_ucas_save_cmd:n {##1}
+      }
+    \tl_clear:N \l__story_ucas_univsetup_buf_tl
+
+    %% Temporarily capture STORY's profile macros.
+    \RenewDocumentCommand \title { o m }
+      {
+        \IfValueT {##1} { \__story_ucas_capture_field:nn { shorttitle } {##1} }
+        \__story_ucas_capture_field:nn { title } {##2}
+      }
+    \cs_set_protected:Npn \shorttitle          ##1 { \__story_ucas_capture_field:nn { shorttitle          } {##1} }
+    \cs_set_protected:Npn \author              ##1 { \__story_ucas_capture_field:nn { author              } {##1} }
+    \cs_set_protected:Npn \university          ##1 { \__story_ucas_capture_field:nn { university          } {##1} }
+    \cs_set_protected:Npn \department          ##1 { \__story_ucas_capture_field:nn { department          } {##1} }
+    \cs_set_protected:Npn \submissionstatement ##1 { \__story_ucas_capture_field:nn { submissionstatement } {##1} }
+    \cs_set_protected:Npn \degree              ##1 { \__story_ucas_capture_field:nn { degree              } {##1} }
+    \cs_set_protected:Npn \advisor             ##1 { \__story_ucas_capture_field:nn { advisor             } {##1} }
+    \cs_set_protected:Npn \committee           ##1 { \__story_ucas_capture_field:nn { committee           } {##1} }
+    \cs_set_protected:Npn \graduationdate      ##1 { \__story_ucas_capture_field:nn { graduationdate      } {##1} }
+    \cs_set_protected:Npn \copyrightyear       ##1 { \__story_ucas_capture_field:nn { copyrightyear       } {##1} }
+
+    %% Read degree/profile.tex while buffering any \storyunivsetup{...} calls.
+    \bool_set_true:N \l__story_ucas_in_profile_bool
+    \input {#1}
+    \bool_set_false:N \l__story_ucas_in_profile_bool
+
+    %% Restore UCAS / STORY native macro meanings immediately.
+    \clist_map_inline:nn
+      {
+        title, shorttitle, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      { \__story_ucas_restore_cmd:n {##1} }
+
+    %% Mirror captured values into STORY's standard fallback storage macros.
+    \tl_gset:cx { story@university          } { \exp_not:V \l__story_ucas_university_zh_tl          }
+    \tl_gset:cx { story@department          } { \exp_not:V \l__story_ucas_department_zh_tl          }
+    \tl_gset:cx { story@submissionstatement } { \exp_not:V \l__story_ucas_submissionstatement_zh_tl }
+    \tl_gset:cx { story@degree              } { \exp_not:V \l__story_ucas_degree_zh_tl              }
+    \tl_gset:cx { story@advisor             } { \exp_not:V \l__story_ucas_advisor_zh_tl             }
+    \tl_gset:cx { story@committee           } { \exp_not:V \l__story_ucas_committee_zh_tl           }
+    \tl_gset:cx { story@graduationdate      } { \exp_not:V \l__story_ucas_graduationdate_zh_tl      }
+    \tl_gset:cx { story@copyrightyear       } { \exp_not:V \l__story_ucas_copyrightyear_zh_tl       }
+
+    %% Forward captured STORY fields to UCAS lowercase (ZH) + UPPERCASE (EN)
+    %% commands without expanding fragile tokens. (\DEGREE stays controlled by
+    %% degree-mode = Doctor|Master|Bachelor|Postdoctor, never raw \degree EN.)
+    \tl_if_empty:NF \l__story_ucas_title_zh_tl
+      { \__story_ucas_set_title_zh:NN \l__story_ucas_shorttitle_zh_tl \l__story_ucas_title_zh_tl }
+    \tl_if_empty:NF \l__story_ucas_title_en_tl
+      { \__story_ucas_set_title_en:NN \l__story_ucas_shorttitle_en_tl \l__story_ucas_title_en_tl }
+    \tl_if_empty:NF \l__story_ucas_author_zh_tl
+      { \__story_ucas_call_one:NN \author \l__story_ucas_author_zh_tl }
+    \tl_if_empty:NF \l__story_ucas_author_en_tl
+      { \__story_ucas_call_one:NN \AUTHOR \l__story_ucas_author_en_tl }
+    \tl_if_empty:NF \l__story_ucas_university_zh_tl
+      { \__story_ucas_call_one:NN \school \l__story_ucas_university_zh_tl }
+    \tl_if_empty:NF \l__story_ucas_university_en_tl
+      { \__story_ucas_call_one:NN \SCHOOL \l__story_ucas_university_en_tl }
+    \tl_if_empty:NF \l__story_ucas_department_zh_tl
+      { \__story_ucas_call_one:NN \institute \l__story_ucas_department_zh_tl }
+    \tl_if_empty:NF \l__story_ucas_department_en_tl
+      { \__story_ucas_call_one:NN \INSTITUTE \l__story_ucas_department_en_tl }
+    \tl_if_empty:NF \l__story_ucas_advisor_zh_tl
+      { \__story_ucas_call_one:NN \advisor \l__story_ucas_advisor_zh_tl }
+    \tl_if_empty:NF \l__story_ucas_advisor_en_tl
+      { \__story_ucas_call_one:NN \ADVISOR \l__story_ucas_advisor_en_tl }
+    \tl_if_empty:NF \l__story_ucas_degree_zh_tl
+      { \__story_ucas_call_one:NN \degree \l__story_ucas_degree_zh_tl }
+    \tl_if_empty:NF \l__story_ucas_graduationdate_zh_tl
+      { \__story_ucas_call_one:NN \date \l__story_ucas_graduationdate_zh_tl }
+    \tl_if_empty:NF \l__story_ucas_graduationdate_en_tl
+      { \__story_ucas_call_one:NN \DATE \l__story_ucas_graduationdate_en_tl }
+
+    %% Apply buffered UCAS-specific fields from \storyunivsetup{...} (takes precedence).
+    \tl_if_empty:NF \l__story_ucas_univsetup_buf_tl
+      {
+        \exp_args:NnV \keys_set:nn { story / ucas } \l__story_ucas_univsetup_buf_tl
+        \__story_ucas_apply_logo:
+      }
+  }
+
+\ExplSyntaxOff
+
+\endinput

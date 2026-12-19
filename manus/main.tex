@@ -1,55 +1,101 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY University of Chinese Academy of Sciences (中国科学院大学) thesis entry point
+%% using the vendored ucasthesis class + artratex package (manus/stys/ucasthesis/).
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+%%
+%% Layout & fontset switches (default: twoside, fontset=fandol):
+%%   \documentclass[twoside,fontset=fandol]{ucasthesis}  % 双面电子版 + 跨平台 Fandol 字体 (default)
+%%   \documentclass[oneside,fontset=fandol]{ucasthesis}  % 单面电子版 (screen reading)
+%%   \documentclass[print,fontset=fandol]{ucasthesis}    % 双面打印版 (装订边距 + 隐藏链接颜色)
+%%   \documentclass[twoside,fontset=mac]{ucasthesis}     % macOS 系统字体 (Songti SC / Heiti SC / Kaiti SC)
+%%   \documentclass[twoside,fontset=windows]{ucasthesis} % Windows 系统字体 (SimSun / SimHei / KaiTi / FangSong)
+%%   \documentclass[twoside,fontset=fandol,scheme=plain]{ucasthesis} % 国际生英文论文模式
+%%   \documentclass[twoside,fontset=fandol,draftversion]{ucasthesis} % 封面背面显示草稿日期
+%%
+%% Degree level (Doctor | Master | Bachelor | Postdoctor) is NOT a class option in ucasthesis;
+%% configure `degree-mode = {Doctor|Master|Bachelor|Postdoctor}` inside degree/profile.tex.
+\documentclass[twoside,fontset=fandol]{ucasthesis}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% STORY-UCAS adapter (loads artratex before stys/story with zero option clashes).
+%% Default bibliography backend: BibTeX + Biblio/gbt7714-numerical (GB/T 7714-2015).
+%% Citation styles: numbers (default) | super | authoryear | alpha
+%% Extra artratex options: list (listings + algorithm), colorlinks (colored links), lscape, tikz
+\usepackage[bibtex,numbers,color,xlink]{stys/story-ucas}
+%% Optional citation / bibliography backend switches (replace the line above):
+% \usepackage[bibtex,super,color,xlink]{stys/story-ucas}       % 上标顺序编码制 (Biblio/gbt7714-numerical)
+% \usepackage[bibtex,authoryear,color,xlink]{stys/story-ucas}  % 著者-出版年制 (Biblio/gbt7714-author-year)
+% \usepackage[biber,numbers,color,xlink]{stys/story-ucas}      % BibLaTeX + Biber (Biblio/gb7714-2015)
+% \addbibresource{bibs/reference.bib}                          % Biber 模式下需同时取消此行注释
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% One source of truth for title-page, degree, and UCAS-specific metadata.
+\storyloadprofile{../degree/profile}
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
 % \newcommand{\method}{MethodName\xspace}
 
 \begin{document}
-
-\hypersetup{pageanchor=false}
-\maketitle
-\hypersetup{pageanchor=true}
+%% ---------------------------------------------------------------------------
+%% Frontmatter: Chinese cover, English cover, declaration, abstracts, TOC
+%% ---------------------------------------------------------------------------
 \frontmatter
-\input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
-\tableofcontents
-%% Uncomment when the thesis contains figures or tables.
-% \listoffigures
-% \listoftables
+\maketitle
+\MAKETITLE
+\makedeclaration
 
+%% When using scheme=plain without a Chinese abstract, move
+%% `\setcounter{page}{1}\pagenumbering{Roman}` into fronts/abstract.tex.
+\input{fronts/abstract-zh}
+\input{fronts/abstract}
+
+{% Table of contents (and optional lists of figures/tables)
+  \linespread{1.2}%
+  \intobmk*{\cleardoublepage}{\contentsname}%
+  \tableofcontents
+  %% Uncomment when the thesis contains figures or tables.
+  % \intobmk*{\cleardoublepage}{\listfigurename}%
+  % \listoffigures
+  % \intobmk*{\cleardoublepage}{\listtablename}%
+  % \listoftables
+}
+
+%% Optional list of symbols / nomenclature (uses artratex's \nomenclatureitem):
+% \intobmk\chapter*{符号列表}
+% \nomenclatureitem[\textbf{单位}]{\textbf{符号}}{\textbf{说明}}
+
+%% ---------------------------------------------------------------------------
+%% Mainmatter
+%% ---------------------------------------------------------------------------
 \mainmatter
 %% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
 %% input each one here in outline order.
 % \input{chaps/01_introduction}
 
+%% ---------------------------------------------------------------------------
+%% Appendix
+%% ---------------------------------------------------------------------------
+\cleardoublepage
 \appendix
 %% Uncomment once an appendix holds real supporting material; an empty appendix
 %% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
+% \input{backs/a_supporting-material-zh}
 
+%% ---------------------------------------------------------------------------
+%% Backmatter: bibliography, acknowledgements, optional author resume/publications
+%% ---------------------------------------------------------------------------
 \backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
-% \bibliography{bibs/reference}
+%% Uncomment once manus/bibs/reference.bib contains at least one cited entry.
+%% BibTeX (default) uses Biblio/gbt7714-numerical (or author-year); Biber uses
+%% \printbibliography with \addbibresource{bibs/reference.bib} in the preamble.
+% \intotoc*{\cleardoublepage}{\bibname}
+% \artxifstreq{\artxbib}{bibtex}{%
+%   \bibliography{bibs/reference}%
+% }{%
+%   \printbibliography%
+% }
+
+%% Uncomment after drafting acknowledgements in manus/fronts/acknowledgements-zh.tex.
+% \input{fronts/acknowledgements-zh}
 
 \end{document}

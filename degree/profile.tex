@@ -29,7 +29,7 @@
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
-% official_template:
+% official_template: https://github.com/mohuangrui/ucasthesis
 
 %% Allowed values: empty | stable https:// URL | repository-relative path.（合法值：留空 | 稳定的 https:// URL | 仓库相对路径。）
 %% Record the primary official source here and additional sources in degree/requirements.md.（此处记录首要正式来源；其他来源写入 degree/requirements.md。）
@@ -55,7 +55,7 @@
 \author{\storylocalized{Author Name}{作者姓名}}
 
 %% Value: \storylocalized{<official English institution>}{<official Chinese institution>}.（值格式：\storylocalized{<学校正式英文名>}{<学校正式中文名>}。）
-\university{\storylocalized{University Name}{学校名称}}
+\university{\storylocalized{University of Chinese Academy of Sciences}{中国科学院大学}}
 
 %% Value: \storylocalized{<official English unit>}{<official Chinese unit>}.（值格式：\storylocalized{<培养单位正式英文名>}{<培养单位正式中文名>}。）
 %% The unit may be a department, school, faculty, or program, as the template requires.（按模板要求填写院、系、学部或培养项目等单位。）
@@ -63,7 +63,7 @@
 
 %% Value: \storylocalized{<official English statement>}{<official Chinese statement>}, printed above the degree name.（值格式：\storylocalized{<正式英文提交说明>}{<正式中文提交说明>}，印在学位名称上方。）
 %% Use the official template's exact statement, or \submissionstatement{} when the template prints none.（使用正式模板中的原文；模板不印此说明时写 \submissionstatement{}。）
-\submissionstatement{\storylocalized{Submission Statement}{提交说明}}
+\submissionstatement{}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
 %% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
@@ -76,7 +76,7 @@
 \advisor{\storylocalized{Advisor Name}{导师姓名}}
 
 %% Allowed values: \committee{} to omit it, or the localized form shown below.（合法值：用 \committee{} 省略，或使用下方双语格式。）
-%% \committee{\storylocalized{<English names and roles>}{<Chinese names and roles>}}.（\committee{\storylocalized{<英文姓名和角色>}{<中文姓名和角色>}}。）
+%% \committee{\storylocalized{<English names and roles>}{<Chinese names and roles>}}.（\committee{\storylocalized{<英文姓名和角色>}{<中文姓名和角色>}。）
 %% If used, follow the institution's required order, separators, names, and roles.（使用时须遵守学校规定的顺序、分隔符、姓名和角色写法。）
 %% Use only names and roles from rows marked Confirmed: yes in degree/committee.md.（只使用 degree/committee.md 中标为 Confirmed: yes 的行中的姓名与角色。）
 \committee{}
@@ -87,3 +87,53 @@
 
 %% Allowed values: \the\year while drafting | a confirmed four-digit year, for example 2027.（合法值：起草时使用 \the\year | 经确认的四位年份，例如 2027。）
 \copyrightyear{\the\year}
+
+%% ==============================================================================
+%% University of Chinese Academy of Sciences (ucasthesis) specific metadata.
+%% Forwarded by manus/stys/story-ucas.sty to UCAS lowercase (ZH) and UPPERCASE
+%% (EN) title-page commands. Standard STORY fields above (\title, \author,
+%% \university, \department, \degree [ZH], \advisor, \graduationdate) are
+%% forwarded automatically; fields set here supply UCAS-only cover/abstract
+%% metadata or override the forwarded values.
+%% ==============================================================================
+\storyunivsetup{
+  %% UCAS cover switch (\DEGREE, checked \AtEndPreamble — exact spelling required):
+  %%   Doctor     (博士学位论文, default)
+  %%   Master     (硕士学位论文)
+  %%   Bachelor   (学士学位论文)
+  %%   Postdoctor (博士后研究工作报告)
+  degree-mode  = {Doctor},
+  %% Degree category (ZH: 工学/理学/哲学/..., printed before \degree; EN: Engineering/Natural Science/Philosophy/...).
+  %% Leave degreetype empty if \degree above already contains the full Chinese degree name (e.g. 工学博士).
+  degreetype   = {},
+  degreetype*  = {},
+  %% Major / discipline (ZH: 学科专业 / 专业, EN: Major on English cover).
+  major        = {},
+  major*       = {},
+  %% Confidentiality level (密级; leave empty for public theses, e.g. 秘密 / 机密).
+  confidential = {},
+  %% Optional cover overrides (leave empty to keep the values forwarded from STORY macros above).
+  %% Useful when UCAS requires extra cover details such as `姓名~研究员~研究所` or `Supervisor: Professor ...`,
+  %% or multi-line \\ entries for \advisor / \institute.
+  advisor      = {},
+  advisor*     = {},
+  institute    = {},
+  institute*   = {},
+  degree       = {},
+  %% Chinese and English keywords rendered by \keywords{\storyucaskeywords} and
+  %% \KEYWORDS{\storyucaskeywordsen} in manus/fronts/abstract*.tex.
+  keywords     = {关键词一，关键词二，关键词三},
+  keywords*    = {Keyword one, Keyword two, Keyword three},
+  %% Postdoctor-only cover fields (uncomment when degree-mode = {Postdoctor}):
+  % schoollogo-opts = {},
+  % schoollogo      = {中国科学院大学},
+  % classid         = {},
+  % udc             = {},
+  % orderid         = {},
+  % subject         = {},
+  % organization    = {人事部},
+  % completedate    = {},
+  % submitdate      = {},
+  % studydatefrom   = {},
+  % studydateto     = {},
+}
