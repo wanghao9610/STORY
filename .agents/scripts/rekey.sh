@@ -453,7 +453,7 @@ rewrite_tex_file() {
             out = ""; rest = line
             while (length(rest) > 0) {
                 if (substr(rest, 1, 1) == "%") { out = out rest; break }
-                if (match(rest, /(^|[^\\])(\\\\)*(%|\\(input|include|subfile)[[:space:]]*\{[^}]*\}|\\includegraphics[*]?([[:space:]]*\[([^]{}]|\{[^}]*\})*\])*[[:space:]]*\{[^}]*\})/)) {
+                if (match(rest, /(^|[^\\])(\\\\)*(%|\\(input|include|subfile)[[:space:]]*\{[^}]*\}|\\(includegraphics[*]?|thesislogo)([[:space:]]*\[([^]{}]|\{[^}]*\})*\])*[[:space:]]*\{[^}]*\})/)) {
                     pre = substr(rest, 1, RSTART - 1)
                     tok = substr(rest, RSTART, RLENGTH)
                     after = substr(rest, RSTART + RLENGTH)
@@ -472,7 +472,7 @@ rewrite_tex_file() {
                     trimmed = inner; lead = ""; trail = ""
                     if (match(trimmed, /^[[:space:]]+/)) { lead = substr(trimmed, 1, RLENGTH); trimmed = substr(trimmed, RLENGTH + 1) }
                     if (match(trimmed, /[[:space:]]+$/)) { trail = substr(trimmed, RSTART); trimmed = substr(trimmed, 1, RSTART - 1) }
-                    if (cmd ~ /^\\includegraphics/) {
+                    if (cmd ~ /^\\(includegraphics|thesislogo)/) {
                         if (do_gfx) trimmed = map_gfx_arg(trimmed)
                     } else {
                         if (do_in) trimmed = map_input_arg(trimmed)
@@ -565,7 +565,10 @@ rewrite_md_file() {
 }
 
 if [[ -f "${MAIN_TEX}" ]]; then
-    rewrite_tex_file "${MAIN_TEX}" 1 0
+    rewrite_tex_file "${MAIN_TEX}" 1 1
+fi
+if [[ -f degree/profile.tex ]]; then
+    rewrite_tex_file degree/profile.tex 0 1
 fi
 
 for dir in manus/fronts manus/chaps manus/backs; do

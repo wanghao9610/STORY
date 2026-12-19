@@ -210,10 +210,16 @@ grep -qF -- '- owner: Dr. Ada' "${WORK_DIR}/thesis/mates/MANIFEST.md" || { print
 grep -qF -- '- created: 2025-10-15' "${WORK_DIR}/thesis/mates/MANIFEST.md" || { printf 'FAIL  --register missing created\n' >&2; exit 1; }
 grep -qF -- "- imported: $(date +%Y-%m-%d)" "${WORK_DIR}/thesis/mates/MANIFEST.md" || { printf 'FAIL  --register missing imported\n' >&2; exit 1; }
 
-# In-place registration of an unregistered file already inside mates/manual/.
+# In-place registration of an unregistered file already inside mates/manual/,
+# omitting --note to verify DEFAULT_COVERS='manual thesis evidence'.
 printf 'in-place\n' > "${WORK_DIR}/thesis/mates/manual/survey.csv"
-bash "${WORK_DIR}/thesis/execs/scpts/import.sh" --register --path "${WORK_DIR}/thesis/mates/manual/survey.csv" --note "survey" > "${WORK_DIR}/reg2.log"
+bash "${WORK_DIR}/thesis/execs/scpts/import.sh" --register --path "${WORK_DIR}/thesis/mates/manual/survey.csv" > "${WORK_DIR}/reg2.log"
 grep -qF 'added     manual/survey.csv' "${WORK_DIR}/reg2.log" || { printf 'FAIL  --register in-place failed\n' >&2; exit 1; }
+covers_manual="$(LC_ALL=C awk '$0 == "## manual/survey.csv" { f=1; next } /^## / { f=0 } f && /^- covers: / { print; exit }' "${WORK_DIR}/thesis/mates/MANIFEST.md")"
+[[ "${covers_manual}" == '- covers: manual thesis evidence' ]] || {
+    printf 'FAIL  --register default covers mismatch (got: %s)\n' "${covers_manual}" >&2
+    exit 1
+}
 
 # Refuses overwriting an already-registered manual artifact.
 rc=0
@@ -230,7 +236,7 @@ MD
 printf '%% src: mates/starexp/wkdrs/results/m.csv#row1\nMetric reaches 2.\n' > "${WORK_DIR}/thesis/manus/chaps/01_intro.tex"
 bash "${WORK_DIR}/thesis/execs/scpts/import.sh" --impact mates/starexp/wkdrs/results/m.csv > "${WORK_DIR}/impact.log"
 grep -qF 'C001 (verified)' "${WORK_DIR}/impact.log" || { printf 'FAIL  --impact missed claim C001\n' >&2; cat "${WORK_DIR}/impact.log" >&2; exit 1; }
-grep -qF 'manus/chaps/01_intro.tex:1:' "${WORK_DIR}/impact.log" || { printf 'FAIL  --impact missed % src: line\n' >&2; cat "${WORK_DIR}/impact.log" >&2; exit 1; }
+grep -qF 'manus/chaps/01_intro.tex:1:' "${WORK_DIR}/impact.log" || { printf 'FAIL  --impact missed %% src: line\n' >&2; cat "${WORK_DIR}/impact.log" >&2; exit 1; }
 
 # 11. Missing SHA-256 tool fails non-zero (never records n/a).
 NO_HASH_BIN="${WORK_DIR}/no-hash-bin"
