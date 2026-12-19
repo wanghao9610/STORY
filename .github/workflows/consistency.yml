@@ -106,8 +106,8 @@ jobs:
               echo "example (${label}) missing build log ${log}" >&2
               exit 1
             }
-            if LC_ALL=C grep -a -E '^!|Missing character:|(LaTeX|Package natbib|Package biblatex) Warning: (Citation|Reference) .* undefined|There were undefined|undefined citations|undefined references' "${log}"; then
-              echo "example (${label}) has TeX errors, missing glyphs, or undefined citations/references in ${log}" >&2
+            if LC_ALL=C grep -a -E '^!|Missing character:|(LaTeX|Package natbib|Package biblatex) Warning: (Citation|Reference) .* undefined|LaTeX Warning: Label .* multiply defined|multiply-defined labels|There were undefined|undefined citations|undefined references' "${log}"; then
+              echo "example (${label}) has TeX errors, missing glyphs, or undefined/multiply-defined citations/references in ${log}" >&2
               exit 1
             fi
             test -s "${blg}" || {

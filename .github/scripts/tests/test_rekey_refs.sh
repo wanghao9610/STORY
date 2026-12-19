@@ -54,10 +54,11 @@ mkdir -p "${RK}/.agents/scripts" "${RK}/execs/scpts" "${RK}/degree" \
 cp "${ROOT_DIR}/execs/scpts/inputs.sh" "${RK}/execs/scpts/"
 cp "${ROOT_DIR}/.agents/scripts/rekey.sh" "${RK}/.agents/scripts/"
 
-printf '%% degree_level: doctoral\n%% dissertation_language: en\n' > "${RK}/degree/profile.tex"
+printf '%% degree_level: doctoral\n%% dissertation_language: en\n\\thesislogo{figs/srcs/0_emblem.pdf}\n' > "${RK}/degree/profile.tex"
 cat > "${RK}/manus/main.tex" <<'TEX'
 \documentclass{stys/story}
 \graphicspath{{figs/srcs/}}
+\thesislogo[1.4cm]{0_logo}
 \begin{document}
 \input{fronts/abstract}
 \input{chaps/01_intro}
@@ -73,6 +74,8 @@ printf '\\chapter{Eval}\n\\input{figs/03_curve}\n\\input{tabs/03_scores}\n' > "$
 printf '\\chapter{Proofs}\n\\input{tabs/a_lemmas}\n' > "${RK}/manus/backs/a_proofs.tex"
 printf '\\includegraphics{figs/srcs/0_hero.pdf}\n' > "${RK}/manus/figs/0_hero.tex"
 printf 'hero pdf' > "${RK}/manus/figs/srcs/0_hero.pdf"
+printf 'logo pdf' > "${RK}/manus/figs/srcs/0_logo.pdf"
+printf 'emblem pdf' > "${RK}/manus/figs/srcs/0_emblem.pdf"
 printf '\\includegraphics{02_arch}\n\\includegraphics{figs/srcs/02_arch/layer.pdf}\n' > "${RK}/manus/figs/02_arch.tex"
 printf 'arch pdf' > "${RK}/manus/figs/srcs/02_arch.pdf"
 printf 'arch map' > "${RK}/manus/figs/srcs/02_arch.map.md"
@@ -173,12 +176,18 @@ git_q -C "${RK}" commit -m 'after swap'
 }
 expect_file "${RK}/manus/figs/00_hero.tex"
 expect_file "${RK}/manus/figs/srcs/00_hero.pdf"
+expect_file "${RK}/manus/figs/srcs/00_logo.pdf"
+refute_file "${RK}/manus/figs/srcs/0_logo.pdf"
+expect_file "${RK}/manus/figs/srcs/00_emblem.pdf"
+refute_file "${RK}/manus/figs/srcs/0_emblem.pdf"
 expect_file "${RK}/manus/chaps/03_eval.tex"
 expect_file "${RK}/manus/chaps/04_method.tex"
 expect_file "${RK}/manus/figs/srcs/04_arch/layer.pdf"
 expect_grep '\input{figs/00_hero}' "${RK}/manus/fronts/abstract.tex"
 expect_grep '\includegraphics{00_hero}' "${RK}/manus/fronts/abstract.tex"
 expect_grep '\includegraphics{figs/srcs/00_hero.pdf}' "${RK}/manus/figs/00_hero.tex"
+expect_grep '\thesislogo[1.4cm]{00_logo}' "${RK}/manus/main.tex" 'rekey did not rewrite \thesislogo target in manus/main.tex'
+expect_grep '\thesislogo{figs/srcs/00_emblem.pdf}' "${RK}/degree/profile.tex" 'rekey did not rewrite \thesislogo target in degree/profile.tex'
 expect_grep '\input{chaps/04_method}' "${RK}/manus/main.tex"
 expect_grep '\input{chaps/03_eval}' "${RK}/manus/main.tex"
 
