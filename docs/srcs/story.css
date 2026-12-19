@@ -404,6 +404,8 @@ h2 {
 }
 .card {
   grid-column: span 2;
+  display: flex;
+  flex-direction: column;
   padding: 1.6rem;
   border: 1px solid var(--line);
   border-radius: 18px;
