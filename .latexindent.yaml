@@ -37,6 +37,7 @@ verbatimEnvironments:
   tabular: 1
   tabular*: 1
   tabularx: 1
+  longtable: 1
   align: 1
   align*: 1
   gather: 1

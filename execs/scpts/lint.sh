@@ -340,7 +340,9 @@ check_prose_patterns() {
 
             clean = line
             # Strip citation, cross-reference, label, url, and href URL argument.
-            gsub(/\\([a-zA-Z]*[Cc]ite[a-zA-Z]*|nocite|ref|eqref|autoref|cref|Cref|crefrange|chapref|figref|tabref|eqnref|appref|label|url)\*?([[:space:]]*\[[^]]*\])*\{[^}]*\}/, " ", clean)
+            gsub(/\\algref\*?\{[^}]*\}(\{[^}]*\})?/, " ", clean)
+            gsub(/\\(crefrange|Crefrange)\*?([[:space:]]*\[[^]]*\])*\{[^}]*\}[[:space:]]*\{[^}]*\}/, " ", clean)
+            gsub(/\\([a-zA-Z]*[Cc]ite[a-zA-Z]*|nocite|ref|eqref|autoref|cref|Cref|cpageref|Cpageref|chapref|Chapref|figref|tabref|eqnref|appref|Appref|label|url)\*?([[:space:]]*\[[^]]*\])*\{[^}]*\}/, " ", clean)
             gsub(/\\href([[:space:]]*\[[^]]*\])*\{[^}]*\}/, " ", clean)
             gsub(/\$\$[^$]*\$\$/, " ", clean)
             gsub(/\$[^$]*\$/, " ", clean)
@@ -952,6 +954,18 @@ esac
 DEGREE_FIELD=''
 if [[ "${PROFILE_READ}" == true ]]; then
     DEGREE_FIELD="$(LC_ALL="${PROFILE_LC}" awk "${TEX_AWK}"'
+        function normalize_degree(s,    pre, mid, suf) {
+            gsub(/\\\\/, " ", s)
+            gsub(/\\[,:; ]|~/, " ", s)
+            while (match(s, /[A-Za-z]\.[[:space:]]+[A-Za-z]+\./)) {
+                pre = substr(s, 1, RSTART + 1)
+                mid = substr(s, RSTART + 2, RLENGTH - 2)
+                sub(/^[[:space:]]+/, "", mid)
+                suf = substr(s, RSTART + RLENGTH)
+                s = pre mid suf
+            }
+            return s
+        }
         {
             line = strip_comment($0)
             if (!capturing) {
@@ -974,7 +988,7 @@ if [[ "${PROFILE_READ}" == true ]]; then
                 else if (ch == "}") {
                     depth--
                     if (depth == 0) {
-                        print out
+                        print normalize_degree(out)
                         capturing = 0
                         out = ""
                         break
@@ -985,12 +999,12 @@ if [[ "${PROFILE_READ}" == true ]]; then
                 }
             }
         }
-        END { if (capturing && out != "") print out }
+        END { if (capturing && out != "") print normalize_degree(out) }
     ' degree/profile.tex 2>/dev/null || true)"
 fi
-BACHELOR_RE='(^|[^[:alpha:].])(Bachelor|Baccalaureate|B\.?[[:space:]]*S\.?c\.?|B\.[[:space:]]*S(\.|[^[:alpha:]]|$)|B\.?[[:space:]]*Eng\.?|B\.?[[:space:]]*Tech\.?|B\.[[:space:]]*E\.|B\.[[:space:]]*A\.|B\.?[[:space:]]*Phil\.?|B\.[[:space:]]*B\.[[:space:]]*A\.|B\.[[:space:]]*F\.[[:space:]]*A\.|LL\.[[:space:]]*B\.)([^[:alpha:]]|$)|学士|本科'
-MASTER_RE='(^|[^[:alpha:].])(Master|M\.?[[:space:]]*S\.?c\.?|M\.[[:space:]]*S(\.|[^[:alpha:]]|$)|M\.?[[:space:]]*Eng\.?|M\.[[:space:]]*A\.|M\.?[[:space:]]*Phil\.?|M\.[[:space:]]*B\.[[:space:]]*A\.)([^[:alpha:]]|$)|硕士'
-DOCTORAL_RE='(^|[^[:alpha:].])(Doctor(al)?|Ph\.?[[:space:]]*D\.?|D\.?[[:space:]]*Phil\.?|Ed\.?[[:space:]]*D\.?|D\.[[:space:]]*B\.[[:space:]]*A\.)([^[:alpha:]]|$)|博士'
+BACHELOR_RE='(^|[^[:alpha:].])(Bachelor|Baccalaureate|B\.?[[:space:]]*S\.?c\.?|B\.[[:space:]]*S\.?|B\.?[[:space:]]*Eng\.?|B\.?[[:space:]]*Tech\.?|B\.E\.|B\.A\.|B\.?[[:space:]]*Phil\.?|B\.B\.A\.|BBA|B\.F\.A\.|LL\.B\.)([^[:alpha:]]|$)|学士|本科'
+MASTER_RE='(^|[^[:alpha:].])(Master|M\.?[[:space:]]*S\.?c\.?|M\.[[:space:]]*S\.?|M\.?[[:space:]]*Eng\.?|M\.?[[:space:]]*Tech\.?|M\.E\.|M\.A\.|M\.?[[:space:]]*Phil\.?|M\.B\.A\.|MBA|M\.F\.A\.|M\.Ed\.|LL\.M\.)([^[:alpha:]]|$)|硕士'
+DOCTORAL_RE='(^|[^[:alpha:].])(Doctor(al)?|Ph\.?[[:space:]]*D\.?|D\.?[[:space:]]*Phil\.?|Ed\.?[[:space:]]*D\.?|D\.B\.A\.|DBA|D\.?[[:space:]]*S\.?c\.?|Sc\.?[[:space:]]*D\.?|D\.?[[:space:]]*Eng\.?|J\.D\.)([^[:alpha:]]|$)|博士'
 if [[ -n "${DEGREE_FIELD}" ]]; then
     case "${DEGREE_LEVEL}" in
         bachelor)
