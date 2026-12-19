@@ -1,55 +1,88 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
-%% Build: bash execs/run.sh
-%% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY 中国科学技术大学（USTC）学位论文入口（基于 ustcthesis v5.1.1）。
+%% 构建：bash execs/run.sh
+%% 检查：bash execs/scpts/lint.sh
+%%
+%% 常用文档类选项（详见 TEMPLATE.md）：
+%%   degree      = doctor | master | bachelor            % 学位层次（默认 doctor）
+%%   degree-type = academic | professional | engineering % 学位类别（默认 academic）
+%%   language    = chinese | english                     % 论文主语言（默认 chinese）
+%%   review      = true | false                          % 盲审模式（默认 false）
+%%   output      = print | electronic                    % 排版输出（print 双面 / electronic 单面）
+%%   fontset     = auto | fandol | mac | windows | ubuntu | none
+%%
+%% 切换示例：
+%% \documentclass[degree=master]{ustcthesis}
+%% \documentclass[degree=bachelor]{ustcthesis}
+%% \documentclass[degree=doctor,language=english]{ustcthesis}
+%% \documentclass[degree=doctor,review=true]{ustcthesis}
+%% \documentclass[degree=doctor,fontset=fandol]{ustcthesis}
+\documentclass[degree=doctor]{ustcthesis}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% STORY 写作宏与 ustcthesis 适配层（请保持在 \storyloadprofile 之前）。
+\usepackage{stys/story-ustc}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% 学位与标题页元数据以 degree/profile.tex 为唯一事实源。
+%% 确认学位层次与主语言后，请同步更新 degree/profile.tex 中的 degree_level 与 dissertation_language。
+\storyloadprofile{../degree/profile}
 
-%% Thesis-wide notation belongs here and in notes/notation.md.
-% \newcommand{\method}{MethodName\xspace}
+%% 参考文献默认使用 BibTeX + natbib（顺序编码制：ustcthesis-numeric）。
+\usepackage[sort]{natbib}
+\bibliographystyle{ustcthesis-numeric}
+%% 如需改用著者-出版年制（BibTeX），请将上方两行替换为：
+% \usepackage{natbib}
+% \bibliographystyle{ustcthesis-authoryear}
+%% 如需改用 biblatex + biber，请注释上方 natbib 与 \bibliographystyle 行，并取消下方任一风格注释：
+% \usepackage[style=ustcthesis-numeric]{biblatex}
+% \usepackage[style=ustcthesis-numeric,inline=true]{biblatex}
+% \usepackage[style=ustcthesis-authoryear]{biblatex}
+\addbibresource{bibs/reference.bib}
+
+%% 全文统一使用的符号命令写在这里，并同步登记到 notes/notation.md。
+% \newcommand{\method}{方法名称\xspace}
+
+%% hyperref 须置于导言区末尾（ustcthesis 会自动配置书签与 PDF 元数据）。
+\usepackage{hyperref}
 
 \begin{document}
 
-\hypersetup{pageanchor=false}
+%% 研究生生成封面、中文题名页和英文题名页；本科生生成扉页（如需本科外封，可另取消 \makecover 注释）。
+% \makecover
 \maketitle
-\hypersetup{pageanchor=true}
+
+%% 原创性和使用授权声明（可传入扫描件：\declarationoforiginality[file=...]）。
+\declarationoforiginality
+
+%% 使用人工智能工具声明（按学校最新要求取消注释；purpose 可选 none | 文献检索 | 语言润色 | 数据处理）。
+% \declarationofaiusage[purpose=none]
+
+%% 博士学位论文可按需取消注释并创建创新性说明（使用 ustcthesis 的 innovations 环境）。
+% \input{fronts/innovations-zh}
+
 \frontmatter
+%% 若以英文撰写（language=english），可将 fronts/abstract 置于 fronts/abstract-zh 之前。
+\input{fronts/abstract-zh}
 \input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
-%% Uncomment when the thesis contains figures or tables.
+%% 论文包含图或表后再取消相应注释。
 % \listoffigures
 % \listoftables
+% \listoffiguresandtables
 
 \mainmatter
-%% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
-%% input each one here in outline order.
+%% 按 notes/outline.md 的顺序加载已确认的章节。
 % \input{chaps/01_introduction}
 
+%% manus/bibs/reference.bib 至少包含一条记录且正文已有引用后再取消注释。
+% \printbibliography
+
 \appendix
-%% Uncomment once an appendix holds real supporting material; an empty appendix
-%% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
+%% 附录写入实质补充材料后再取消注释；空附录无法通过归档门控 7（Deposit Gate 7）。
+% \input{backs/a_supporting-material-zh}
 
 \backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
-% \bibliography{bibs/reference}
+%% 致谢内容撰写完成后取消注释（盲审模式 review=true 下会自动隐藏正文）。
+% \input{fronts/acknowledgements-zh}
 
 \end{document}

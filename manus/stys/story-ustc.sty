@@ -1,0 +1,315 @@
+%% manus/stys/story-ustc.sty — STORY glue layer for USTC's ustcthesis v5.1.1.
+%%
+%% Keeps vendored manus/stys/ustcthesis/ verbatim (LPPL-1.3c+) while bridging
+%% STORY's authoring macros (manus/stys/story.sty) and canonical degree profile
+%% (degree/profile.tex) into \ustcsetup{...}.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{stys/story-ustc}[2026/12/19 v0.1 STORY glue layer for ustcthesis]
+
+%% (a) Suppress story.sty's \RequirePackage{amssymb}: ustcthesis defaults to
+%% unicode-math (math-font=auto -> xits) and throws a class error on amssymb
+%% (ustcthesis.cls:3978) or fails on \cs_new:Npn \square if amssymb precedes
+%% unicode-math. Temporarily mark amssymb as loaded while requiring stys/story,
+%% then restore its load state so math-font=cm|none can still load amssymb.
+\@ifundefined{ver@amssymb.sty}{%
+  \@namedef{ver@amssymb.sty}{9999/12/31}%
+  \def\story@ustc@restore@amssymb{%
+    \expandafter\let\csname ver@amssymb.sty\endcsname\@undefined
+  }%
+}{%
+  \let\story@ustc@restore@amssymb\relax
+}
+
+%% (b) Fix scheme=plain breaking story.sty Chinese detection: ustcthesis loads
+%% ctexbook with scheme=plain, so pre-seed \ifstory@chinese from ustcthesis's
+%% main language flag BEFORE loading stys/story.
+\@ifundefined{ifstory@chinese}{\newif\ifstory@chinese}{}
+\ExplSyntaxOn
+\bool_if_exist:NTF \l__ustc_main_language_chinese_bool
+  {
+    \bool_if:NTF \l__ustc_main_language_chinese_bool
+      { \use:c { story@chinesetrue } }
+      { \use:c { story@chinesefalse } }
+  }
+  { \use:c { story@chinesetrue } }
+\ExplSyntaxOff
+
+\RequirePackage{stys/story}
+\story@ustc@restore@amssymb
+
+%% (c) Keep STORY's figs/srcs/ first and append stys/ustcthesis/ so ustcthesis's
+%% figures/ustc-*.pdf emblems always resolve cleanly.
+\graphicspath{{figs/srcs/}{stys/ustcthesis/}}
+
+%% Keep STORY's language-sensitive helpers in sync if language= is switched
+%% via \ustcsetup{...} / \storyunivsetup{...} later in the preamble.
+\newcommand{\story@ustc@sync@lang}{%
+  \ifstory@chinese
+    \story@sty@chinesetrue
+    \renewcommand{\parahead}[1]{\par\addvspace{0.55\baselineskip}\noindent\textbf{##1}\quad\ignorespaces}%
+    \renewcommand{\story@fallback@chapref}[1]{第~\ref{##1}~章}%
+    \renewcommand{\story@fallback@figref}[1]{图~\ref{##1}}%
+    \renewcommand{\story@fallback@tabref}[1]{表~\ref{##1}}%
+    \renewcommand{\story@fallback@eqnref}[1]{式~(\ref{##1})}%
+    \renewcommand{\story@fallback@appref}[1]{附录~\ref{##1}}%
+    \renewcommand{\story@algline@ref}[1]{算法~\ref{\story@alg@target}.\ref{##1}}%
+    \renewcommand{\story@algonly@ref}{算法~\ref{\story@alg@target}}%
+  \else
+    \story@sty@chinesefalse
+    \renewcommand{\parahead}[1]{\par\addvspace{0.55\baselineskip}\noindent\textbf{##1.}\hspace{0.45em}\ignorespaces}%
+    \renewcommand{\story@fallback@chapref}[1]{Chapter~\ref{##1}}%
+    \renewcommand{\story@fallback@figref}[1]{Figure~\ref{##1}}%
+    \renewcommand{\story@fallback@tabref}[1]{Table~\ref{##1}}%
+    \renewcommand{\story@fallback@eqnref}[1]{Equation~(\ref{##1})}%
+    \renewcommand{\story@fallback@appref}[1]{Appendix~\ref{##1}}%
+    \renewcommand{\story@algline@ref}[1]{Algorithm~\ref{\story@alg@target}.\ref{##1}}%
+    \renewcommand{\story@algonly@ref}{Algorithm~\ref{\story@alg@target}}%
+  \fi
+  \story@setup@refs
+}
+
+\ExplSyntaxOn
+
+\cs_if_exist:NF \tl_put_right:Ne
+  { \cs_generate_variant:Nn \tl_put_right:Nn { Ne } }
+\cs_if_exist:NF \tl_if_head_eq_meaning:VNTF
+  { \prg_generate_conditional_variant:Nnn \tl_if_head_eq_meaning:nN { V } { TF } }
+\cs_if_exist:NF \regex_extract_once:nVNTF
+  { \prg_generate_conditional_variant:Nnn \regex_extract_once:nnN { nV } { TF } }
+
+\tl_if_exist:NT \l__ustc_main_language_hook_tl
+  {
+    \tl_put_right:Nn \l__ustc_main_language_hook_tl
+      {
+        \bool_if:NTF \l__ustc_main_language_chinese_bool
+          { \use:c { story@chinesetrue } }
+          { \use:c { story@chinesefalse } }
+        \use:c { story@ustc@sync@lang }
+      }
+  }
+
+\tl_new:N \l__story_ustc_title_en_tl
+\tl_new:N \l__story_ustc_title_zh_tl
+\tl_new:N \l__story_ustc_author_en_tl
+\tl_new:N \l__story_ustc_author_zh_tl
+\tl_new:N \l__story_ustc_advisor_en_tl
+\tl_new:N \l__story_ustc_advisor_zh_tl
+\tl_new:N \l__story_ustc_department_en_tl
+\tl_new:N \l__story_ustc_department_zh_tl
+\tl_new:N \l__story_ustc_date_en_tl
+\tl_new:N \l__story_ustc_date_zh_tl
+\tl_new:N \l__story_ustc_date_iso_tl
+\tl_new:N \l__story_ustc_kv_tl
+\tl_new:N \l__story_ustc_univsetup_tl
+\tl_new:N \l__story_ustc_tmp_tl
+\seq_new:N \l__story_ustc_date_match_seq
+\bool_new:N \l__story_ustc_in_profile_bool
+
+%% Outside \storyloadprofile, \storyunivsetup forwards directly to \ustcsetup.
+%% Inside \storyloadprofile, it queues keys to apply after mapped STORY fields.
+\NewDocumentCommand \storyunivsetup { +m }
+  {
+    \bool_if:NTF \l__story_ustc_in_profile_bool
+      {
+        \tl_if_empty:NF \l__story_ustc_univsetup_tl
+          { \tl_put_right:Nn \l__story_ustc_univsetup_tl { , } }
+        \tl_put_right:Nn \l__story_ustc_univsetup_tl {#1}
+      }
+      { \ustcsetup {#1} }
+  }
+
+\cs_new_protected:Npn \__story_ustc_save_cs:N #1
+  {
+    \cs_if_exist:NTF #1
+      { \cs_set_eq:cN { __story_ustc_saved_ \cs_to_str:N #1 : } #1 }
+      { \cs_undefine:c { __story_ustc_saved_ \cs_to_str:N #1 : } }
+  }
+
+\cs_new_protected:Npn \__story_ustc_restore_cs:N #1
+  {
+    \cs_if_exist:cTF { __story_ustc_saved_ \cs_to_str:N #1 : }
+      { \cs_set_eq:Nc #1 { __story_ustc_saved_ \cs_to_str:N #1 : } }
+      { \cs_undefine:N #1 }
+  }
+
+\cs_new_protected:Npn \__story_ustc_extract_loc:NNnnn #1#2#3#4#5
+  {
+    \tl_set:Nn #1 {#4}
+    \tl_set:Nn #2 {#5}
+  }
+
+%% Split \storylocalized{<en>}{<zh>} into EN (#1) and ZH (#2) token lists
+%% without expanding fragile tokens (\\, \&, \LaTeX, ~, etc.).
+%% Plain-text fields populate both #1 and #2 unless overridden in \storyunivsetup.
+\cs_new_protected:Npn \__story_ustc_split_loc:NNn #1#2#3
+  {
+    \tl_set:Nn \l__story_ustc_tmp_tl {#3}
+    \tl_trim_spaces:N \l__story_ustc_tmp_tl
+    \bool_set_false:N \l_tmpa_bool
+    \tl_if_empty:NF \l__story_ustc_tmp_tl
+      {
+        \tl_if_head_eq_meaning:VNTF \l__story_ustc_tmp_tl \storylocalized
+          {
+            \int_compare:nNnT { \tl_count:N \l__story_ustc_tmp_tl } = { 3 }
+              { \bool_set_true:N \l_tmpa_bool }
+          }
+          { }
+      }
+    \bool_if:NTF \l_tmpa_bool
+      {
+        \exp_after:wN \__story_ustc_extract_loc:NNnnn
+          \exp_after:wN #1 \exp_after:wN #2 \l__story_ustc_tmp_tl
+      }
+      {
+        \tl_set_eq:NN #1 \l__story_ustc_tmp_tl
+        \tl_set_eq:NN #2 \l__story_ustc_tmp_tl
+      }
+  }
+
+%% Forward \graduationdate to ustcthesis only when it parses as ISO YYYY-MM-DD
+%% or Chinese YYYY年M月D日; otherwise leave ustcthesis's default date intact
+%% (or override with `date = {YYYY-MM-DD}` inside \storyunivsetup).
+\cs_new_protected:Npn \__story_ustc_resolve_date:
+  {
+    \tl_clear:N \l__story_ustc_date_iso_tl
+    \regex_if_match:nVTF { ^ \d { 4 } - \d { 1 , 2 } - \d { 1 , 2 } $ }
+      \l__story_ustc_date_zh_tl
+      { \tl_set_eq:NN \l__story_ustc_date_iso_tl \l__story_ustc_date_zh_tl }
+      {
+        \regex_if_match:nVTF { ^ \d { 4 } - \d { 1 , 2 } - \d { 1 , 2 } $ }
+          \l__story_ustc_date_en_tl
+          { \tl_set_eq:NN \l__story_ustc_date_iso_tl \l__story_ustc_date_en_tl }
+          {
+            \regex_extract_once:nVNTF
+              { ^ ( \d { 4 } ) \s * 年 \s * ( \d { 1 , 2 } ) \s * 月 \s * ( \d { 1 , 2 } ) \s * 日 $ }
+              \l__story_ustc_date_zh_tl
+              \l__story_ustc_date_match_seq
+              {
+                \tl_set:Ne \l__story_ustc_date_iso_tl
+                  {
+                    \seq_item:Nn \l__story_ustc_date_match_seq { 2 } -
+                    \seq_item:Nn \l__story_ustc_date_match_seq { 3 } -
+                    \seq_item:Nn \l__story_ustc_date_match_seq { 4 }
+                  }
+              }
+              { }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_ustc_add_kv:nN #1#2
+  {
+    \tl_if_empty:NF #2
+      {
+        \tl_put_right:Ne \l__story_ustc_kv_tl
+          { #1 = { \exp_not:V #2 } , }
+      }
+  }
+
+%% Load degree/profile.tex, capture STORY's 1-arg metadata fields without
+%% expanding fragile commands, restore native commands, and forward both
+%% mapped fields and \storyunivsetup{...} to \ustcsetup{...}.
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    \tl_clear:N \l__story_ustc_title_en_tl
+    \tl_clear:N \l__story_ustc_title_zh_tl
+    \tl_clear:N \l__story_ustc_author_en_tl
+    \tl_clear:N \l__story_ustc_author_zh_tl
+    \tl_clear:N \l__story_ustc_advisor_en_tl
+    \tl_clear:N \l__story_ustc_advisor_zh_tl
+    \tl_clear:N \l__story_ustc_department_en_tl
+    \tl_clear:N \l__story_ustc_department_zh_tl
+    \tl_clear:N \l__story_ustc_date_en_tl
+    \tl_clear:N \l__story_ustc_date_zh_tl
+    \tl_clear:N \l__story_ustc_date_iso_tl
+    \tl_clear:N \l__story_ustc_kv_tl
+    \tl_clear:N \l__story_ustc_univsetup_tl
+
+    \__story_ustc_save_cs:N \title
+    \__story_ustc_save_cs:N \author
+    \__story_ustc_save_cs:N \university
+    \__story_ustc_save_cs:N \department
+    \__story_ustc_save_cs:N \submissionstatement
+    \__story_ustc_save_cs:N \degree
+    \__story_ustc_save_cs:N \advisor
+    \__story_ustc_save_cs:N \committee
+    \__story_ustc_save_cs:N \graduationdate
+    \__story_ustc_save_cs:N \copyrightyear
+
+    \cs_set_protected:Npn \title ##1
+      {
+        \tl_gset:cn { story@title } {##1}
+        \__story_ustc_split_loc:NNn
+          \l__story_ustc_title_en_tl \l__story_ustc_title_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \author ##1
+      {
+        \tl_gset:cn { story@author } {##1}
+        \__story_ustc_split_loc:NNn
+          \l__story_ustc_author_en_tl \l__story_ustc_author_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \university ##1
+      { \tl_gset:cn { story@university } {##1} }
+    \cs_set_protected:Npn \department ##1
+      {
+        \tl_gset:cn { story@department } {##1}
+        \__story_ustc_split_loc:NNn
+          \l__story_ustc_department_en_tl \l__story_ustc_department_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \submissionstatement ##1
+      { \tl_gset:cn { story@submissionstatement } {##1} }
+    \cs_set_protected:Npn \degree ##1
+      { \tl_gset:cn { story@degree } {##1} }
+    \cs_set_protected:Npn \advisor ##1
+      {
+        \tl_gset:cn { story@advisor } {##1}
+        \__story_ustc_split_loc:NNn
+          \l__story_ustc_advisor_en_tl \l__story_ustc_advisor_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \committee ##1
+      { \tl_gset:cn { story@committee } {##1} }
+    \cs_set_protected:Npn \graduationdate ##1
+      {
+        \tl_gset:cn { story@graduationdate } {##1}
+        \__story_ustc_split_loc:NNn
+          \l__story_ustc_date_en_tl \l__story_ustc_date_zh_tl {##1}
+      }
+    \cs_set_protected:Npn \copyrightyear ##1
+      { \tl_gset:cn { story@copyrightyear } {##1} }
+
+    \bool_set_true:N \l__story_ustc_in_profile_bool
+    \input {#1}
+    \bool_set_false:N \l__story_ustc_in_profile_bool
+
+    \__story_ustc_restore_cs:N \title
+    \__story_ustc_restore_cs:N \author
+    \__story_ustc_restore_cs:N \university
+    \__story_ustc_restore_cs:N \department
+    \__story_ustc_restore_cs:N \submissionstatement
+    \__story_ustc_restore_cs:N \degree
+    \__story_ustc_restore_cs:N \advisor
+    \__story_ustc_restore_cs:N \committee
+    \__story_ustc_restore_cs:N \graduationdate
+    \__story_ustc_restore_cs:N \copyrightyear
+
+    \__story_ustc_resolve_date:
+
+    \__story_ustc_add_kv:nN { title }       \l__story_ustc_title_zh_tl
+    \__story_ustc_add_kv:nN { title* }      \l__story_ustc_title_en_tl
+    \__story_ustc_add_kv:nN { author }      \l__story_ustc_author_zh_tl
+    \__story_ustc_add_kv:nN { author* }     \l__story_ustc_author_en_tl
+    \__story_ustc_add_kv:nN { supervisor }  \l__story_ustc_advisor_zh_tl
+    \__story_ustc_add_kv:nN { supervisor* } \l__story_ustc_advisor_en_tl
+    \__story_ustc_add_kv:nN { department }  \l__story_ustc_department_zh_tl
+    \__story_ustc_add_kv:nN { department* } \l__story_ustc_department_en_tl
+    \__story_ustc_add_kv:nN { date }        \l__story_ustc_date_iso_tl
+
+    \tl_if_empty:NF \l__story_ustc_kv_tl
+      { \expanded { \noexpand \ustcsetup { \exp_not:V \l__story_ustc_kv_tl } } }
+    \tl_if_empty:NF \l__story_ustc_univsetup_tl
+      { \expanded { \noexpand \ustcsetup { \exp_not:V \l__story_ustc_univsetup_tl } } }
+  }
+
+\ExplSyntaxOff
+
+\endinput

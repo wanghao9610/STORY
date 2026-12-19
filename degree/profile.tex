@@ -29,7 +29,7 @@
 % thesis_type:
 
 %% Allowed values: empty | stable https:// URL | repository-relative path to the supplied file.（合法值：留空 | 稳定的 https:// URL | 指向已提供文件的仓库相对路径。）
-% official_template:
+% official_template: https://github.com/ustctug/ustcthesis
 
 %% Allowed values: empty | stable https:// URL | repository-relative path.（合法值：留空 | 稳定的 https:// URL | 仓库相对路径。）
 %% Record the primary official source here and additional sources in degree/requirements.md.（此处记录首要正式来源；其他来源写入 degree/requirements.md。）
@@ -55,7 +55,7 @@
 \author{\storylocalized{Author Name}{作者姓名}}
 
 %% Value: \storylocalized{<official English institution>}{<official Chinese institution>}.（值格式：\storylocalized{<学校正式英文名>}{<学校正式中文名>}。）
-\university{\storylocalized{University Name}{学校名称}}
+\university{\storylocalized{University of Science and Technology of China}{中国科学技术大学}}
 
 %% Value: \storylocalized{<official English unit>}{<official Chinese unit>}.（值格式：\storylocalized{<培养单位正式英文名>}{<培养单位正式中文名>}。）
 %% The unit may be a department, school, faculty, or program, as the template requires.（按模板要求填写院、系、学部或培养项目等单位。）
@@ -63,7 +63,7 @@
 
 %% Value: \storylocalized{<official English statement>}{<official Chinese statement>}, printed above the degree name.（值格式：\storylocalized{<正式英文提交说明>}{<正式中文提交说明>}，印在学位名称上方。）
 %% Use the official template's exact statement, or \submissionstatement{} when the template prints none.（使用正式模板中的原文；模板不印此说明时写 \submissionstatement{}。）
-\submissionstatement{\storylocalized{Submission Statement}{提交说明}}
+\submissionstatement{}
 
 %% Value: \storylocalized{<official English degree>}{<official Chinese degree>}.（值格式：\storylocalized{<学位正式英文名>}{<学位正式中文名>}。）
 %% Examples include Bachelor of Science, Bachelor of Engineering, Master of Science, and Doctor of Philosophy; use the exact awarded degree name.（示例包括 Bachelor of Science、Bachelor of Engineering、Master of Science、Doctor of Philosophy，或中文的工学学士、理学硕士、哲学博士；必须使用实际授予学位的正式名称。）
@@ -87,3 +87,31 @@
 
 %% Allowed values: \the\year while drafting | a confirmed four-digit year, for example 2027.（合法值：起草时使用 \the\year | 经确认的四位年份，例如 2027。）
 \copyrightyear{\the\year}
+
+%% ==============================================================================
+%% USTC-SPECIFIC METADATA (ustcthesis v5.1.1)
+%% 中国科学技术大学模板专属元数据（通过 \storyunivsetup 转发至 \ustcsetup）
+%% ==============================================================================
+%% \title, \author, \advisor, and \department above are automatically mapped to
+%% ustcthesis's title/title*, author/author*, supervisor/supervisor*, and
+%% department/department* keys (separate multiple supervisors with commas).
+%% For the official submission date, set \graduationdate{YYYY-MM-DD} above or
+%% uncomment `date = {YYYY-MM-DD}` below (defaults to today's date otherwise).
+\storyunivsetup{
+  student-id          = {},            % 学号，例如 PB11001000 / BA20001000
+  discipline          = {},            % 学科专业（中文）
+  discipline*         = {},            % Discipline & Major (English)
+  research-direction  = {},            % 研究方向（中文；研究生填写）
+  research-direction* = {},            % Research Direction (English; graduate)
+  clc                 = {},            % 中图分类号（研究生填写）
+  udc                 = {},            % UDC 分类号（研究生填写）
+  secret-level        = open,          % 密级：open | control | confidential | classified | most-confidential
+  % secret-year       = {2},           % 保密/控阅年限（非 open 时取消注释）
+  % date              = {2027-05-20},  % 提交日期（ISO 格式 YYYY-MM-DD；默认今日）
+  % practice-supervisor  = {},         % 实践导师（专业/工程学位填写）
+  % practice-supervisor* = {},         % Practice Supervisor (English)
+  % keywords          = {},            % 中文关键词（亦可写在 manus/fronts/abstract-zh.tex）
+  % keywords*         = {},            % English keywords (or in manus/fronts/abstract.tex)
+  % math-font         = xits,          % 数学字体：auto | xits | stix | libertinus | newcm | cm | lm | newtx | none
+  % math-style        = TeX,           % 数学符号风格：TeX | ISO | GB
+}

@@ -1,3 +1,8 @@
+> **USTC Thesis Template Branch (`ustc`)** — Pre-configured for **University of Science and Technology of China (中国科学技术大学)** using [`ustcthesis`](https://github.com/ustctug/ustcthesis) v5.1.1 (LPPL-1.3c+, vendored verbatim in `manus/stys/ustcthesis/`).
+> Build with `bash execs/run.sh` (XeLaTeX + BibTeX by default) and configure USTC fields in `degree/profile.tex`.
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/language/font/bibliography switching and `execs/update.sh` notes.
+> Upstream STORY documentation follows below.
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

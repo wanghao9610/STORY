@@ -1,3 +1,8 @@
+> **中国科学技术大学学位论文模板分支（`ustc`）** — 基于 [`ustcthesis`](https://github.com/ustctug/ustcthesis) v5.1.1（LPPL-1.3c+，原样内置于 `manus/stys/ustcthesis/`）适配 STORY 工作流。
+> 默认使用 XeLaTeX + BibTeX，直接运行 `bash execs/run.sh` 构建，并在 `degree/profile.tex` 中填写学校元数据。
+> 学位层次、中英文、字体、参考文献后端切换及 `execs/update.sh` 说明详见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 以下为 STORY 上游说明文档。
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>
