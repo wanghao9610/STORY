@@ -1,40 +1,69 @@
-% !TeX program = pdflatex
-% !LW recipe = PdfLaTeX
-%% STORY thesis entry point.
+% !TeX program = xelatex
+% !LW recipe = XeLaTeX
+%% STORY Fudan University (复旦大学) thesis entry point (TeX Live built-in fduthesis).
 %% Build: bash execs/run.sh
 %% Check: bash execs/scpts/lint.sh
-%% Optional class options: 10pt | 11pt (default) | 12pt, twoside,openright
-%% \documentclass[twoside,openright,11pt]{stys/story}
-\documentclass[oneside]{stys/story}
-\usepackage{stys/story}
+%%
+%% Degree type & layout switches (default: doctor, twoside):
+%%   \documentclass[type=doctor]{fduthesis}        % 博士学位论文 (default)
+%%   \documentclass[type=master]{fduthesis}        % 硕士学位论文
+%%   \documentclass[type=bachelor]{fduthesis}      % 本科毕业论文
+%%   \documentclass[type=doctor,oneside]{fduthesis}% 单面排版 (screen reading)
+%% English thesis class (comment out fronts/abstract-zh below when enabled):
+%%   \documentclass[type=doctor]{fduthesis-en}
+\documentclass[type=doctor]{fduthesis}
+\usepackage{stys/story-fdu}
 
-%% One source of truth for title-page and degree metadata.
-\input{../degree/profile}
+%% One source of truth for title-page, degree, and FDU-specific metadata.
+\storyloadprofile{../degree/profile}
 
-%% Optional editorial overrides (accent color: black | blue | green).
-% \thesiscolor{blue}
-% \shorttitle{Short Running Title}
-% \thesislogo{logo}
+%% FDU style, font, cover, and bibliography options.
+%% Built-in cross-platform defaults: font = times (XITS + TeX Gyre), cjk-font = fandol.
+%% Both work cleanly on macOS and Linux TeX Live without commercial system fonts.
+\fdusetup{
+  style = {
+    %% Western & math font set: times (default) | times* | libertinus | palatino | garamond | lm | none
+    % font = times,
+    %% CJK font set (fduthesis Chinese class only; not accepted by fduthesis-en):
+    %% fandol (default, cross-platform) | mac | windows | adobe | founder | sinotype | sourcehan | none
+    % cjk-font = mac,
+    % cjk-font = windows,
+    %% Optional scanned signed declaration PDF (replaces auto-generated Cover III at \end{document}):
+    % declaration-page = {signed-declaration.pdf},
+    %%
+    %% Bibliography — uncomment ONE backend below (plus \printbibliography in \backmatter)
+    %% once manus/bibs/reference.bib contains at least one entry and the manuscript cites it.
+    %% Option A: BibTeX + gbt7714 (GB/T 7714-2015, omit .bib suffix in bib-resource):
+    % bib-backend  = bibtex,
+    % bib-style    = numerical,        % numerical | author-year | <custom .bst>
+    % bib-resource = {bibs/reference},
+    %% Option B: BibLaTeX + Biber + gb7714-2015 (include .bib suffix in bib-resource):
+    % bib-backend  = biblatex,
+    % bib-style    = numerical,        % numerical | author-year | <custom .bbx>
+    % bib-resource = {bibs/reference.bib},
+  }
+}
 
 %% Thesis-wide notation belongs here and in notes/notation.md.
 % \newcommand{\method}{MethodName\xspace}
 
 \begin{document}
+%% fduthesis (auto-make-cover = true) automatically generates:
+%%   - Cover I  (\makecoveri):  bilingual title, Fudan emblem, author/supervisor/department info
+%%   - Cover II (\makecoverii): guidance committee (指导小组成员, when instructors is set)
+%%   - Cover III (\makecoveriii, at \end{document}): Fudan Originality & Authorization Declaration
 
-\hypersetup{pageanchor=false}
-\maketitle
-\hypersetup{pageanchor=true}
 \frontmatter
-\input{fronts/abstract}
-%% A second-language Chinese abstract needs the cjk class option and XeLaTeX:
-%% set the top lines to % !TeX program = xelatex and % !LW recipe = XeLaTeX.
-% \input{fronts/abstract-zh}
-% \input{fronts/acknowledgements}
-% \input{fronts/declaration}
 \tableofcontents
 %% Uncomment when the thesis contains figures or tables.
 % \listoffigures
 % \listoftables
+\input{fronts/abstract-zh}
+\input{fronts/abstract}
+%% Optional list of symbols (notation environment provided by fduthesis):
+% \begin{notation}
+%   $x$ & 示例符号 \\
+% \end{notation}
 
 \mainmatter
 %% Chapters are created by the writing workflow as manus/chaps/<nn>_<slug>.tex;
@@ -44,12 +73,13 @@
 \appendix
 %% Uncomment once an appendix holds real supporting material; an empty appendix
 %% fails Deposit Gate 7.
-% \input{backs/a_supporting-material}
+% \input{backs/a_supporting-material-zh}
 
 \backmatter
-%% Uncomment after manus/bibs/reference.bib contains at least one entry and the
-%% manuscript cites it.
-% \bibliographystyle{stys/story}
-% \bibliography{bibs/reference}
+%% Uncomment together with bib-backend and bib-resource in \fdusetup above once
+%% manus/bibs/reference.bib contains at least one cited entry.
+% \printbibliography
+%% Uncomment after drafting acknowledgements in manus/fronts/acknowledgements-zh.tex.
+% \input{fronts/acknowledgements-zh}
 
 \end{document}

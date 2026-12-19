@@ -1,3 +1,8 @@
+> **Fudan University (`fdu`) Branch — 复旦大学学位论文模板适配**
+> Adapted from STORY for Fudan University using TeX Live's built-in [`fduthesis`](https://github.com/stone-zeng/fduthesis) class (XeLaTeX, default `type=doctor`, cross-platform `fandol` CJK + `times`/XITS fonts).
+> See [`TEMPLATE.md`](TEMPLATE.md) for degree/language/font/bibliography switches, `degree/profile.tex` fields, and `execs/update.sh` notes.
+> Build: `bash execs/run.sh` · Lint: `bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY project icon" width="128">
   <h1>STORY</h1>

@@ -1,3 +1,8 @@
+> **复旦大学（`fdu`）分支 — Fudan University Thesis Template**
+> 本分支基于 TeX Live 内置的 [`fduthesis`](https://github.com/stone-zeng/fduthesis) 文档类将 STORY 适配至复旦大学学位论文规范（XeLaTeX，默认 `type=doctor`，跨平台 `fandol` 中文字体与 `times`/XITS 西文字体）。
+> 学位层级、英文模板、字体与参考文献切换、`degree/profile.tex` 字段映射及 `execs/update.sh` 说明请见 [`TEMPLATE.md`](TEMPLATE.md)。
+> 构建：`bash execs/run.sh` · 检查：`bash execs/scpts/lint.sh`
+
 <div align="center">
   <img src="docs/srcs/story-project-icon.png" alt="STORY 项目图标" width="128">
   <h1>STORY</h1>

@@ -1,0 +1,370 @@
+%% manus/stys/story-fdu.sty — STORY adapter for Fudan University (fduthesis).
+%%
+%% Bridges STORY's canonical degree/profile.tex metadata macros and authoring
+%% layer (manus/stys/story.sty) to the TeX Live built-in fduthesis /
+%% fduthesis-en document class without vendoring or modifying upstream files.
+%%
+%% Provides:
+%%   \storyloadprofile{<path>}   Load degree/profile.tex, extract raw EN/ZH
+%%                               token lists from \storylocalized{EN}{ZH}
+%%                               without expanding fragile commands (\\, \&,
+%%                               \LaTeX, ...), restore native commands, and
+%%                               forward fields to \fdusetup{info={...}}.
+%%   \storyunivsetup{<kv>}       Configure FDU-specific fields (major,
+%%                               student-id, school-id, degree-type,
+%%                               supervisor, instructors, keywords, keywords*,
+%%                               clc, jel, secret-level, secret-year, etc.).
+\NeedsTeXFormat{LaTeX2e}[2020/10/01]
+\ProvidesPackage{stys/story-fdu}[2026/12/19 v0.1 STORY adapter for Fudan University (fduthesis)]
+
+%% Guard against unicode-math / amssymb clash before loading STORY's authoring
+%% layer (manus/stys/story.sty skips amssymb when unicode-math is loaded).
+\newif\ifstory@fdu@english
+\story@fdu@englishfalse
+\@ifclassloaded{fduthesis-en}{\story@fdu@englishtrue}{}
+
+%% Load STORY's shared authoring macros (\todo, \parahead, \cmark/\xmark,
+%% \chapref..\algref, \tablestyle, x/y/z/Y/P column types, Light* tints).
+\RequirePackage{stys/story}
+
+%% If the user switches to fduthesis-en (which defines only `abstract`, not
+%% `abstract*`), alias `abstract*` to `abstract` so fronts/abstract.tex works
+%% without edits.
+\ifstory@fdu@english
+  \@ifundefined{abstract*}{%
+    \NewDocumentEnvironment{abstract*}{}{\begin{abstract}}{\end{abstract}}%
+  }{}%
+\fi
+
+\ExplSyntaxOn
+
+%% ---------------------------------------------------------------------------
+%% Non-expanding \storylocalized{EN}{ZH} splitter
+%% ---------------------------------------------------------------------------
+%% Extracts EN (#2) and ZH (#3) token lists from arbitrary argument #1 without
+%% expanding fragile commands (\\, \&, \LaTeX, \zhtoday, \the\year, ...).
+%% Also sets \l__story_fdu_has_loc_bool indicating whether \storylocalized
+%% appeared at top level in #1.
+\tl_new:N   \l__story_fdu_scan_tl
+\bool_new:N \l__story_fdu_has_loc_bool
+
+\cs_new_protected:Npn \__story_fdu_extract_loc:nNN #1#2#3
+  {
+    \tl_clear:N #2
+    \tl_clear:N #3
+    \bool_set_false:N \l__story_fdu_has_loc_bool
+    \tl_set:Nn \l__story_fdu_scan_tl {#1}
+    \tl_trim_spaces:N \l__story_fdu_scan_tl
+    \exp_after:wN \__story_fdu_scan_loop:w
+      \l__story_fdu_scan_tl \q_mark \storylocalized \q_stop #2#3
+    \tl_trim_spaces:N #2
+    \tl_trim_spaces:N #3
+  }
+
+\cs_new_protected:Npn \__story_fdu_scan_loop:w #1 \storylocalized #2 \q_stop #3#4
+  {
+    \tl_if_in:nnTF {#1} { \q_mark }
+      {
+        \__story_fdu_strip_mark:w #1 \q_stop #3#4
+      }
+      {
+        \bool_set_true:N \l__story_fdu_has_loc_bool
+        \tl_put_right:Nn #3 {#1}
+        \tl_put_right:Nn #4 {#1}
+        \__story_fdu_take_pair:nnw #2 \q_stop #3#4
+      }
+  }
+
+\cs_new_protected:Npn \__story_fdu_strip_mark:w #1 \q_mark #2 \q_stop #3#4
+  {
+    \tl_put_right:Nn #3 {#1}
+    \tl_put_right:Nn #4 {#1}
+  }
+
+\cs_new_protected:Npn \__story_fdu_take_pair:nnw #1#2#3 \q_stop #4#5
+  {
+    \tl_put_right:Nn #4 {#1}
+    \tl_put_right:Nn #5 {#2}
+    \__story_fdu_scan_loop:w #3 \q_stop #4#5
+  }
+
+%% ---------------------------------------------------------------------------
+%% Captured STORY profile fields (EN and ZH token lists)
+%% ---------------------------------------------------------------------------
+\clist_map_inline:nn
+  {
+    title, author, university, department, submissionstatement,
+    degree, advisor, committee, graduationdate, copyrightyear
+  }
+  {
+    \tl_new:c { l__story_fdu_ #1 _en_tl }
+    \tl_new:c { l__story_fdu_ #1 _zh_tl }
+  }
+\bool_new:N \l__story_fdu_title_has_loc_bool
+\bool_new:N \l__story_fdu_in_profile_bool
+\tl_new:N   \l__story_fdu_univsetup_buf_tl
+\tl_new:N   \l__story_fdu_tmp_en_tl
+\tl_new:N   \l__story_fdu_tmp_zh_tl
+\tl_new:N   \l__story_fdu_udc_tl
+
+\cs_generate_variant:Nn \__story_fdu_extract_loc:nNN { ncc }
+
+\cs_new_protected:Npn \__story_fdu_capture_field:nn #1#2
+  {
+    \__story_fdu_extract_loc:ncc {#2}
+      { l__story_fdu_ #1 _en_tl }
+      { l__story_fdu_ #1 _zh_tl }
+    \str_if_eq:nnT {#1} { title }
+      { \bool_set_eq:NN \l__story_fdu_title_has_loc_bool \l__story_fdu_has_loc_bool }
+  }
+
+%% ---------------------------------------------------------------------------
+%% \storyunivsetup{...} key-value interface
+%% ---------------------------------------------------------------------------
+\cs_new_protected:Npn \__story_fdu_forward_info:nn #1#2
+  {
+    \tl_set:Nn \l__story_fdu_tmp_zh_tl {#2}
+    \tl_trim_spaces:N \l__story_fdu_tmp_zh_tl
+    \tl_if_empty:NF \l__story_fdu_tmp_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              {
+                info = { #1 = { \exp_not:V \l__story_fdu_tmp_zh_tl } }
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__story_fdu_forward_info_zh:nn #1#2
+  {
+    \__story_fdu_extract_loc:nNN {#2}
+      \l__story_fdu_tmp_en_tl \l__story_fdu_tmp_zh_tl
+    \tl_if_empty:NF \l__story_fdu_tmp_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              {
+                info = { #1 = { \exp_not:V \l__story_fdu_tmp_zh_tl } }
+              }
+          }
+      }
+  }
+
+\keys_define:nn { story / fdu }
+  {
+    %% Degree type on FDU cover: academic | professional (maps to info/degree).
+    degree-type  .code:n = { \__story_fdu_forward_info:nn { degree } {#1} },
+    degree       .code:n = { \__story_fdu_forward_info:nn { degree } {#1} },
+    %% Core FDU cover & abstract metadata keys.
+    major        .code:n = { \__story_fdu_forward_info_zh:nn { major } {#1} },
+    student-id   .code:n = { \__story_fdu_forward_info:nn { student-id } {#1} },
+    school-id    .code:n = { \__story_fdu_forward_info:nn { school-id } {#1} },
+    supervisor   .code:n = { \__story_fdu_forward_info_zh:nn { supervisor } {#1} },
+    instructors  .code:n = { \__story_fdu_forward_info_zh:nn { instructors } {#1} },
+    keywords     .code:n = { \__story_fdu_forward_info:nn { keywords } {#1} },
+    keywords-zh  .code:n = { \__story_fdu_forward_info:nn { keywords } {#1} },
+    keywords*    .code:n = { \__story_fdu_forward_info:nn { keywords* } {#1} },
+    keywords-en  .code:n = { \__story_fdu_forward_info:nn { keywords* } {#1} },
+    clc          .code:n = { \__story_fdu_forward_info:nn { clc } {#1} },
+    jel          .code:n = { \__story_fdu_forward_info:nn { jel } {#1} },
+    %% Accepted gracefully for cross-template compatibility (fduthesis prints CLC/JEL).
+    udc          .tl_set:N = \l__story_fdu_udc_tl,
+    secret-level .code:n = { \__story_fdu_forward_info:nn { secret-level } {#1} },
+    secret-year  .code:n = { \__story_fdu_forward_info:nn { secret-year } {#1} },
+    %% Optional explicit overrides for standard cover fields.
+    title        .code:n = { \__story_fdu_forward_info:nn { title } {#1} },
+    title*       .code:n = { \__story_fdu_forward_info:nn { title* } {#1} },
+    author       .code:n = { \__story_fdu_forward_info:nn { author } {#1} },
+    author*      .code:n = { \__story_fdu_forward_info:nn { author* } {#1} },
+    department   .code:n = { \__story_fdu_forward_info_zh:nn { department } {#1} },
+    date         .code:n = { \__story_fdu_forward_info_zh:nn { date } {#1} },
+    %% Direct passthrough blocks to \fdusetup.
+    info         .code:n = { \fdusetup { info  = {#1} } },
+    style        .code:n = { \fdusetup { style = {#1} } },
+  }
+
+\NewDocumentCommand \storyunivsetup { m }
+  {
+    \bool_if:NTF \l__story_fdu_in_profile_bool
+      {
+        \tl_if_empty:NF \l__story_fdu_univsetup_buf_tl
+          { \tl_put_right:Nn \l__story_fdu_univsetup_buf_tl { , } }
+        \tl_put_right:Nn \l__story_fdu_univsetup_buf_tl {#1}
+      }
+      { \keys_set:nn { story / fdu } {#1} }
+  }
+
+%% ---------------------------------------------------------------------------
+%% \storyloadprofile{../degree/profile}
+%% ---------------------------------------------------------------------------
+\cs_new_protected:Npn \__story_fdu_save_cmd:n #1
+  {
+    \cs_if_exist:cTF {#1}
+      { \cs_set_eq:cc { __story_fdu_saved_ #1 } {#1} }
+      { \cs_undefine:c { __story_fdu_saved_ #1 } }
+  }
+
+\cs_new_protected:Npn \__story_fdu_restore_cmd:n #1
+  {
+    \cs_if_exist:cTF { __story_fdu_saved_ #1 }
+      { \cs_set_eq:cc {#1} { __story_fdu_saved_ #1 } }
+      { \cs_undefine:c {#1} }
+  }
+
+\NewDocumentCommand \storyloadprofile { m }
+  {
+    %% Reset capture buffers.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      {
+        \tl_clear:c { l__story_fdu_ ##1 _en_tl }
+        \tl_clear:c { l__story_fdu_ ##1 _zh_tl }
+        \__story_fdu_save_cmd:n {##1}
+      }
+    \bool_set_false:N \l__story_fdu_title_has_loc_bool
+    \tl_clear:N \l__story_fdu_univsetup_buf_tl
+
+    %% Temporarily capture STORY's 1-arg profile macros.
+    \cs_set_protected:Npn \title               ##1 { \__story_fdu_capture_field:nn { title               } {##1} }
+    \cs_set_protected:Npn \author              ##1 { \__story_fdu_capture_field:nn { author              } {##1} }
+    \cs_set_protected:Npn \university          ##1 { \__story_fdu_capture_field:nn { university          } {##1} }
+    \cs_set_protected:Npn \department          ##1 { \__story_fdu_capture_field:nn { department          } {##1} }
+    \cs_set_protected:Npn \submissionstatement ##1 { \__story_fdu_capture_field:nn { submissionstatement } {##1} }
+    \cs_set_protected:Npn \degree              ##1 { \__story_fdu_capture_field:nn { degree              } {##1} }
+    \cs_set_protected:Npn \advisor             ##1 { \__story_fdu_capture_field:nn { advisor             } {##1} }
+    \cs_set_protected:Npn \committee           ##1 { \__story_fdu_capture_field:nn { committee           } {##1} }
+    \cs_set_protected:Npn \graduationdate      ##1 { \__story_fdu_capture_field:nn { graduationdate      } {##1} }
+    \cs_set_protected:Npn \copyrightyear       ##1 { \__story_fdu_capture_field:nn { copyrightyear       } {##1} }
+
+    %% Read degree/profile.tex while buffering any \storyunivsetup{...} calls.
+    \bool_set_true:N \l__story_fdu_in_profile_bool
+    \input {#1}
+    \bool_set_false:N \l__story_fdu_in_profile_bool
+
+    %% Restore native macro meanings immediately.
+    \clist_map_inline:nn
+      {
+        title, author, university, department, submissionstatement,
+        degree, advisor, committee, graduationdate, copyrightyear
+      }
+      { \__story_fdu_restore_cmd:n {##1} }
+
+    %% Mirror captured values into STORY's standard fallback storage macros.
+    \tl_gset:cx { story@university          } { \exp_not:V \l__story_fdu_university_zh_tl          }
+    \tl_gset:cx { story@department          } { \exp_not:V \l__story_fdu_department_zh_tl          }
+    \tl_gset:cx { story@submissionstatement } { \exp_not:V \l__story_fdu_submissionstatement_zh_tl }
+    \tl_gset:cx { story@degree              } { \exp_not:V \l__story_fdu_degree_zh_tl              }
+    \tl_gset:cx { story@advisor             } { \exp_not:V \l__story_fdu_advisor_zh_tl             }
+    \tl_gset:cx { story@committee           } { \exp_not:V \l__story_fdu_committee_zh_tl           }
+    \tl_gset:cx { story@graduationdate      } { \exp_not:V \l__story_fdu_graduationdate_zh_tl      }
+    \tl_gset:cx { story@copyrightyear       } { \exp_not:V \l__story_fdu_copyrightyear_zh_tl       }
+
+    %% Forward captured STORY fields to fduthesis without expanding fragile tokens.
+    \bool_if:NTF \l__story_fdu_title_has_loc_bool
+      {
+        \tl_if_empty:NF \l__story_fdu_title_zh_tl
+          {
+            \expanded
+              {
+                \noexpand\fdusetup
+                  { info = { title = { \exp_not:V \l__story_fdu_title_zh_tl } } }
+              }
+          }
+        \tl_if_empty:NF \l__story_fdu_title_en_tl
+          {
+            \expanded
+              {
+                \noexpand\fdusetup
+                  { info = { title* = { \exp_not:V \l__story_fdu_title_en_tl } } }
+              }
+          }
+      }
+      {
+        %% Monolingual plain \title{...}: avoid printing the same title twice on
+        %% the bilingual FDU cover.
+        \legacy_if:nTF { story@fdu@english }
+          {
+            \tl_if_empty:NF \l__story_fdu_title_en_tl
+              {
+                \expanded
+                  {
+                    \noexpand\fdusetup
+                      { info = { title* = { \exp_not:V \l__story_fdu_title_en_tl } } }
+                  }
+              }
+          }
+          {
+            \tl_if_empty:NF \l__story_fdu_title_zh_tl
+              {
+                \expanded
+                  {
+                    \noexpand\fdusetup
+                      { info = { title = { \exp_not:V \l__story_fdu_title_zh_tl } } }
+                  }
+              }
+          }
+      }
+
+    \tl_if_empty:NF \l__story_fdu_author_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              { info = { author = { \exp_not:V \l__story_fdu_author_zh_tl } } }
+          }
+      }
+    \tl_if_empty:NF \l__story_fdu_author_en_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              { info = { author* = { \exp_not:V \l__story_fdu_author_en_tl } } }
+          }
+      }
+    \tl_if_empty:NF \l__story_fdu_department_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              { info = { department = { \exp_not:V \l__story_fdu_department_zh_tl } } }
+          }
+      }
+    \tl_if_empty:NF \l__story_fdu_advisor_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              { info = { supervisor = { \exp_not:V \l__story_fdu_advisor_zh_tl } } }
+          }
+      }
+    \tl_if_empty:NF \l__story_fdu_committee_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              { info = { instructors = { \exp_not:V \l__story_fdu_committee_zh_tl } } }
+          }
+      }
+    \tl_if_empty:NF \l__story_fdu_graduationdate_zh_tl
+      {
+        \expanded
+          {
+            \noexpand\fdusetup
+              { info = { date = { \exp_not:V \l__story_fdu_graduationdate_zh_tl } } }
+          }
+      }
+
+    %% Apply buffered FDU-specific fields from \storyunivsetup{...} (takes precedence).
+    \tl_if_empty:NF \l__story_fdu_univsetup_buf_tl
+      { \exp_args:NnV \keys_set:nn { story / fdu } \l__story_fdu_univsetup_buf_tl }
+  }
+
+\ExplSyntaxOff
+
+\endinput
