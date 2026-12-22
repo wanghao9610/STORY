@@ -1147,11 +1147,10 @@ done
 for ext_file in \
     .pi/extensions/story-permission-gate.ts \
     .pi/extensions/story-questionnaire.ts \
-    .pi/extensions/story-plan-mode/index.ts \
-    .pi/extensions/story-plan-mode/utils.ts \
     .pi/extensions/story-subagent/agents.ts \
     .pi/extensions/story-subagent/index.ts \
-    .pi/extensions/story-subagent/process-lifecycle.ts; do
+    .pi/extensions/story-subagent/process-lifecycle.ts \
+    .pi/extensions/story-subagent/write-guard.ts; do
     [[ -f "${ext_file}" ]] || { fail "missing Pi extension file: ${ext_file}"; harness_errors=1; }
 done
 if [[ -f .pi/extensions/story-permission-gate.ts ]]; then
@@ -1166,16 +1165,8 @@ if [[ -f .pi/extensions/story-questionnaire.ts ]]; then
         harness_errors=1
     }
 fi
-if [[ -f .pi/extensions/story-plan-mode/index.ts ]]; then
-    for needle in 'STORY_PI_PLAN_MODE' '"story_subagent"' '"story-plan"' 'wasPlanMode'; do
-        grep -qF "${needle}" .pi/extensions/story-plan-mode/index.ts || {
-            fail ".pi/extensions/story-plan-mode/index.ts missing ${needle}"
-            harness_errors=1
-        }
-    done
-fi
 if [[ -f .pi/extensions/story-subagent/index.ts ]]; then
-    for needle in '"story_subagent"' 'STORY_PI_PLAN_MODE' 'truncateParallelOutput'; do
+    for needle in '"story_subagent"' 'isReadOnlySession(pi.getActiveTools())' 'truncateParallelOutput'; do
         grep -qF "${needle}" .pi/extensions/story-subagent/index.ts || {
             fail ".pi/extensions/story-subagent/index.ts missing ${needle}"
             harness_errors=1
@@ -1461,7 +1452,7 @@ done
 for test_sh in .github/scripts/tests/test_*.sh; do
     [[ -x "${test_sh}" ]] || { fail "non-executable test suite: ${test_sh}"; script_errors=1; }
 done
-for mjs in dsh-router json plan-mode story-hooks subagent; do
+for mjs in dsh-router json story-hooks subagent; do
     [[ -f ".github/scripts/tests/${mjs}.test.mjs" ]] || { fail "missing Node test suite: .github/scripts/tests/${mjs}.test.mjs"; script_errors=1; }
 done
 for stray in .github/scripts/test_*.sh .github/scripts/*.test.mjs; do

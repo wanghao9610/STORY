@@ -30,7 +30,7 @@ bash .github/scripts/check_all.sh
   - `json.awk`, `json.sh`, `shell_heredoc.sh`, `commit_guard.sh`, `bash_gate.sh`, `involve.sh`, `memory.sh`, `model_id.sh`
   - Plus STORY's two cross-skill mechanical helpers: `rekey.sh` (conflict-free chapter/appendix/asset rekeying) and `refs.sh` (`--scan`, `--sync-index`, boundary-safe `--rename`).
   - Obsolete `*_core.sh`, `*_common.sh`, and `*_index.sh` scripts are rejected by `check_consistency.sh` and cleaned downstream via `execs/update.sh --prune-retired`.
-- **Pi extensions and agents:** `.pi/extensions/` ships `story-hooks/index.ts`, `story-permission-gate.ts`, `story-questionnaire.ts`, `story-plan-mode/`, and `story-subagent/`, paired with three named agents under `.pi/agents/` (`story-auditor.md`, `story-collector.md`, `story-implementer.md`).
+- **Pi extensions and agents:** `.pi/extensions/` ships `story-hooks/index.ts`, `story-permission-gate.ts`, `story-questionnaire.ts`, and `story-subagent/`, paired with three named agents under `.pi/agents/` (`story-auditor.md`, `story-collector.md`, `story-implementer.md`).
 - **Seven shared zero-Python core Perl 5 skill helpers:**
   - `.agents/skills/story-clms-auditor/scripts/audit_inputs.pl` (`snapshot` / `check [--has-current-all]`, `inputs_sha256` binding `wkdrs/reports/CLAIMS_*.md`);
   - `.agents/skills/story-cite-auditor/scripts/cite_check.pl` (`scan` / `snapshot` / `check [--has-current-all]`, natbib + biblatex citation/hygiene/note audit and `inputs_sha256` binding `wkdrs/reports/CITES_*.md`);
@@ -46,7 +46,7 @@ bash .github/scripts/check_all.sh
 
 All automated test suites live under `.github/scripts/tests/` (never flat under `.github/scripts/`):
 
-- **Local parallel entrypoint:** `bash .github/scripts/check_all.sh` (add `--fast` to skip slower suites) runs `port.sh --check`, `check_consistency.sh`, all Node tests (`node --test .github/scripts/tests/*.test.mjs`: `json`, `dsh-router`, `plan-mode`, `story-hooks`, `subagent`), and all offline Shell/Perl suites (`test_port_helpers.sh`, `test_hooks.sh`, `test_harness_hooks.sh`, `test_inputs.sh`, `test_import.sh`, `test_degree_levels.sh`, `test_rekey_refs.sh`, `test_update.sh`, `test_skill_helpers.sh`) in parallel under a fake `jq`/`python`/`python3` PATH trap, printing a per-suite timing table.
+- **Local parallel entrypoint:** `bash .github/scripts/check_all.sh` (add `--fast` to skip slower suites) runs `port.sh --check`, `check_consistency.sh`, all Node tests (`node --test .github/scripts/tests/*.test.mjs`: `json`, `dsh-router`, `story-hooks`, `subagent`), and all offline Shell/Perl suites (`test_port_helpers.sh`, `test_hooks.sh`, `test_harness_hooks.sh`, `test_inputs.sh`, `test_import.sh`, `test_degree_levels.sh`, `test_rekey_refs.sh`, `test_update.sh`, `test_skill_helpers.sh`) in parallel under a fake `jq`/`python`/`python3` PATH trap, printing a per-suite timing table.
 - **TeX Live build & format suites:** `bash .github/scripts/tests/test_build.sh` and `bash .github/scripts/tests/test_fmt.sh` run real `pdflatex`/`xelatex`/`latexindent` compilation and formatting regressions.
 - **GitHub Actions CI (`.github/workflows/consistency.yml`):** Sets `permissions: contents: read` and `concurrency` cancel-in-progress; runs the static/offline consistency matrix on `[ubuntu-latest, macos-latest]` with Node 24, and runs the TeX build/format job inside `container: texlive/texlive:latest`.
 - **Tracked pre-push hook:** Enable once per clone so local pushes run `check_all.sh` automatically:

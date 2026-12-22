@@ -11,7 +11,8 @@ Skills are invoked as `/story-<name>` through `.pi/prompts/`, beside `/story` to
 - `story-hooks`: injects model-id provenance and the `.story/memory/` index before the first agent run (and after a model switch), and blocks git commands forbidden by STORY's git safety rules.
 - `story_subagent`: delegates to `.pi/agents/` as `story-collector`, `story-implementer`, or `story-auditor`.
 - `story_questionnaire`: asks one structured question with the recommended option marked.
-- `/story-plan`: the user's read-only exploration switch; a skill cannot turn it on for them.
 - A confirmation gate for `rm -rf` (and flag variants such as `rm -fr` / `--recursive`), `sudo`, and `chmod 777`.
+
+Pi's core has no plan mode, and this repository ships none. One the user installed is their switch; a skill cannot turn it on for them. While `edit` and `write` are both disabled, as such a mode leaves them, `story_subagent` refuses any agent that has `edit`, `write`, or `bash`; of the roster above only `story-auditor` still runs.
 
 These extensions load only after the project is trusted. If one is unavailable, follow the skill's stated fallback without weakening any confirmation or evidence rule.
