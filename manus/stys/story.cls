@@ -10,7 +10,7 @@
 %%   draft | final                   draft/final passthrough (default final)
 %%   en | english | zh | chinese     document language (default en)
 %%   cjk                             load ctex (scheme=plain) in English mode
-%%   fontset=<name>                  ctex fontset (default fandol)
+%%   fontset=<name>                  ctex fontset (default yinshui, else fandol)
 %%   zihao=<val>                     ctex Chinese base size (default -4 in zh)
 %%   10pt | 11pt | 12pt              base font size (default 11pt in en)
 %%   nobib | biblatex                skip natbib so biblatex/custom bib can load
@@ -20,7 +20,7 @@
 %%   a4paper | letterpaper | ...     paper size (default a4paper)
 %%   paper=* | paperwidth/height=*   geometry paper size overrides
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{stys/story}[2026/12/19 v0.7 English and Chinese STORY editorial thesis class]
+\ProvidesClass{stys/story}[2026/12/22 v0.8 English and Chinese STORY editorial thesis class]
 
 %% ---------------------------------------------------------------------------
 %% Options
@@ -45,7 +45,7 @@
 \story@sideoptfalse
 \story@fontsizefalse
 \story@zihaofalse
-\def\story@fontset{fandol}
+\def\story@fontset{}
 
 \def\story@split@eq#1=#2\story@nil{%
   \def\story@opt@key{#1}%
@@ -182,6 +182,15 @@
   \fi
 }
 \ProcessOptions\relax
+
+%% Default CJK fontset. TeX Live dropped the Fandol fonts in December 2026 and
+%% newer ctex releases ship and depend on Yinshui instead, so prefer Yinshui
+%% where ctex has it and keep Fandol for older TeX Live. fontset= always wins.
+\ifx\story@fontset\@empty
+  \IfFileExists{ctex-fontset-yinshui.def}%
+    {\def\story@fontset{yinshui}}%
+    {\def\story@fontset{fandol}}%
+\fi
 
 \ifstory@draft
   \PassOptionsToClass{draft}{book}

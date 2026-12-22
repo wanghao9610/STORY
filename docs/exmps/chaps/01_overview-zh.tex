@@ -35,8 +35,8 @@ STORY 提供一套面向学位论文的极简全衬线双语 LaTeX 模板，将�
 文档类默认采用不覆写显式设置的 \texttt{oneside} 与 \texttt{openany}（配合 A4 纸张、\texttt{2.5\,cm} 页边距与 \texttt{0.6\,cm} 装订偏移）。
 由于本示例入口仅声明 \texttt{\textbackslash documentclass[zh]\{stys/story\}} 而省略 \texttt{oneside}，编译命令可在不修改源文件的前提下通过 \texttt{-usepretex} 传入 \texttt{\textbackslash PassOptionsToClass}（\texttt{twoside,openright}），直接生成面向双面印刷的右开版本，此时偶数页与奇数页页眉将分别显示当前章名与节名，且空白反面页自动抑止页眉页码。
 \item \headbf{字号、字体集与纸张（\texttt{zihao=}、\texttt{10pt}--\texttt{12pt}、\texttt{fontset=}、\texttt{a4paper}\,$|$\,\texttt{letterpaper}\,$|$\,\texttt{b5paper}）。}
-中文模式默认采用小四号字（\texttt{zihao=-4}）与 \texttt{1.38} 倍行距，英文模式默认 \texttt{11pt} 与 \texttt{1.25} 倍行距；西文与等宽字体采用 \texttt{XCharter} 与 \texttt{Inconsolatazi4}，中文默认采用跨平台可复现的 \texttt{fontset=fandol}。
-当正文中出现 Fandol 字体未收录的生僻汉字时，可直接通过 \texttt{fontset=mac}、\texttt{windows}、\texttt{ubuntu} 或 \texttt{none} 切换至本机完整字库，且 \texttt{story.cls} 在加载 \texttt{XCharter} 后主动重置 \texttt{fontspec} 默认属性，保证自定义 \texttt{\textbackslash setCJKmainfont} 正常生效。
+中文模式默认采用小四号字（\texttt{zihao=-4}）与 \texttt{1.38} 倍行距，英文模式默认 \texttt{11pt} 与 \texttt{1.25} 倍行距；西文与等宽字体采用 \texttt{XCharter} 与 \texttt{Inconsolatazi4}，中文默认采用 TeX Live 自带的跨平台字体集：新版为 \texttt{fontset=yinshui}，旧版为 \texttt{fontset=fandol}。
+当正文中出现默认字体未收录的生僻汉字时，可直接通过 \texttt{fontset=mac}、\texttt{windows}、\texttt{ubuntu} 或 \texttt{none} 切换至本机完整字库，且 \texttt{story.cls} 在加载 \texttt{XCharter} 后主动重置 \texttt{fontspec} 默认属性，保证自定义 \texttt{\textbackslash setCJKmainfont} 正常生效。
 \item \headbf{书目与模式开关（\texttt{nobib}\,$|$\,\texttt{biblatex}、\texttt{authoryear}\,$|$\,\texttt{numbers}、\texttt{draft}\,$|$\,\texttt{final}）。}
 默认启用 \texttt{final} 模式以及 \texttt{natbib} 数字顺序压缩引用（\texttt{numbers,sort\&compress}）；如需改用作者--年份制可传入 \texttt{authoryear}，如需切换 \texttt{biblatex} 与 \texttt{gb7714-2015} 则传入 \texttt{nobib} 或 \texttt{biblatex} 以跳过 \texttt{natbib}。
 \end{itemize}

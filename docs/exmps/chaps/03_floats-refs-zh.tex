@@ -17,7 +17,7 @@
 \item \headbf{匹配版心与清晰字阶。}
 先运行 \texttt{fig\_render.pl measure} 测得精确版心宽 \texttt{\textbackslash textwidth}，再按目标显示尺寸生成矢量图，确保图内标签在成稿中不低于 8--9\,pt，且标题采用 \path{story.cls} 统一的竖线分隔符（\texttt{|}）与小号衬线字体。
 \item \headbf{全嵌矢量字体与零 Type 3 门控。}
-独立 PGFPlots 中文子图使用 XeLaTeX 配合 \texttt{ctex}（\texttt{fontset=fandol}）编译，而基于 HTML/SVG 的中文架构图则通过 \texttt{fig\_render.pl html} 并选用 CID TrueType 衬线字体（如 \texttt{Songti SC}）渲染，刻意避开在无头浏览器中容易生成 Type 3 位图字形的系统字体。
+独立 PGFPlots 中文子图使用 XeLaTeX 配合 \texttt{ctex}（字体集与正文默认值一致）编译，而基于 HTML/SVG 的中文架构图则通过 \texttt{fig\_render.pl html} 并选用 CID TrueType 衬线字体（如 \texttt{Songti SC}）渲染，刻意避开在无头浏览器中容易生成 Type 3 位图字形的系统字体。
 \item \headbf{自动化印前核验。}
 每张图须通过 \texttt{fig\_check.pl} 与 \texttt{pdffonts} 检查，确认单页纯净、无文字重叠或裁边、全部字体已嵌入且不含 Type 3 字体。
 \end{enumerate}

@@ -1,7 +1,11 @@
 % !TeX program = xelatex
 \PassOptionsToPackage{no-math}{fontspec}
 \documentclass[border=2pt]{standalone}
-\usepackage[UTF8,fontset=fandol]{ctex}
+%% Same default as stys/story.cls: Yinshui where ctex ships it, else Fandol.
+\IfFileExists{ctex-fontset-yinshui.def}%
+  {\PassOptionsToPackage{fontset=yinshui}{ctex}}%
+  {\PassOptionsToPackage{fontset=fandol}{ctex}}
+\usepackage[UTF8]{ctex}
 \IfFileExists{XCharter.sty}{%
   \usepackage{XCharter}%
   \defaultfontfeatures{Ligatures=TeX}%

@@ -367,11 +367,11 @@ done
 check_pdffonts en_cjk wkdrs/builds/en_cjk.pdf
 printf 'ok    real build: story.cls en+cjk XeLaTeX bilingual abstracts and embedded fonts verified\n'
 
-# 3. story.cls zh + fontset=fandol + \thesiscolor/\shorttitle + Chinese cleveref
+# 3. story.cls zh + default fontset + \thesiscolor/\shorttitle + Chinese cleveref
 #    labels & conjunctions + Chinese algorithm & \algref.
 cat > manus/zh_cref.tex <<'TEX'
 % !TeX program = xelatex
-\documentclass[oneside,zh,fontset=fandol]{stys/story}
+\documentclass[oneside,zh]{stys/story}
 \usepackage{stys/story}
 \title{中文论文元数据}
 \author{测试作者}
@@ -406,7 +406,29 @@ for expected in '第一章' '第一章和第二章' '第一章至第三章' '第
 done
 grep -Eq '算法 1\.1([^.0-9]|$)' zh_cref.txt || { cat zh_cref.txt >&2; printf 'FAIL  build: zh output omitted standalone 算法 1.1 reference\n' >&2; exit 1; }
 check_pdffonts zh_cref wkdrs/builds/zh_cref.pdf
-printf 'ok    real build: story.cls zh fontset=fandol, editorial macros, algorithm/\\algref, cleveref and embedded fonts verified\n'
+# The default is Yinshui where the installed ctex ships it, otherwise Fandol.
+if [[ -n "$(kpsewhich ctex-fontset-yinshui.def || true)" ]]; then
+    zh_fontset=yinshui zh_font=YinshuiSong
+else
+    zh_fontset=fandol zh_font=FandolSong
+fi
+grep -q "${zh_font}" <<< "$(pdffonts wkdrs/builds/zh_cref.pdf)" || { pdffonts wkdrs/builds/zh_cref.pdf >&2; printf 'FAIL  build: zh default fontset is not %s\n' "${zh_fontset}" >&2; exit 1; }
+printf 'ok    real build: story.cls zh default fontset=%s, editorial macros, algorithm/\\algref, cleveref and embedded fonts verified\n' "${zh_fontset}"
+
+# 3b. Fontset selection, on any TeX Live: stub fontsets beside the entry point
+#     show that Yinshui is chosen when ctex has it and that fontset= still wins.
+real_fontset="$(kpsewhich "ctex-fontset-${zh_fontset}.def")"
+for name in yinshui storystub; do
+    printf '\\typeout{STORY-FONTSET %s}\n\\input{%s}\n' "${name}" "${real_fontset}" > "manus/ctex-fontset-${name}.def"
+done
+for spec in 'fontset_default::yinshui' 'fontset_explicit:,fontset=storystub:storystub'; do
+    IFS=':' read -r name option expected <<< "${spec}"
+    printf '%% !TeX program = xelatex\n\\documentclass[oneside,zh%s]{stys/story}\n\\begin{document}\n字体集。\n\\end{document}\n' "${option}" > "manus/${name}.tex"
+    run_fixture "${name}" "manus/${name}.tex"
+    [[ "$(grep -a -o 'STORY-FONTSET [a-z]*' "wkdrs/builds/${name}.log" | sort -u)" == "STORY-FONTSET ${expected}" ]] || { grep -a 'STORY-FONTSET\|ctex-fontset' "wkdrs/builds/${name}.log" >&2; printf 'FAIL  build: %s did not load the %s fontset\n' "${name}" "${expected}" >&2; exit 1; }
+done
+rm -f manus/ctex-fontset-yinshui.def manus/ctex-fontset-storystub.def
+printf 'ok    real build: story.cls prefers the yinshui fontset when available and keeps an explicit fontset=\n'
 
 # 4. Institutional class swap: \documentclass{book} + \usepackage{stys/story}
 #    + \input{../degree/profile} compiles cleanly with all fallback macros.

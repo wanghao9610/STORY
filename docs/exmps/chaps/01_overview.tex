@@ -8,7 +8,7 @@ Four template layers under \path{manus/} pair with one degree profile under \pat
     \item \headbf{Entry points (\path{manus/main.tex} and \path{manus/main-zh.tex}).}
     Set the front-matter, chapter, appendix, and bibliography order, hold thesis-wide notation commands such as \texttt{\textbackslash method}, and activate the bibliography once references exist.
     \item \headbf{The look (\path{stys/story.cls}).}
-    Sets page geometry, XCharter serif and Inconsolata monospace fonts (paired with \texttt{ctexbook} Fandol fonts in Chinese mode), the monograph cover, running headers, eyebrow chapter openers, captions, floats, chapter-numbered algorithms, bilingual \texttt{cleveref} links, and \texttt{natbib} defaults.
+    Sets page geometry, XCharter serif and Inconsolata monospace fonts (paired with \texttt{ctexbook} Yinshui or Fandol fonts in Chinese mode), the monograph cover, running headers, eyebrow chapter openers, captions, floats, chapter-numbered algorithms, bilingual \texttt{cleveref} links, and \texttt{natbib} defaults.
     \item \headbf{The authoring layer (\path{stys/story.sty}).}
     Loaded via \texttt{\textbackslash usepackage\{stys/story\}}, provides \texttt{\textbackslash todo}, \texttt{\textbackslash parahead}, \texttt{\textbackslash headbf}, monochrome \texttt{\textbackslash cmark}/\texttt{\textbackslash xmark}, bilingual cross-reference helpers, guarded table macros, \texttt{\textbackslash graphicspath\{\{figs/srcs/\}\}}, and \texttt{\textbackslash providecommand} fallbacks so chapters survive institutional class swaps and \texttt{beamer} defense decks verbatim.
     \item \headbf{The bibliography style (\path{stys/story.bst}).}
@@ -29,7 +29,7 @@ Unpacking an official university template into \path{miles/<slug>/template/} rep
 
 \begin{itemize}
     \item \headbf{Language and CJK (\texttt{en}/\texttt{english}, \texttt{zh}/\texttt{chinese}, \texttt{cjk}, \texttt{fontset=<name>}).}
-    Defaults to English (\texttt{en}); \texttt{zh} loads \texttt{ctexbook} with \texttt{scheme=chinese} and the \texttt{fandol} fontset (overridable via \texttt{fontset=mac}, \texttt{windows}, \texttt{ubuntu}, or \texttt{none}).
+    Defaults to English (\texttt{en}); \texttt{zh} loads \texttt{ctexbook} with \texttt{scheme=chinese} and the \texttt{yinshui} fontset, or \texttt{fandol} on older TeX Live releases (overridable via \texttt{fontset=mac}, \texttt{windows}, \texttt{ubuntu}, or \texttt{none}).
     In English mode under XeLaTeX or LuaLaTeX, \texttt{cjk} loads \texttt{ctex} with \texttt{scheme=plain} so a thesis can typeset a Chinese abstract without altering English headings; under pdfLaTeX it halts with an informative error.
     \item \headbf{Sidedness and chapter opening (\texttt{oneside}/\texttt{twoside}, \texttt{openany}/\texttt{openright}).}
     Defaults non-overridingly to \texttt{oneside} and \texttt{openany}.
